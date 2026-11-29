@@ -1,0 +1,91 @@
+# Method
+
+## Touchdowns
+- Source: nflverse 2026 play-by-play, built from the NFL's Game Statistics & Information System feed.
+- A touchdown is a play with `touchdown == 1` that is not a two-point try. Nullified plays carry no touchdown flag.
+- The scorer is `td_player`: the receiver on passing TDs, the ball carrier on rushing TDs (including quarterbacks), the returner on returns.
+- Types: passing, rushing, interception return, fumble return, fumble recovery, kickoff return, punt return, blocked punt or kick return.
+  Unit is special teams for kicking plays, otherwise offense when the scoring team had the ball and defense when it did not.
+- **Reconciliation:** for each final game, each team's 6 × touchdowns + extra points + 3 × field goals + 2 × two-point conversions + 2 × safeties (and defensive conversion returns) must equal the official final score. 137 of 137 final games through Week 10 Thursday reconcile.
+  NFL.com game books were not reachable from the build environment, so the official final score is the reconciliation target.
+- Records are keyed by `game_id:play_id`, so a rerun replaces corrected plays without duplicates.
+
+## Defender responsibility
+Statuses: Verified individual, Probable individual, Shared, Team or unit, Unknown.
+- Proximity, depth chart, or appearing in the play text never establishes responsibility.
+- The only automated source is PFR's per-game defensive charting (`def_receiving_td_allowed`). It is per game, not per play, so it is mapped to a play only when **one** charted defender accounts for **every** receiving TD the team allowed in that game. That gives a **Probable individual** (primary coverage). It stays Probable, not Verified, because coverage type, safety help and post-catch tackles are not charted.
+- When several defenders were charted, the play stays **Unknown** and lists them as candidates.
+- Rushing, return and recovery touchdowns stay **Unknown**: no permitted public source charts missed tackles, run fits or lane assignments by play.
+- Admins can record film or charting evidence in the review queue. Observed actions and inferred assignments are separate fields; Verified requires a cited source or film timestamp; every edit keeps the prior version.
+
+## Baseline anytime-TD model (`baseline-usage-v0.1`, research only)
+1. Team implied points from the closing spread and total.
+2. Expected offensive TDs = implied points × the season's offensive TDs per point.
+3. Each player's share = their season expected-TD opportunity (carries and targets weighted by league TD rates inside the 10, inside the 20, and elsewhere) ÷ the team's.
+4. λ = team TDs × share; P(≥1 TD) = 1 − e^(−λ). Fair odds are the American price at P.
+Walk-forward test (each week predicted from earlier weeks only, players who took an offensive snap): Brier 0.138 vs 0.154 for a constant forecast; log loss 0.452 vs 0.487. It underrates low-usage players (predicted 1.6%, actual 6.4% in the lowest band), so it is not calibrated.
+
+### Value Play gate
+A candidate can be labelled Value Play only when all hold: at least 2,000 graded player-games; Brier better than constant; every calibration band with 50+ cases within 3 points; at least 200 picks with a closing price to measure closing-line value; and a live, reviewed price under 2 hours old. Today the gate fails, so the app shows research only. A week with zero Value Plays is a valid result.
+
+### Suggested slates
+3, 5 and 7 legs and the full week use one player per open game; 10 legs use one per team. The joint figure multiplies leg probabilities, which assumes independence; one-per-team slates can share a game, and the page says so. Combined sportsbook odds are never quoted.
+
+## Picks and settlement
+- Picks are keyed by week + market + player, so a member cannot pick the same player twice in a week.
+- The page blocks changes after kickoff (Eastern Time). The shared store has no server clock, so the authoritative lock is the **kickoff snapshot**: after kickoff the refresh (or an admin) freezes every submitted pick for that game. Settlement counts only picks that match the snapshot; anything else is Needs review.
+- Win: the player is credited with a touchdown in that game. Void: the player took no snap (house rule). Loss: played, no touchdown. Needs review: participation not yet published, or not in the snapshot.
+- The price and its timestamp at submission are saved with the pick. Picks without a live or fresh price can still be submitted and carry a warning.
+
+## Matchup adjustments (`matchup.py`) — shown, not yet adopted
+- **Position factor:** touchdowns a defence has allowed to RBs, WRs, TEs and QBs, split into rushing and receiving, per game against the league rate, shrunk toward average with 16 games of prior weight.
+- **Coverage factor:** the defence's charted coverage players' receiving TDs per target (PFR), shrunk with 600 targets of prior weight.
+- Each player's expected touchdowns are split into rushing and receiving parts, multiplied by the factors, then scaled so the team total still equals the betting-implied total.
+- **Walk-forward result (weeks 4–10, 1,899 player-games):** log loss 0.4521 usage only; 0.4524 with position factors; 0.4532 with position and coverage. With lighter shrinkage (4 games / 120 targets) both were significantly worse; heavier shrinkage converges to usage only. No setting beat usage alone.
+- **Rule:** headline probabilities switch to a matchup variant only when the 90% bootstrap interval (resampling games) of its log-loss gain is above zero. The check reruns on every refresh. Until then the app shows the matchup boost as "untested".
+
+## Defender leaderboard (`defenders.json`)
+Season sums of PFR defensive charting per defender: targets, completions, yards, receiving TDs allowed, interceptions, missed tackles. Rates are shown only with 25+ targets.
+
+## Model enhancements (`enhance.py`, model `usage-v0.2`)
+Methods adapted from Cognitive Foundry (Java) and OnlineStats.jl (Julia), rewritten in Python. Settings were fixed before testing.
+
+| Method | Idea | Walk-forward result (weeks 4–10, 1,899 player-games) |
+|---|---|---|
+| Recency weighting | Opportunities weighted by 0.5^(weeks ago / 4) | No effect: log-loss gain +0.1 ×10⁻³ (90% range −2.1 to +2.5) |
+| Poisson-Gamma skill | Player TD factor (actual + 2) / (expected + 2) | Worse: −7.3 (−12.2 to −2.4) |
+| Kalman team filter | Team multiplier on expected TDs, updated game by game | Worse: −8.0 (−13.6 to −3.1) |
+| All + calibration | Above, then Platt scaling | Not proven: +7.2 (−3.7 to +19.0) |
+| **Usage + calibration (live)** | Platt scaling: logistic regression on log-odds, fitted on earlier weeks only | **+11.8 (+1.9 to +21.9)** — adopted |
+
+Platt scaling refits on all completed weeks at each refresh and only applies once 300+ earlier predictions exist. Current fit: slope ≈ 0.61, so the raw model's extremes are pulled toward the middle (low-usage players up, top favourites down). The full test table, including matchup variants, is in `validation.json` and on the This Week tab. Value Play stays off: the worst calibration band is still about 6 points off, above the 3-point bar.
+
+
+## Weather (wind)
+
+Kickoff forecasts come from the National Weather Service hourly forecast (US stadiums) or Open-Meteo (international, and fallback). Wind is the mean sustained wind from kickoff through three hours after. Outdoor games at 15 mph or more are flagged; players who score mostly by catching (at least half of their expected touchdowns from targets) are tagged "Windy". Domes are skipped and retractable roofs are shown but not flagged.
+
+Chances are **not** adjusted for wind. `refresh/wind_study.py` (results in `refresh/wind_study.json`) joined 2000–2020 game-time station weather (ThompsonJamesBliss/WeatherData) to nflverse play-by-play 2010–2020: 4,170 outdoor team-games, 364 at 15+ mph. Passing touchdowns fall in strong wind (1.55 per team-game under 10 mph, 1.24 at 20+), but closing totals fall too, and the model takes each team's touchdowns from the betting line. A further passing-to-rushing shift fitted on 2010–15 and tested on 2016–20 (and the reverse) lowered log-likelihood in both directions (−0.020 and −0.071 per windy game, the second with a 90% interval below zero), because the shift reverses between eras. Revisit if a later season shows a stable effect.
+
+
+## Referees
+
+`research/referees.py` (results `research/referees_results.json`) and `research/referee_picks.py`. Data: every 2024 and 2025 regular-season game (272 + 272) plus 65 2026 games with a published referee; accepted penalties from nflverse play-by-play; crew = head referee.
+
+- **Crews differ in flags.** Shuffling referees across games (2,000 times) shows real crew differences in total flags (p < 0.001, 6.5% of game-to-game variance), offensive holding (p = 0.003), personal fouls and flags on run plays. Pass-coverage flags (DPI, defensive holding, illegal contact, roughing) do not clearly differ (p = 0.11).
+- **Some tendencies persist.** 2024 → 2025 correlation by crew: offensive holding 0.599, run-play flags 0.584, total flags 0.203, pass-coverage flags 0.195.
+- **Crews do not move the running or passing game** beyond the betting total: rush yards p = 0.71, EPA per rush p = 0.87, pass yards incl. DPI p = 0.60, EPA per dropback p = 0.63; rushing TDs borderline (p = 0.053).
+- **Small prior-season signals:** crews that called more holding in 2024 had fewer rushing TDs in 2025 (r = −0.14, 90% −0.24 to −0.04); crews with more pass-coverage flags had lower EPA per dropback (r = −0.18) and fewer passing TDs (r = −0.12). Within a game, more flags go with more passing (pass rate r = +0.22), mostly because more dropbacks create more pass-play flags.
+- **Pick test:** adding pregame crew indices to v0.3c (holding and run-play flags for RB/QB, pass-coverage and pass-play flags for WR/TE) changed log loss by -0.33×10⁻³ on 2025 weeks 6–18 (4646 player-games; runners -0.51, pass catchers -0.24) and 0.08×10⁻³ on 2026 games with a known crew; every interval spans zero. **Not adopted**; crews are shown on game cards as information.
+- **Crew index** (`refresh/referee_index.json`): per-game rates shrunk toward the league with 6 pseudo-games, 2026 games weight 1, 2025 0.5, 2024 0.25. Rebuild with `python research/referees.py` (needs 2024–2026 play-by-play in `.data/cache`).
+
+## Model + market blend (adopted Nov 16 2026 for RB / WR / TE)
+When a fresh FanDuel/DraftKings (or uploaded) Anytime TD price exists, the chance shown for a running back, wide receiver
+or tight end is equal parts, on the log-odds scale, of the model's chance and the average raw implied chance of the
+available books. Quarterbacks keep the model's chance. Test, limits and the two inputs that were tested and **not**
+adopted (opponent-adjusted defense splits, role changes): `docs/IMPROVEMENTS_NOV16.md`. "Model vs price", "Above fair"
+and Best Value still compare the model's own chance with the price. The refresh checks the blend on live results every
+run and switches it off if it does worse than the model (`grades.json` `blend_live`).
+
+## Chance range, betting record and exchange-fair trial (Nov 19 2026)
+See `docs/BUILD_NOV19.md`. Range = logit(chance) ± 1.28 × 0.36 (`grade.RANGE`, in `slate.json` `range`), sized so about 80% of model-vs-sportsbook gaps fall inside. `grades.json` carries `betting` (live flat-bet record), `betting_backtest`, `range_check` and `blend_fair_live` (trial; not used by the app).

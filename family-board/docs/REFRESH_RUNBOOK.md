@@ -1,0 +1,63 @@
+# Refresh runbook
+
+The scheduled refresh runs this in a fresh Claude Code session on this repository
+(branch `claude/nfl-nerd-repo-j74hx3`). A person can run the same steps by hand.
+
+Artifact: https://claude.ai/artifact/6vni4HxfKfykT45J3F5SoD
+
+1. `cd family-board && python3 refresh/fetch_sources.py` (needs `refresh/matchup.py`, `refresh/enhance.py`, `refresh/weather.py` and `refresh/wind_study.json` beside `build_data.py`). This also fetches kickoff wind forecasts for the upcoming week (National Weather Service, Open-Meteo for international games; needs api.weather.gov and api.open-meteo.com allowed). A failed forecast is not an error: those games show "No forecast yet".
+   Downloads the nflverse files. A failed download keeps the previous good copy.
+2. Export uploaded lines for weekly grading (read only):
+   `ArtifactData list collection=lines` gives one document per uploader id; for each id,
+   `ArtifactData list collection=lines/<id>/weeks out_dir=<tmp>`.
+   Then `FB_LINES_DIR=<tmp> python3 refresh/build_data.py`
+   (needs `features.py`, `model_v03.py`, `v03_backtest.json`, `referee_index.py`, `grade.py` beside it, and the
+   artifact's `data/predictions.json` saved to `artifact/data/predictions.json` first, so pregame chances accumulate).
+   If there are no lines yet, run it without `FB_LINES_DIR`.
+   Rebuilds `artifact/data/*.json` (including `predictions.json` and `grades.json`; publish both).
+   `meta.json` → `health` lists any problem (failed download, model fallback, missing forecasts). Exit code 1 means a final game failed to
+   reconcile with the official score: do **not** publish; report the game ids it printed (`unreconciled`). A game that is final on
+   the schedule but has no plays in the play-by-play yet is listed under `awaiting_source`: it does not fail the build, its picks stay
+   pending, and the next run picks it up. Before building, copy the published `data/meta.json` into the output folder so
+   `results_changed_at` only moves when touchdowns, scorers or final scores actually change. `reconciliation.json` also carries
+   `scorers_verified` (each scorer's TD count checked against nflverse weekly player stats, which are built from the same play-by-play feed, so this catches a mismatch between the two files but not a scorer the feed itself has wrong; picks settle only when it is true).
+   `meta.json` is written last, so a crash leaves the old data and old timestamp in place.
+2b. Sportsbook feed (FanDuel / DraftKings prices from OddsPapi; `refresh/odds_feed.py`, after `build_data.py`):
+   - The API key is entered by the app owner on the Admin page and kept in the owner's private database path. Save it
+     straight to a file, **never into the conversation**: `ArtifactData get collection=data/users/me doc_id=oddspapi out_dir=<keydir>`
+     (with `out_dir` the result lists the file and does not show its content). Never `cat`, Read or print that file.
+     No such document means no key: skip this step (the previous `odds_feed.json` stays as published).
+   - Fetch the published `data/odds_feed.json` and, if it exists, `data/odds_feed_history.json` into `artifact/data/`
+     first (opening prices for line moves, and last week's prices for grading, come from them).
+   - `ODDSPAPI_KEY_FILE=$(find <keydir> -name oddspapi.json) python3 refresh/odds_feed.py pull`, then delete `<keydir>`.
+     It prints one line (`odds_feed: {...}` or `odds_feed FAILED (previous prices kept): ...`) and always exits 0: a
+     failed pull keeps the last prices and records the error for the Admin page. Needs api.oddspapi.io reachable.
+   - Publish `data/odds_feed.json` (and `data/odds_feed_history.json` when present) with the other data files.
+   - Odds-only run (hourly job, outside a game window, when a slate game kicks off later the same day in Eastern
+     time and a key is saved): fetch only `src/refresh/odds_feed.py.txt`, `data/games.json`, `data/slate.json`,
+     `data/odds_feed.json` and `data/odds_feed_history.json`; run the pull; publish only the odds files.
+   - The same requests also carry sharp books and exchanges (Pinnacle, Circa, Novig, ProphetX, Kalshi, Polymarket). They are
+     used only to work out a fair, no-margin chance for each FanDuel / DraftKings price (`fair` on game lines, `fair_p` on
+     touchdown rows) and never shown as prices to bet. A price that beats fair by 1%+ with two references is logged in
+     `value_log` inside `odds_feed.json`, followed to kickoff (closing line value) and graded from the final score.
+   - ~2 requests plus one per game still to kick off, per pull. Only games that haven't kicked off are requested.
+3. `python3 -m pytest -q tests` is not needed; run `node --test tests/lib.test.js`
+   only when `artifact/lib.js` changed.
+4. Republish the data files to the artifact (same URL), with `files` mapping every
+   `data/<name>.json` to `family-board/artifact/data/<name>.json`. Republish
+   `artifact/dist/index.html` only if `python3 artifact/build_page.py` was rerun
+   after a page change. Omit `capabilities` so the stored rules carry forward.
+5. Kickoff snapshots:
+   - `ArtifactData list collection=locks` and note the existing ids.
+   - `ArtifactData list collection=picks out_dir=<tmp>` and `ArtifactData list collection=parlays out_dir=<tmp>`.
+   - `python3 refresh/make_locks.py <tmp> <tmp>/out <existing ids...>` (the snapshot also freezes each member's game
+     picks, `game_items` in the same picks documents, as `game_picks`; a game with only game picks gets a snapshot too)
+   - For each file printed, `ArtifactData set collection=locks doc_id=<game_id> file_path=<file>`
+     (create only; never overwrite an existing lock).
+   Game window (hourly job): run when a game kicked off in the last 9 hours **or** the published `meta.json` lists a game
+   under "Final but not yet in the play-by-play source" (so a late game is picked up the next hour, not at the next kickoff).
+   `health.problems` may also say "No saved pregame chances for <game>": the run started without the published
+   `predictions.json`. Fetch it and rebuild before publishing, or that game's pregame record is lost.
+6. Report: final games, reconciled games, games awaiting the source, scorer-check mismatches, touchdowns, new snapshots, and any failure.
+
+Never write to `picks`, `parlays`, `lines`, `refs`, `odds`, `overrides` or `reviews` from the refresh. Those belong to members and admins.
