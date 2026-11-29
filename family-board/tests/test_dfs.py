@@ -56,4 +56,32 @@ check("model file: features are the ones the refresh builds", all(m["models"][g]
 t = m["test"]["holdout 2026"]["all"]
 check("model file carries its own test results (holdout season) and outcome curves for both sites", t["player_games"] > 3000 and t["correlation"] > 0.55 and set(m["dist"]) >= {"dk", "fd", "yard_cv", "probs"} and len(m["dist"]["probs"]) == 13 and m["dist"]["probs"][3] == 0.15 and m["dist"]["probs"][9] == 0.85, json.dumps({k: t[k] for k in ("player_games", "correlation", "typical_miss")}))
 check("floor and ceiling held on the season the model never saw (about 15% of results beyond each)", all(10 <= t[k] <= 20 for k in ("dk_above_ceiling_pct", "fd_above_ceiling_pct")) and all(t[k] <= 17 for k in ("dk_below_floor_pct", "fd_below_floor_pct")), f"below floor {t['dk_below_floor_pct']}%, above ceiling {t['dk_above_ceiling_pct']}%")
+# ---- who starts at quarterback (the Week 12 2026 bug: a traded quarterback was dropped and an old starter projected)
+st_ = D.site_starters({"fetched_at": "2026-11-29T16:00:00+00:00", "slates": [{"format": "classic", "games": 9, "players": rows}]}, now=datetime(2026, 11, 29, 17, 0, tzinfo=timezone.utc))
+check("DraftKings salaries name the starter: Cousins for Minnesota (not the cheaper Murray), DeVito for New England (Maye is out)", st_.get("MIN") == "kirkcousins" and st_.get("NE") == "tommydevito" and st_.get("CIN") == "joeburrow", str({k: st_.get(k) for k in ("MIN", "NE", "CIN")}))
+check("an old DraftKings import is not trusted for starters", D.site_starters({"fetched_at": "2026-11-20T16:00:00+00:00", "slates": [{"format": "classic", "games": 9, "players": rows}]}, now=datetime(2026, 11, 29, 17, 0, tzinfo=timezone.utc)) == {})
+import pandas as pd
+def season(with_dk):
+    """Two teams, three weeks played. QB B started for YYY, was traded to XXX and started XXX's last game; QB A started XXX's
+    first two games and has the higher average. The slate lists B as 'removed' by his OLD team."""
+    tmpc = Path(tempfile.mkdtemp()); outd = Path(tempfile.mkdtemp())
+    wk = lambda pid, name, pos, week, team, **k: {"player_id": pid, "player_display_name": name, "position": pos, "season": 2026, "week": week, "season_type": "REG", "team": team, **k}
+    rws = [wk("A", "Qb Alpha", "QB", 1, "XXX", attempts=40, passing_yards=300), wk("A", "Qb Alpha", "QB", 2, "XXX", attempts=40, passing_yards=300),
+           wk("B", "Qb Bravo", "QB", 1, "YYY", attempts=30, passing_yards=220), wk("B", "Qb Bravo", "QB", 2, "YYY", attempts=30, passing_yards=220), wk("B", "Qb Bravo", "QB", 3, "XXX", attempts=33, passing_yards=240),
+           wk("C", "Qb Charlie", "QB", 3, "YYY", attempts=28, passing_yards=200), wk("W", "Wr One", "WR", 1, "XXX", targets=8, receptions=5, receiving_yards=60), wk("W", "Wr One", "WR", 2, "XXX", targets=8, receptions=5, receiving_yards=60), wk("W", "Wr One", "WR", 3, "XXX", targets=8, receptions=5, receiving_yards=60)]
+    pd.DataFrame(rws).fillna(0).to_parquet(tmpc / "stats_player_week_2026.parquet")
+    pd.DataFrame({"pfr_id": ["x"], "gsis_id": ["x"]}).to_parquet(tmpc / "players.parquet")
+    g = lambda w, sc: {"game_id": f"2026_{w:02d}_YYY_XXX", "season": 2026, "game_type": "REG", "week": w, "home_team": "XXX", "away_team": "YYY", "home_score": sc, "away_score": sc, "result": 0 if sc == sc else None, "spread_line": 1.0, "total_line": 44.0, "roof": "dome"}
+    pd.DataFrame([g(1, 20), g(2, 20), g(3, 20), g(4, float("nan"))]).to_csv(tmpc / "games.csv", index=False)
+    slate_ = {"week": 4, "games": [{"game_id": "2026_04_YYY_XXX", "away": "YYY", "home": "XXX", "kickoff_et": "2026-10-04T13:00", "spread_line": 1.0, "total_line": 44.0, "roof": "dome",
+              "teams": [{"team": "XXX", "implied_points": 22.5, "candidates": [], "removed": []}, {"team": "YYY", "implied_points": 21.5, "candidates": [], "removed": [{"player": "Qb Bravo", "gsis_id": "B", "why": "now with XXX"}]}]}]}
+    (outd / "slate.json").write_text(json.dumps(slate_)); (outd / "meta.json").write_text(json.dumps({"season": 2026}))
+    if with_dk:
+        (outd / "dfs_dk.json").write_text(json.dumps({"fetched_at": datetime.now(timezone.utc).isoformat(), "slates": [{"format": "classic", "games": 1, "players": [["1", "Qb Alpha", "QB", "QB", 5600, "XXX", "", "", 0], ["2", "Qb Bravo", "QB", "QB", 4000, "XXX", "", "", 0], ["3", "Qb Charlie", "QB", "QB", 5000, "YYY", "", "", 0]]}]}))
+    return D.project(tmpc, outd)
+d1 = season(False); q1 = {v["t"]: v["n"] for v in d1["players"].values() if v["p"] == "QB"}
+check("a quarterback traded to a new team is projected for it (his OLD team's 'removed' note no longer drops him)", "Qb Bravo" in [v["n"] for v in d1["players"].values()], str(q1))
+check("the starter is whoever threw the most passes in the team's most recent game, not an older higher average", q1.get("XXX") == "Qb Bravo" and any(x["n"] == "Qb Alpha" and x["why"] == "backup quarterback" for x in d1["no_projection"]), str(q1))
+d2 = season(True); q2 = {v["t"]: v["n"] for v in d2["players"].values() if v["p"] == "QB"}
+check("when DraftKings prices another quarterback as the starter, that is the one projected", q2.get("XXX") == "Qb Alpha" and d2["qb_starter_source"].get("XXX") == "DraftKings salaries", str(q2))
 print(f"\n{sum(res)} passed, {len(res) - sum(res)} failed"); sys.exit(0 if all(res) else 1)

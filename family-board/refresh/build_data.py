@@ -1008,13 +1008,13 @@ def main() -> int:
             dfs = None
         if dfs is None or not Path(dfs.MODEL_FILE).exists():
             raise FileNotFoundError("dfs.py or dfs_model.json was not fetched for this refresh")
-        dd = dfs.project(CACHE, OUT)
-        print("dfs:", len(dd["players"]), "players,", len(dd["dst"]), "defenses,", len(dd["k"]), "kickers projected for week", dd["week"])
-        try:
+        try:   # DraftKings first: its salaries tell the projection step who starts at quarterback
             dk = dfs.dk_fetch(OUT)
             print("dfs_dk:", len(dk["slates"]), "DraftKings slates,", len(dk["contests"]), "contests", ("| failed: " + "; ".join(dk["failed"][:3])) if dk["failed"] else "")
         except Exception as e:
             print("dfs_dk FAILED (previous DraftKings file kept; salary files can still be uploaded in the app):", type(e).__name__, str(e)[:160], file=sys.stderr)
+        dd = dfs.project(CACHE, OUT)
+        print("dfs:", len(dd["players"]), "players,", len(dd["dst"]), "defenses,", len(dd["k"]), "kickers projected for week", dd["week"])
     except FileNotFoundError as e:
         print("dfs skipped:", e, file=sys.stderr)
     except Exception as e:

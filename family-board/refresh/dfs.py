@@ -175,7 +175,11 @@ def build(weekly: pd.DataFrame, games: pd.DataFrame, snaps: pd.DataFrame, upcomi
     key = list(zip(st.team, st.season, st.week)); st["vac_tgt"] = [vt.get(k, 0.0) for k in key]; st["vac_car"] = [vc.get(k, 0.0) for k in key]
     # the game's expected starter at quarterback: most attempts in a played game; highest recent attempts for an upcoming one
     q = st[st.pos == "QB"]; named = set((upcoming.attrs.get("starters") or [])) if upcoming is not None else set()
-    v = np.where(q.played == 1, q.att, q.ew4_att.fillna(0) + np.where(q.pid.isin(named), 1000.0, 0.0))      # a named starter (depth chart) wins for an upcoming game
+    pl = st[st.played == 1]; team_last = pl.groupby(["season", "team"]).week.max().to_dict()      # each team's most recent played week
+    last_att = {(r.pid, r.season, r.team): r.att for r in pl[pl.pos == "QB"].itertuples() if team_last.get((r.season, r.team)) == r.week}
+    recent = np.array([last_att.get((p, s_, t), 0.0) for p, s_, t in zip(q.pid, q.season, q.team)])
+    gone = np.array([p in (out or {}).get(t, ()) for p, t in zip(q.pid, q.team)])
+    v = np.where(q.played == 1, q.att, np.where(gone, -1.0, q.ew4_att.fillna(0) / 100 + recent + np.where(q.pid.isin(named), 1000.0, 0.0)))
     rk = q.assign(v=v).groupby(["season", "week", "team"]).v.rank(ascending=False, method="first")
     st["starter"] = 0.0; st.loc[q.index, "starter"] = (rk == 1).astype(float)
     st["named"] = st.pid.isin(named).astype(float)
@@ -250,6 +254,43 @@ def apply(model: dict, grp: str, df: pd.DataFrame) -> pd.DataFrame:
 
 
 # --------------------------------------------------------------------------------------------------- this week's file
+DK_TEAM = {"LAR": "LA", "JAC": "JAX", "WSH": "WAS", "LVR": "LV"}
+
+
+def norm_name(s: str) -> str:
+    import re
+    import unicodedata
+    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]", "", re.sub(r"\b(jr|sr|ii|iii|iv|v)\b\.?", " ", s))
+
+
+def site_starters(dk_doc: dict | None, max_age_h: float = 96, now: datetime | None = None) -> dict:
+    """{team: normalised name of the quarterback DraftKings prices as the starter}: on each team, the dearest
+    quarterback who is not listed out. The site's salaries are the freshest public word on who starts; a depth chart
+    or last week's box score can be a week behind (a starter back from injury, a mid-season trade)."""
+    if not dk_doc or not dk_doc.get("slates"):
+        return {}
+    try:
+        age = ((now or datetime.now(timezone.utc)) - datetime.fromisoformat(dk_doc["fetched_at"])).total_seconds() / 3600
+    except (KeyError, ValueError):
+        return {}
+    if age > max_age_h:
+        return {}
+    best = {}
+    for s in sorted(dk_doc["slates"], key=lambda s: (s.get("format") != "classic", -(s.get("games") or 0))):   # classic slates first, biggest first
+        seen = {}
+        for r in s["players"]:
+            _id, name, pos, roster, salary, team, _game, status = r[:8]
+            if pos != "QB" or roster == "CPT" or str(status).upper() in ("O", "OUT", "IR", "D", "PUP", "SUSP", "NA"):
+                continue
+            team = DK_TEAM.get(team, team)
+            if team not in seen or salary > seen[team][0]:
+                seen[team] = (salary, norm_name(name))
+        for team, (sal, nm) in seen.items():
+            best.setdefault(team, nm)
+    return best
+
+
 def project(cache: Path = CACHE, outdir: Path = OUT, model_file: Path = MODEL_FILE) -> dict:
     model = json.loads(model_file.read_text()); slate = json.loads((outdir / "slate.json").read_text()); week = int(slate["week"])
     games = pd.read_csv(cache / "games.csv"); season = int(games[games.game_type == "REG"].season.max()) if "SEASON" not in os.environ else int(os.environ["SEASON"])
@@ -285,18 +326,28 @@ def project(cache: Path = CACHE, outdir: Path = OUT, model_file: Path = MODEL_FI
     # who to project: every skill player and kicker whose latest game was for a team playing this week (the slate's
     # team wins when it lists him), unless the slate removed him (injured reserve, traded away)
     sk = weekly[weekly.position.isin(SKILL + ["K"])].sort_values(["season", "week"]).drop_duplicates("player_id", keep="last")
-    removed = {r.get("gsis_id") for g in slate["games"] for t in g["teams"] for r in (t.get("removed") or [])}
+    removed = {(t["team"], r.get("gsis_id")) for g in slate["games"] for t in g["teams"] for r in (t.get("removed") or [])}
     up, kup = [], []
     for r in sk.itertuples():
         team = (cand.get(r.player_id) or {}).get("team") or r.team
-        if team not in team_game or r.player_id in removed or (r.season < season and r.player_id not in cand):
+        # dropped only by the team he is on now (a player traded away is "removed" by his OLD team and plays for the new one)
+        if team not in team_game or (team, r.player_id) in removed or (r.season < season and r.player_id not in cand):
             continue
         row = {"pid": r.player_id, "name": r.player_display_name, "pos": r.position, "team": team, "season": season, "week": week}
         (kup if r.position == "K" else up).append(row)
     for pid, c in cand.items():      # a slate player with no stat line yet still gets a row (and no projection)
         if not any(u["pid"] == pid for u in up) and c.get("pos") in SKILL:
             up.append({"pid": pid, "name": c.get("full_name") or c.get("player"), "pos": c["pos"], "team": c["team"], "season": season, "week": week})
-    upc = pd.DataFrame(up); upc.attrs["starters"] = [pid for pid, c in cand.items() if c.get("pos") == "QB" and c.get("depth_rank") == 1]
+    upc = pd.DataFrame(up)
+    # Who starts at quarterback, best source first: DraftKings' salaries (when a recent import is on hand), then the
+    # depth chart's QB1, then (inside build) whoever threw the most passes in the team's most recent game.
+    try:
+        site = site_starters(json.loads((outdir / "dfs_dk.json").read_text())) if (outdir / "dfs_dk.json").exists() else {}
+    except ValueError:
+        site = {}
+    by_site = {u["pid"]: u["team"] for u in up if u["pos"] == "QB" and site.get(u["team"]) == norm_name(u["name"])}
+    depth = [pid for pid, c in cand.items() if c.get("pos") == "QB" and c.get("depth_rank") == 1 and c.get("team") not in set(by_site.values())]
+    upc.attrs["starters"] = list(by_site) + depth; qb_source = {t: "DraftKings salaries" for t in by_site.values()}
     upc.attrs["kickers"] = pd.DataFrame(kup)[["pid", "name", "team", "season", "week"]] if kup else pd.DataFrame(columns=["pid", "name", "team", "season", "week"])
     # the upcoming games are not in the schedule's REG results yet for the merge: make sure they are present
     st, d, k = build(weekly, games, snaps, upcoming=upc, out=outs)
@@ -336,7 +387,7 @@ def project(cache: Path = CACHE, outdir: Path = OUT, model_file: Path = MODEL_FI
                   "roof": g.get("roof"), "weather": g.get("weather"), "implied": {t["team"]: t.get("implied_points") for t in g["teams"]}} for g in slate["games"]]
     doc = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "season": season, "week": week, "stats_through_week": through,
            "model": {k_: model[k_] for k_ in ("name", "trained_through", "dist", "corr", "test", "notes") if k_ in model}, "percentiles": {"floor": 15, "ceiling": 85},
-           "players": out_players, "dst": dst, "k": ks, "games": games_out, "no_projection": no_proj[:400],
+           "players": out_players, "dst": dst, "k": ks, "games": games_out, "no_projection": no_proj[:400], "qb_starter_source": qb_source,
            "unavailable": ["projected ownership (no free reliable source: upload it with a projections file)", "routes run (not published during the season)"]}
     (outdir / "dfs.json").write_text(json.dumps(doc, separators=(",", ":")))
     return doc

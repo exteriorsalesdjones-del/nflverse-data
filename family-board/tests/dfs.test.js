@@ -245,3 +245,25 @@ test("simulation: players in one game move together the way the model measured",
   assert.ok(corr(qb, oppDst) < -0.2, "a quarterback and the defense he faces move opposite: " + corr(qb, oppDst).toFixed(2));
   let m = 0; for (let s = 0; s < n; s++) m += sim.sims[qb * n + s]; assert.ok(Math.abs(m / n - sim.players[qb].proj) < 2.5, "simulated average stays near the projection");
 });
+
+test("quarterbacks: the site's salaries decide who starts; a cheaper teammate the app projected as the starter is withdrawn", () => {
+  // the real case (Week 12 2026): Kirk Cousins $5,800 starts for Minnesota, Kyler Murray $4,000 is the backup
+  const sl = { site: "dk", players: [
+    { id: "1", name: "Kirk Cousins", pos: "QB", team: "MIN", opp: "ATL", game: "ATL@MIN", salary: 5800, status: "" }, { id: "2", name: "Kyler Murray", pos: "QB", team: "MIN", opp: "ATL", game: "ATL@MIN", salary: 4000, status: "" },
+    { id: "3", name: "Carson Wentz", pos: "QB", team: "MIN", opp: "ATL", game: "ATL@MIN", salary: 4000, status: "OUT" },
+    { id: "4", name: "Drake Maye", pos: "QB", team: "NE", opp: "LAC", game: "NE@LAC", salary: 4000, status: "OUT" }, { id: "5", name: "Tommy DeVito", pos: "QB", team: "NE", opp: "LAC", game: "NE@LAC", salary: 4600, status: "" },
+    { id: "6", name: "Joe Burrow", pos: "QB", team: "CIN", opp: "NO", game: "NO@CIN", salary: 7700, status: "" }, { id: "7", name: "Jake Browning", pos: "QB", team: "CIN", opp: "NO", game: "NO@CIN", salary: 4000, status: "" }] };
+  const qb = (n, t) => ({ n, t, p: "QB", c: { pass_yds: 230, pass_td: 1.5, ints: 0.7, rush_yds: 15 }, u: {}, opp: { att: 31 } });
+  const stale = { model: M, players: { a: qb("Kyler Murray", "MIN"), b: qb("Drake Maye", "NE"), c: qb("Joe Burrow", "CIN") }, dst: {}, k: {} }, pool = D.buildPool(sl, stale, {});
+  const murray = P(pool, "Kyler Murray"); assert.strictEqual(murray.proj, null); assert.strictEqual(murray.value, false); assert.match(murray.why, /DraftKings prices Kirk Cousins as MIN's starter/);
+  assert.ok(pool.warnings.some((w) => /MIN: the app's data had Kyler Murray as the starting quarterback, but the salaries say Kirk Cousins starts/.test(w)), pool.warnings.join(" | "));
+  assert.ok(pool.warnings.some((w) => /MIN: no projection for Kirk Cousins/.test(w)) && pool.warnings.some((w) => /NE: no projection for Tommy DeVito/.test(w)));
+  assert.ok(P(pool, "Joe Burrow").proj > 10 && !pool.warnings.some((w) => /CIN/.test(w)), "a team whose projected starter is the dearest quarterback is left alone");
+  assert.strictEqual(P(pool, "Drake Maye").out, true);
+  // with correct data nothing is withdrawn and nothing is warned about
+  const good = D.buildPool(sl, { model: M, players: { a: qb("Kirk Cousins", "MIN"), b: qb("Tommy DeVito", "NE"), c: qb("Joe Burrow", "CIN") }, dst: {}, k: {} }, {});
+  assert.deepStrictEqual(good.warnings, []); assert.ok(P(good, "Kirk Cousins").proj > 10 && P(good, "Kyler Murray").proj === null);
+  // a projection from your own file is yours to keep, even for a cheap quarterback
+  const up = D.buildPool(sl, stale, { source: "upload", uploaded: { rows: [{ id: "2", name: "Kyler Murray", team: "MIN", pos: "QB", proj: 15, floor: null, ceil: null, own: null }] } });
+  assert.strictEqual(P(up, "Kyler Murray").proj, 15);
+});

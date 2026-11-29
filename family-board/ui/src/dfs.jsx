@@ -158,6 +158,7 @@ function SlateStep({ proj, dk, slate, pool, rl, setSlate, re }) {
         <Est>Salaries: {slate.source}, {stamp(slate.at)}. Projections: {proj ? `${model_name(proj)}, made ${stamp(proj.generated_at)} from stats through Week ${proj.stats_through_week}` : "none loaded"}.
           {proj && slate.games.length > 0 && inProj < slate.games.length ? ` Only ${inProj} of this slate's ${slate.games.length} games are in the app's Week ${proj.week} projections: check the slate is this week's.` : ""}</Est>
         {games.length > 0 && <Typography variant="body2">{games.map((g) => `${g.key} ${g.startMs ? FB.fmtEt(g.startMs, {}) : ""}`).join(" · ")}</Typography>}
+        {(pool.warnings || []).map((w, i) => <Alert key={i} severity="warning" sx={{ borderRadius: 2 }} data-testid="dfs-qb-warning">{w}</Alert>)}
         <RulesBox rl={rl} slate={slate} re={re} />
       </>}
     </Sec>

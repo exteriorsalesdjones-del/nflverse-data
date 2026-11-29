@@ -157,7 +157,7 @@
      Joins the slate's players to the app's projections (dfs.json) by name, team and position, then to an uploaded
      projections file when one is given. Nothing is invented: a player with no projection has proj === null and is
      left out of generated lineups (he can still be locked in by hand). */
-  function buildPool(slate, proj, opts) { opts = opts || {}; var site = slate.site, model = (proj && proj.model) || {}, dist = (model.dist || {})[site] || {}, cv = (model.dist || {}).yard_cv || model.yard_cv || {};
+  function buildPool(slate, proj, opts) { opts = opts || {}; var site = slate.site, siteName = site === "dk" ? "DraftKings" : "FanDuel", model = (proj && proj.model) || {}, dist = (model.dist || {})[site] || {}, cv = (model.dist || {}).yard_cv || model.yard_cv || {};
     var byKey = {}, byName = {}, dstBy = {}, kBy = {}, upId = {}, upName = {}, src = opts.source || "app", pool = [], stats = { matched: 0, noProjection: 0, ambiguous: 0, uploaded: 0, uploadUnmatched: 0 }, usedUp = {};
     Object.keys((proj && proj.players) || {}).forEach(function (id) { var p = proj.players[id], k = normName(p.n) + "|" + normTeam(p.t); byKey[k] = byKey[k] === undefined ? id : null; (byName[normName(p.n)] = byName[normName(p.n)] || []).push(id); });
     Object.keys((proj && proj.dst) || {}).forEach(function (t) { dstBy[normTeam(t)] = proj.dst[t]; });
@@ -183,8 +183,20 @@
       if (/^(O|OUT|IR|D|DOUBTFUL|NA|PUP|SUSP)$/.test(e.status)) e.out = true; if (e.status === "Q" || e.status === "QUESTIONABLE") e.flags.push("questionable");
       pool.push(e); });
     stats.uploadUnmatched = ((opts.uploaded && opts.uploaded.rows) || []).filter(function (r, i) { return !usedUp[i] && (r.proj || r.own); }).length;
+    pool.siteName = siteName; var qbWarn = checkQuarterbacks(pool, stats);
     markValue(pool);
-    return { players: pool, stats: stats, hasOwnership: pool.some(function (p) { return p.own !== null; }), site: site }; }
+    return { players: pool, stats: stats, hasOwnership: pool.some(function (p) { return p.own !== null; }), site: site, warnings: qbWarn }; }
+  /* The site's salaries are the freshest word on who starts at quarterback. On each team: the dearest quarterback who
+     is not out is the site's starter. An app projection (which assumes its man starts) on a clearly cheaper teammate is
+     withdrawn, and a site starter the app has no projection for is called out. Projections from your own file are left alone. */
+  function checkQuarterbacks(pool, stats) { var byTeam = {}, warn = [];
+    pool.forEach(function (p) { if (p.pos === "QB") (byTeam[p.team] = byTeam[p.team] || []).push(p); });
+    Object.keys(byTeam).forEach(function (t) { var qs = byTeam[t].filter(function (p) { return !p.out; }).sort(function (a, b) { return b.salary - a.salary; }), top = qs[0]; if (!top) return;
+      byTeam[t].forEach(function (p) { if (p === top || p.proj === null || p.src !== "app" || p.out) return;
+        if (top.salary >= p.salary * 1.12) { p.proj = null; p.floor = null; p.ceil = null; p.curve = null; p.src = null; p.app = null; p.value = false; p.why = "backup: " + (pool.siteName || "the site") + " prices " + top.name + " as " + t + "'s starter";
+          stats.matched--; stats.noProjection++; warn.push(t + ": the app's data had " + p.name + " as the starting quarterback, but the salaries say " + top.name + " starts. " + p.name + "'s projection was withdrawn."); } });
+      if (top.proj === null && qs.length > 1 || (top.proj === null && byTeam[t].some(function (p) { return p.out; }))) warn.push(t + ": no projection for " + top.name + ", the quarterback the salaries say starts (" + (top.why || "not in the app's data") + "). Upload a projection for him or leave " + t + "'s quarterback out."); });
+    return warn; }
 
   /* "Value" = affordable AND a real role AND a ceiling that is high for the price. Low salary alone never qualifies. */
   function markValue(pool) { var byPos = {};
