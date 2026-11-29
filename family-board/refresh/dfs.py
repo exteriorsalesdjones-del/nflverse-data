@@ -1,0 +1,417 @@
+"""DFS tab data: fantasy-point projections for this week's players, and the DraftKings slate / salary import.
+
+  python3 refresh/dfs.py project     # artifact/data/dfs.json      (run by build_data.py after slate.json is written)
+  python3 refresh/dfs.py dk          # artifact/data/dfs_dk.json   (DraftKings slates, salary files and contests)
+
+Projections ("dfs-usage-v1")
+* One row per player and game, built ONLY from his earlier games (official weekly stats), the schedule's game line,
+  and which teammates are out. The same code builds the history the model was fitted on (research/dfs_model.py) and
+  this week's rows, so what is tested is what runs.
+* Each stat a fantasy score is made of (pass yards, receptions, rushing TDs, ...) has its own ridge model per position
+  group; the coefficients live in dfs_model.json with their test results. The page turns the stat line into
+  DraftKings or FanDuel points with the site's scoring, so a rule change needs no refresh.
+* Floor and ceiling are the 15th and 85th percentile of a player's outcome distribution (spread fitted to past misses
+  by position and projection size, checked on seasons the fit never saw). They are estimates, not promises.
+* Nothing here uses a salary or a sportsbook price, and nothing here has been tested against real DFS contests.
+
+DraftKings import
+* Uses the DraftKings website's own lobby list and its "export to CSV" salary file (the same file a person downloads).
+  DraftKings' separate api host refuses cloud access, so detailed payout tables are not imported. FanDuel has no public
+  feed at all: FanDuel slates come from files uploaded in the app.
+* A failed fetch keeps the previous file. Nothing here ever logs in, enters a contest or changes a lineup.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import json
+import os
+import sys
+import time
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+CACHE = Path(os.environ.get("FB_CACHE", ROOT / ".data" / "cache"))
+OUT = Path(os.environ.get("FB_OUT", ROOT / "artifact" / "data"))
+MODEL_FILE = Path(__file__).with_name("dfs_model.json")
+SKILL = ["QB", "RB", "WR", "TE"]
+FLOOR_Z, CEIL_Z = -1.0364, 1.0364          # 15th and 85th percentile of a standard normal
+
+# raw weekly-stat column -> short name
+RAW = {"attempts": "att", "passing_yards": "pass_yds", "passing_tds": "pass_td", "passing_interceptions": "ints", "carries": "car",
+       "rushing_yards": "rush_yds", "rushing_tds": "rush_td", "targets": "tgt", "receptions": "rec", "receiving_yards": "rec_yds",
+       "receiving_tds": "rec_td", "sacks_suffered": "sk"}
+COMPONENTS = ["pass_yds", "pass_td", "ints", "rush_yds", "rush_td", "rec", "rec_yds", "rec_td", "fum", "two"]
+# Scoring used to FIT and TEST the model. The page scores with its own copy (artifact/dfs.js), kept identical by a test.
+SCORING = {
+    "dk": {"pass_yds": 0.04, "pass_td": 4, "ints": -1, "rush_yds": 0.1, "rush_td": 6, "rec": 1.0, "rec_yds": 0.1, "rec_td": 6, "fum": -1, "two": 2,
+           "bonus": {"pass_yds": [300, 3], "rush_yds": [100, 3], "rec_yds": [100, 3]}},
+    "fd": {"pass_yds": 0.04, "pass_td": 4, "ints": -1, "rush_yds": 0.1, "rush_td": 6, "rec": 0.5, "rec_yds": 0.1, "rec_td": 6, "fum": -2, "two": 2,
+           "bonus": {"pass_yds": [300, 3], "rush_yds": [100, 3], "rec_yds": [100, 3]}},
+}
+PA_TIERS = [(0, 10), (6, 7), (13, 4), (20, 1), (27, 0), (34, -1), (999, -4)]     # points allowed up to -> defense points
+
+
+def points(row, site: str) -> float:
+    """Fantasy points of an actual stat line (dict-like with the COMPONENTS keys)."""
+    s = SCORING[site]; p = sum(s[k] * float(row.get(k, 0) or 0) for k in COMPONENTS)
+    return p + sum(b for k, (th, b) in s["bonus"].items() if float(row.get(k, 0) or 0) >= th)
+
+
+def pa_points(pa: float) -> int:
+    return next(v for lim, v in PA_TIERS if pa <= lim)
+
+
+def kick_points(r) -> float:
+    return (3 * (r.get("fg_made_0_19", 0) + r.get("fg_made_20_29", 0) + r.get("fg_made_30_39", 0)) + 4 * r.get("fg_made_40_49", 0)
+            + 5 * (r.get("fg_made_50_59", 0) + r.get("fg_made_60_", 0)) + r.get("pat_made", 0))
+
+
+# -------------------------------------------------------------------------------------------------------------- history
+def _ewm(df, key, col, hl):
+    return df.groupby(key, sort=False)[col].transform(lambda x: x.shift(1).ewm(halflife=hl, min_periods=1).mean())
+
+
+def _roll(df, key, col, n):
+    return df.groupby(key, sort=False)[col].transform(lambda x: x.shift(1).rolling(n, min_periods=1).mean())
+
+
+def team_games(games: pd.DataFrame) -> pd.DataFrame:
+    """One row per team and game: opponent, home, the team's side of the line, implied points, roof, rest."""
+    g = games[games.game_type == "REG"]
+    h = g.assign(team=g.home_team, opp=g.away_team, home=1, spread_t=g.spread_line, pf=g.home_score, pa=g.away_score)
+    a = g.assign(team=g.away_team, opp=g.home_team, home=0, spread_t=-g.spread_line, pf=g.away_score, pa=g.home_score)
+    t = pd.concat([h, a])[["game_id", "season", "week", "team", "opp", "home", "spread_t", "total_line", "roof", "pf", "pa"]].copy()
+    t["spread_t"] = t.spread_t.fillna(0.0); t["total_line"] = t.total_line.fillna(t.total_line.median())
+    t["implied"] = t.total_line / 2 + t.spread_t / 2; t["dome"] = t.roof.isin(["dome", "closed"]).astype(float)
+    return t
+
+
+def read_weekly(cache: Path, seasons) -> pd.DataFrame:
+    fs = []
+    for y in seasons:
+        f = cache / f"stats_player_week_{y}.parquet"
+        if f.exists():
+            d = pd.read_parquet(f); fs.append(d[d.season_type == "REG"])
+    return pd.concat(fs, ignore_index=True) if fs else pd.DataFrame()
+
+
+def read_snaps(cache: Path, seasons, players: pd.DataFrame) -> pd.DataFrame:
+    fs = [pd.read_parquet(cache / f"snap_counts_{y}.parquet") for y in seasons if (cache / f"snap_counts_{y}.parquet").exists()]
+    if not fs:
+        return pd.DataFrame(columns=["pid", "season", "week", "snap", "team", "pos", "name"])
+    sn = pd.concat(fs, ignore_index=True); sn = sn[sn.game_type == "REG"]
+    pmap = players.dropna(subset=["pfr_id", "gsis_id"]).drop_duplicates("pfr_id").set_index("pfr_id")["gsis_id"]
+    sn = sn.assign(pid=sn.pfr_player_id.map(pmap)); sn = sn[sn.pid.notna() & (sn.offense_snaps.fillna(0) > 0) & sn.position.isin(SKILL)]
+    return sn.rename(columns={"offense_pct": "snap", "position": "pos", "player": "name"})[["pid", "season", "week", "snap", "team", "pos", "name"]].drop_duplicates(["pid", "season", "week"])
+
+
+def build(weekly: pd.DataFrame, games: pd.DataFrame, snaps: pd.DataFrame, upcoming: pd.DataFrame | None = None, out: dict | None = None):
+    """(skill player-games, team defenses, kickers) with every feature taken from EARLIER games only.
+    `upcoming`: rows (pid, name, pos, team, season, week) for games not played yet; they get features and no result.
+    `out`: {team: set of player ids known to be out} for the upcoming week (vacated share of the ball)."""
+    tg = team_games(games)
+    w = weekly.copy(); num = lambda c: pd.to_numeric(w[c], errors="coerce").fillna(0.0) if c in w.columns else 0.0
+    sk = w[w.position.isin(SKILL)]
+    st = pd.DataFrame({"pid": sk.player_id, "name": sk.player_display_name, "pos": sk.position, "season": sk.season.astype(int), "week": sk.week.astype(int), "team": sk.team})
+    for raw, k in RAW.items():
+        st[k] = pd.to_numeric(sk[raw], errors="coerce").fillna(0.0).values if raw in sk.columns else 0.0
+    f = lambda c: pd.to_numeric(sk[c], errors="coerce").fillna(0.0).values if c in sk.columns else 0.0
+    st["fum"] = f("rushing_fumbles_lost") + f("receiving_fumbles_lost") + f("sack_fumbles_lost")
+    st["two"] = f("passing_2pt_conversions") + f("rushing_2pt_conversions") + f("receiving_2pt_conversions")
+    st["played"] = 1.0
+    if len(snaps):   # played without a stat line: zeros, not missing
+        have = set(zip(st.pid, st.season, st.week)); add = snaps[[k not in have for k in zip(snaps.pid, snaps.season, snaps.week)]]
+        st = pd.concat([st, add[["pid", "name", "pos", "season", "week", "team"]].assign(played=1.0)], ignore_index=True)
+        st = st.merge(snaps[["pid", "season", "week", "snap"]], on=["pid", "season", "week"], how="left")
+    else:
+        st["snap"] = np.nan
+    if upcoming is not None and len(upcoming):
+        st = pd.concat([st, upcoming.assign(played=0.0)], ignore_index=True)
+    stat_cols = list(RAW.values()) + ["fum", "two"]
+    st[stat_cols] = st[stat_cols].fillna(0.0)
+    st = st.drop_duplicates(["pid", "season", "week"]).merge(tg, on=["season", "week", "team"], how="inner")
+    for site in SCORING:
+        st[site] = [points(r, site) for r in st[COMPONENTS].to_dict("records")]
+    st.loc[st.played == 0, stat_cols + list(SCORING)] = np.nan       # an upcoming game has no result
+    st = st.sort_values(["pid", "season", "week"]).reset_index(drop=True)
+    st["n_prev"] = st.groupby("pid").cumcount(); st["n_prev_c"] = st.n_prev.clip(upper=16) / 16
+    st["team_changed"] = ((st.groupby("pid").team.shift(1) != st.team) & (st.n_prev > 0)).astype(float)
+    tt = st.groupby(["season", "week", "team"])[["tgt", "car", "att"]].transform("sum")
+    st["tshare"] = st.tgt / tt.tgt.where(tt.tgt > 0); st["cshare"] = st.car / tt.car.where(tt.car > 0)
+    # team volume before this game
+    tv = st[st.played == 1].groupby(["season", "week", "team"])[["att", "car"]].sum().reset_index()
+    tv = tg[["season", "week", "team"]].merge(tv, on=["season", "week", "team"], how="left").sort_values(["team", "season", "week"])
+    tv["t_att"] = _ewm(tv, "team", "att", 6); tv["t_car"] = _ewm(tv, "team", "car", 6)
+    st = st.merge(tv[["season", "week", "team", "t_att", "t_car"]], on=["season", "week", "team"], how="left")
+    for c in ["att", "pass_yds", "pass_td", "ints", "car", "rush_yds", "rush_td", "tgt", "rec", "rec_yds", "rec_td", "sk", "tshare", "cshare", "snap", "fum", "dk"]:
+        st[f"ew4_{c}"] = _ewm(st, "pid", c, 4); st[f"ew10_{c}"] = _ewm(st, "pid", c, 10)
+    for c in ["att", "car", "tgt"]:
+        st[f"l3_{c}"] = _roll(st, "pid", c, 3)
+    st["ew4_touch"] = st.ew4_tgt + st.ew4_car
+    eff = lambda a, b, lo, hi: (st[f"ew10_{a}"] / st[f"ew10_{b}"].where(st[f"ew10_{b}"] > 0.5)).clip(lo, hi)
+    st["ypt"] = eff("rec_yds", "tgt", 2, 14); st["catch"] = eff("rec", "tgt", 0.3, 0.95); st["ypc"] = eff("rush_yds", "car", 1.5, 7); st["ypa"] = eff("pass_yds", "att", 4, 10)
+    st["pos_TE"] = (st.pos == "TE").astype(float)
+    # who is out: the trailing share of the ball held by teammates who played in one of the team's last three games and
+    # are not in this one (for a played game: did not play; for an upcoming game: the ids in `out`)
+    st["ts_post"] = st.groupby("pid").tshare.transform(lambda x: x.ewm(halflife=4, min_periods=1).mean())
+    st["cs_post"] = st.groupby("pid").cshare.transform(lambda x: x.ewm(halflife=4, min_periods=1).mean())
+    vt, vc = {}, {}
+    for (team, season), g in st.groupby(["team", "season"], sort=False):
+        last = {}; wks = sorted(g.week.unique())
+        for i, wk in enumerate(wks):
+            cur = g[g.week == wk]; up = bool((cur.played == 0).any()); lo = wks[max(0, i - 3)]
+            gone = set((out or {}).get(team, ())) if up else None
+            miss = [v for p, v in last.items() if v[0] >= lo and ((p in gone) if up else (p not in set(cur.pid)))]
+            vt[(team, season, wk)] = float(sum(v[1] for v in miss)) if i else 0.0; vc[(team, season, wk)] = float(sum(v[2] for v in miss)) if i else 0.0
+            for p, a, b, pl in zip(cur.pid, cur.ts_post, cur.cs_post, cur.played):
+                if pl == 1:
+                    last[p] = (wk, a if a == a else 0.0, b if b == b else 0.0)
+    key = list(zip(st.team, st.season, st.week)); st["vac_tgt"] = [vt.get(k, 0.0) for k in key]; st["vac_car"] = [vc.get(k, 0.0) for k in key]
+    # the game's expected starter at quarterback: most attempts in a played game; highest recent attempts for an upcoming one
+    q = st[st.pos == "QB"]; named = set((upcoming.attrs.get("starters") or [])) if upcoming is not None else set()
+    v = np.where(q.played == 1, q.att, q.ew4_att.fillna(0) + np.where(q.pid.isin(named), 1000.0, 0.0))      # a named starter (depth chart) wins for an upcoming game
+    rk = q.assign(v=v).groupby(["season", "week", "team"]).v.rank(ascending=False, method="first")
+    st["starter"] = 0.0; st.loc[q.index, "starter"] = (rk == 1).astype(float)
+    st["named"] = st.pid.isin(named).astype(float)
+
+    # ---- team defenses: fantasy points, and what the defense and the opposing offense usually produce
+    sums = {"sacks": "def_sacks", "dint": "def_interceptions", "frec": "fumble_recovery_opp", "dtd": "def_tds", "sttd": "special_teams_tds", "saf": "def_safeties",
+            "b1": "def_punt_blocks", "b2": "def_pat_blocks", "b3": "def_fg_blocks"}
+    d = pd.DataFrame({"season": w.season.astype(int), "week": w.week.astype(int), "team": w.team, **{k: num(c) for k, c in sums.items()}})
+    d = d.groupby(["season", "week", "team"]).sum().reset_index()
+    d = tg.merge(d, on=["season", "week", "team"], how="left"); d["played"] = d.pa.notna().astype(float)
+    d["dst"] = d.sacks + 2 * d.dint + 2 * d.frec + 6 * (d.dtd + d.sttd) + 2 * d.saf + 2 * (d.b1 + d.b2 + d.b3) + d.pa.map(lambda x: pa_points(x) if x == x else np.nan)
+    d.loc[d.played == 0, "dst"] = np.nan
+    d["tk"] = d.dint + d.frec
+    d = d.sort_values(["team", "season", "week"])
+    for c in ["dst", "sacks", "tk", "pa"]:
+        d[f"d_{c}"] = _ewm(d, "team", c, 6)
+    o = d[["season", "week", "team", "opp", "sacks", "tk", "pf"]].rename(columns={"team": "x", "opp": "team"}).sort_values(["team", "season", "week"])   # what the OFFENSE gives up
+    for c in ["sacks", "tk"]:
+        o[f"o_{c}"] = _ewm(o, "team", c, 6)
+    d = d.merge(o[["season", "week", "team", "o_sacks", "o_tk"]].rename(columns={"team": "opp"}), on=["season", "week", "opp"], how="left")
+    d["opp_implied"] = d.total_line / 2 - d.spread_t / 2
+
+    # ---- kickers
+    kk = w[w.position == "K"]
+    kc = ["fg_made_0_19", "fg_made_20_29", "fg_made_30_39", "fg_made_40_49", "fg_made_50_59", "fg_made_60_", "pat_made"]
+    k = pd.DataFrame({"pid": kk.player_id, "name": kk.player_display_name, "season": kk.season.astype(int), "week": kk.week.astype(int), "team": kk.team,
+                      **{c: (pd.to_numeric(kk[c], errors="coerce").fillna(0.0).values if c in kk.columns else 0.0) for c in kc}})
+    k["kpts"] = [kick_points(r) for r in k[kc].to_dict("records")]; k["played"] = 1.0
+    if upcoming is not None and "kickers" in upcoming.attrs:
+        k = pd.concat([k, upcoming.attrs["kickers"].assign(played=0.0)], ignore_index=True)
+    k = k.drop_duplicates(["pid", "season", "week"]).merge(tg, on=["season", "week", "team"], how="inner").sort_values(["pid", "season", "week"])
+    k.loc[k.played == 0, "kpts"] = np.nan
+    k["k_ew"] = _ewm(k, "pid", "kpts", 8); k["k_n"] = k.groupby("pid").cumcount().clip(upper=16) / 16
+    return st, d, k
+
+
+# Features per model group. The same lists are stored in dfs_model.json; apply() reads them from there.
+FEATS = {
+    "QB": ["ew4_att", "ew10_att", "l3_att", "ew4_pass_yds", "ew10_pass_yds", "ew10_pass_td", "ew10_ints", "ew4_car", "ew10_car", "ew10_rush_yds", "ew10_rush_td", "ypa", "ypc",
+           "ew10_sk", "ew10_fum", "t_att", "t_car", "implied", "spread_t", "total_line", "home", "dome", "vac_tgt", "n_prev_c", "team_changed"],
+    "RB": ["ew4_car", "ew10_car", "l3_car", "ew4_cshare", "ew10_cshare", "ew4_rush_yds", "ew10_rush_yds", "ew10_rush_td", "ypc", "ew4_tgt", "ew10_tgt", "l3_tgt", "ew4_tshare",
+           "ew10_rec", "ew10_rec_yds", "ew10_rec_td", "catch", "ypt", "ew4_snap", "ew10_fum", "t_att", "t_car", "implied", "spread_t", "total_line", "home", "vac_car", "vac_tgt",
+           "n_prev_c", "team_changed"],
+    "WRTE": ["ew4_tgt", "ew10_tgt", "l3_tgt", "ew4_tshare", "ew10_tshare", "ew4_rec", "ew10_rec", "ew4_rec_yds", "ew10_rec_yds", "ew10_rec_td", "catch", "ypt", "ew4_snap",
+             "ew10_car", "ew10_rush_yds", "ew10_fum", "t_att", "implied", "spread_t", "total_line", "home", "dome", "vac_tgt", "pos_TE", "n_prev_c", "team_changed"],
+    "DST": ["d_dst", "d_sacks", "d_tk", "d_pa", "o_sacks", "o_tk", "opp_implied", "spread_t", "total_line", "home"],
+    "K": ["k_ew", "k_n", "implied", "spread_t", "total_line", "dome", "home"],
+}
+TARGETS = {"QB": ["pass_yds", "pass_td", "ints", "rush_yds", "rush_td", "fum", "two", "att", "car"],
+           "RB": ["rush_yds", "rush_td", "rec", "rec_yds", "rec_td", "fum", "two", "car", "tgt"],
+           "WRTE": ["rec", "rec_yds", "rec_td", "rush_yds", "rush_td", "fum", "two", "tgt", "car"],
+           "DST": ["dst"], "K": ["kpts"]}
+GROUP = {"QB": "QB", "RB": "RB", "WR": "WRTE", "TE": "WRTE"}
+
+
+def eligible(st: pd.DataFrame, grp: str) -> pd.Series:
+    """Rows a model is fitted on and applied to: a player with some history and a real role."""
+    if grp == "QB":
+        return (st.pos == "QB") & (st.starter == 1) & (st.n_prev >= 1) & ((st.ew4_att.fillna(0) >= 8) | (st.get("named", 0) == 1))
+    if grp == "RB":
+        return (st.pos == "RB") & (st.n_prev >= 1) & (st.ew4_touch.fillna(0) >= 1.5)
+    return st.pos.isin(["WR", "TE"]) & (st.n_prev >= 1) & (st.ew4_tgt.fillna(0) >= 1.0)
+
+
+def apply(model: dict, grp: str, df: pd.DataFrame) -> pd.DataFrame:
+    """Predicted value of each of the group's targets, floored at zero (yards may not go below -5)."""
+    m = model["models"][grp]; X = df[m["features"]].to_numpy(float); mu = np.array(m["mu"]); sd = np.array(m["sd"])
+    Z = (np.where(np.isnan(X), mu, X) - mu) / sd; outp = {}
+    for t, c in m["targets"].items():
+        outp[t] = np.maximum(c["b0"] + Z @ np.array(c["b"]), -5.0 if t in ("rush_yds",) else 0.0)
+    return pd.DataFrame(outp, index=df.index)
+
+
+# --------------------------------------------------------------------------------------------------- this week's file
+def project(cache: Path = CACHE, outdir: Path = OUT, model_file: Path = MODEL_FILE) -> dict:
+    model = json.loads(model_file.read_text()); slate = json.loads((outdir / "slate.json").read_text()); week = int(slate["week"])
+    games = pd.read_csv(cache / "games.csv"); season = int(games[games.game_type == "REG"].season.max()) if "SEASON" not in os.environ else int(os.environ["SEASON"])
+    season = int(json.loads((outdir / "meta.json").read_text()).get("season", season)) if (outdir / "meta.json").exists() else season
+    weekly = read_weekly(cache, [season - 1, season]); players = pd.read_parquet(cache / "players.parquet")
+    snaps = read_snaps(cache, [season - 1, season], players)
+    # Every game of the slate week is projected as "not played yet", even once some have finished: the projection a
+    # lineup was built on stays the same all week (results never leak into it), and late swap still sees every player.
+    weekly = weekly[~((weekly.season == season) & (weekly.week >= week))]
+    snaps = snaps[~((snaps.season == season) & (snaps.week >= week))]
+    played = weekly[(weekly.season == season)]; through = int(played.week.max()) if len(played) else 0
+    # the slate knows who is on each team this week, who is out, and each game's line
+    sg = {g["game_id"]: g for g in slate["games"]}; team_game = {}; cand = {}; outs = {}
+    for g in slate["games"]:
+        for t in g["teams"]:
+            team_game[t["team"]] = g
+            for c in t.get("candidates", []):
+                cand[c["gsis_id"]] = c
+                if str(c.get("injury") or "").lower().startswith(("out", "doubt")):
+                    outs.setdefault(t["team"], set()).add(c["gsis_id"])
+            for r in t.get("removed", []) or []:
+                outs.setdefault(t["team"], set()).add(r.get("gsis_id"))
+    # the schedule row of each game this week must carry this week's line (the slate's, which is the freshest)
+    games = games.copy()
+    games.loc[(games.season == season) & (games.week >= week), ["home_score", "away_score", "result"]] = np.nan
+    for gid, g in sg.items():
+        mk = games.game_id == gid
+        if mk.any():
+            if g.get("spread_line") is not None:
+                games.loc[mk, "spread_line"] = g["spread_line"]
+            if g.get("total_line") is not None:
+                games.loc[mk, "total_line"] = g["total_line"]
+    # who to project: every skill player and kicker whose latest game was for a team playing this week (the slate's
+    # team wins when it lists him), unless the slate removed him (injured reserve, traded away)
+    sk = weekly[weekly.position.isin(SKILL + ["K"])].sort_values(["season", "week"]).drop_duplicates("player_id", keep="last")
+    removed = {r.get("gsis_id") for g in slate["games"] for t in g["teams"] for r in (t.get("removed") or [])}
+    up, kup = [], []
+    for r in sk.itertuples():
+        team = (cand.get(r.player_id) or {}).get("team") or r.team
+        if team not in team_game or r.player_id in removed or (r.season < season and r.player_id not in cand):
+            continue
+        row = {"pid": r.player_id, "name": r.player_display_name, "pos": r.position, "team": team, "season": season, "week": week}
+        (kup if r.position == "K" else up).append(row)
+    for pid, c in cand.items():      # a slate player with no stat line yet still gets a row (and no projection)
+        if not any(u["pid"] == pid for u in up) and c.get("pos") in SKILL:
+            up.append({"pid": pid, "name": c.get("full_name") or c.get("player"), "pos": c["pos"], "team": c["team"], "season": season, "week": week})
+    upc = pd.DataFrame(up); upc.attrs["starters"] = [pid for pid, c in cand.items() if c.get("pos") == "QB" and c.get("depth_rank") == 1]
+    upc.attrs["kickers"] = pd.DataFrame(kup)[["pid", "name", "team", "season", "week"]] if kup else pd.DataFrame(columns=["pid", "name", "team", "season", "week"])
+    # the upcoming games are not in the schedule's REG results yet for the merge: make sure they are present
+    st, d, k = build(weekly, games, snaps, upcoming=upc, out=outs)
+    cur = st[(st.season == season) & (st.week == week) & (st.played == 0)]
+    r2 = lambda v, n=2: None if v is None or v != v else round(float(v), n)
+    out_players = {}
+    for grp in ("QB", "RB", "WRTE"):
+        e = cur[eligible(cur, grp)]
+        if not len(e):
+            continue
+        pr = apply(model, grp, e)
+        for (i, row), (_, p) in zip(e.iterrows(), pr.iterrows()):
+            c = cand.get(row.pid) or {}; g = team_game[row.team]
+            comp = {t: r2(p[t], 3) for t in pr.columns if t in COMPONENTS}
+            td_src = "dfs model"
+            if c.get("lambda") is not None and row.pos != "QB":      # the app's own tested touchdown model, when it rates him
+                tot = (comp.get("rush_td") or 0) + (comp.get("rec_td") or 0)
+                if tot > 0:
+                    f_ = float(c["lambda"]) / tot; comp["rush_td"] = r2((comp.get("rush_td") or 0) * f_, 3); comp["rec_td"] = r2((comp.get("rec_td") or 0) * f_, 3); td_src = "app TD model"
+            out_players[row.pid] = {"n": row["name"], "t": row.team, "p": row.pos, "o": g["home"] if g["away"] == row.team else g["away"], "g": g["game_id"], "c": comp,
+                                    "opp": {"att": r2(p.get("att"), 1), "car": r2(p.get("car"), 1), "tgt": r2(p.get("tgt"), 1)}, "td_src": td_src,
+                                    "u": {"tgt": r2(row.ew4_tgt, 1), "car": r2(row.ew4_car, 1), "tshare": r2(row.ew4_tshare, 3), "cshare": r2(row.ew4_cshare, 3), "snap": r2(row.ew4_snap, 3),
+                                          "games": int(row.n_prev), "i10": c.get("i10"), "i5": c.get("i5_carries"), "ez": c.get("ez_targets")},
+                                    "vac": {"tgt": r2(row.vac_tgt, 3), "car": r2(row.vac_car, 3)}, "inj": c.get("injury"), "depth": c.get("depth_rank"),
+                                    "role": (c.get("role_change") or {}).get("dir"), "new_team": bool(row.team_changed),
+                                    "thin": bool((row.pos == "QB" and (row.ew4_att if row.ew4_att == row.ew4_att else 0) < 15) or row.n_prev < 3)}
+    no_proj = [{"n": r["name"], "t": r.team, "p": r.pos, "id": r.pid, "why": "backup quarterback" if r.pos == "QB" else "no recent role"} for _, r in cur.iterrows() if r.pid not in out_players]
+    dc = d[(d.season == season) & (d.week == week) & (d.played == 0)]; dst = {}
+    if len(dc):
+        for (i, row), v in zip(dc.iterrows(), apply(model, "DST", dc)["dst"]):
+            dst[row.team] = {"mean": r2(v), "o": row.opp, "g": row.game_id, "opp_implied": r2(row.opp_implied, 1), "sacks": r2(row.d_sacks, 1), "tk": r2(row.d_tk, 1)}
+    kc = k[(k.season == season) & (k.week == week) & (k.played == 0) & k.k_ew.notna()]; ks = {}
+    if len(kc):
+        for (i, row), v in zip(kc.iterrows(), apply(model, "K", kc)["kpts"]):
+            ks[row.pid] = {"n": row["name"], "t": row.team, "mean": r2(v), "g": row.game_id}
+    games_out = [{"g": g["game_id"], "away": g["away"], "home": g["home"], "kickoff_et": g.get("kickoff_et"), "spread": g.get("spread_line"), "total": g.get("total_line"),
+                  "roof": g.get("roof"), "weather": g.get("weather"), "implied": {t["team"]: t.get("implied_points") for t in g["teams"]}} for g in slate["games"]]
+    doc = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "season": season, "week": week, "stats_through_week": through,
+           "model": {k_: model[k_] for k_ in ("name", "trained_through", "dist", "corr", "test", "notes") if k_ in model}, "percentiles": {"floor": 15, "ceiling": 85},
+           "players": out_players, "dst": dst, "k": ks, "games": games_out, "no_projection": no_proj[:400],
+           "unavailable": ["projected ownership (no free reliable source: upload it with a projections file)", "routes run (not published during the season)"]}
+    (outdir / "dfs.json").write_text(json.dumps(doc, separators=(",", ":")))
+    return doc
+
+
+# ------------------------------------------------------------------------------------------------- DraftKings import
+DK = "https://www.draftkings.com"
+DK_TYPES = {1: "classic", 96: "showdown"}      # DraftKings game type id -> the app's format
+
+
+def _get(url: str, timeout: float = 45.0) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json, text/csv, */*"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
+
+
+def dk_slate_rows(text: str) -> list[list]:
+    """DraftKings salary file -> compact rows [id, name, position, roster position, salary, team, game info, status, avg points]."""
+    rows = []
+    for r in csv.DictReader(io.StringIO(text.lstrip("﻿"))):
+        try:
+            rows.append([str(r["ID"]).strip(), r["Name"].strip(), r["Position"].strip(), r["Roster Position"].strip(), int(float(r["Salary"])), r["TeamAbbrev"].strip(),
+                         r["Game Info"].strip(), (r.get("Status") or "").strip(), float(r.get("AvgPointsPerGame") or 0)])
+        except (KeyError, ValueError):
+            continue
+    return rows
+
+
+def dk_fetch(outdir: Path = OUT, get=_get, sleep=time.sleep, now: datetime | None = None, max_slates: int = 30, per_slate: int = 40) -> dict:
+    now = now or datetime.now(timezone.utc)
+    lobby = json.loads(get(f"{DK}/lobby/getcontests?sport=NFL"))
+    slates, failed = [], []
+    for g in lobby.get("DraftGroups") or []:
+        fmt = DK_TYPES.get(g.get("GameTypeId"))
+        if not fmt or len(slates) >= max_slates:
+            continue
+        try:
+            sleep(1.0)
+            rows = dk_slate_rows(get(f"{DK}/lineup/getavailableplayerscsv?contestTypeId={g.get('ContestTypeId')}&draftGroupId={g.get('DraftGroupId')}").decode("utf-8", "replace"))
+        except Exception as e:
+            failed.append(f"{g.get('DraftGroupId')}: {type(e).__name__}"); continue
+        if not rows:
+            failed.append(f"{g.get('DraftGroupId')}: empty salary file"); continue
+        label = "Main" if (g.get("DraftGroupTag") == "Featured" and fmt == "classic" and not (g.get("ContestStartTimeSuffix") or "").strip()) else (g.get("ContestStartTimeSuffix") or "").strip(" ()") or fmt.title()
+        slates.append({"id": g.get("DraftGroupId"), "site": "dk", "format": fmt, "label": label, "start_et": str(g.get("StartDateEst") or "")[:16], "games": g.get("GameCount"),
+                       "cols": ["id", "name", "pos", "roster", "salary", "team", "game", "status", "avg"], "players": rows})
+    keep = {s["id"] for s in slates}; cs = {}
+    for c in lobby.get("Contests") or []:
+        if c.get("dg") in keep and c.get("gameTypeId") in DK_TYPES:
+            a = c.get("attr") or {}
+            kind = "double_up" if a.get("IsDoubleUp") == "true" else "fifty_fifty" if a.get("IsFiftyfifty") == "true" else "winner_take_all" if a.get("IsWinnerTakeAll") == "true" else "h2h" if c.get("m") == 2 else "tournament"
+            cs.setdefault(c["dg"], []).append({"id": c.get("id"), "name": c.get("n"), "fee": c.get("a"), "field": c.get("m"), "entered": c.get("nt"), "max_per_user": c.get("mec"),
+                                               "prizes": c.get("po"), "kind": kind, "guaranteed": a.get("IsGuaranteed") == "true"})
+    contests = []
+    for dg, lst in cs.items():       # the biggest prize pools of each slate, cash games included
+        lst.sort(key=lambda c: -(c.get("prizes") or 0)); contests += [dict(c, slate=dg) for c in lst[:per_slate]]
+    doc = {"fetched_at": now.isoformat(timespec="seconds"), "source": "DraftKings website (lobby list and salary export)", "slates": slates, "contests": contests, "failed": failed,
+           "not_imported": "payout tables (DraftKings' api host refuses cloud access): enter the payout shape by hand"}
+    if not slates:
+        raise RuntimeError("DraftKings returned no NFL classic or showdown slate")
+    tmp = outdir / "dfs_dk.json.tmp"; tmp.write_text(json.dumps(doc, separators=(",", ":"))); tmp.replace(outdir / "dfs_dk.json")
+    return doc
+
+
+def main(argv=None) -> int:
+    cmd = (argv or sys.argv[1:] or ["project"])[0]
+    try:
+        if cmd == "project":
+            d = project(); print("dfs:", json.dumps({"players": len(d["players"]), "defenses": len(d["dst"]), "kickers": len(d["k"]), "week": d["week"], "no_projection": len(d["no_projection"])}))
+        elif cmd == "dk":
+            d = dk_fetch(); print("dfs_dk:", json.dumps({"slates": len(d["slates"]), "contests": len(d["contests"]), "failed": len(d["failed"])}))
+    except Exception as e:     # never fails the refresh: the previous file stays
+        print(f"dfs {cmd} FAILED (previous file kept): {type(e).__name__}: {str(e)[:200]}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

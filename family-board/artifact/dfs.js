@@ -1,0 +1,523 @@
+/* DFS lineup engine. Pure functions shared by the page and the Node tests (tests/dfs.test.js).
+   Nothing here talks to DraftKings or FanDuel: slates come from the sites' own files, lineups go back as files.
+   Every estimate (projection, floor, ceiling, simulated finish) is an estimate. Nothing here is a chance of winning
+   that has been tested against real contests. */
+(function (root) {
+  "use strict";
+  var PROBS = [0.01, 0.05, 0.10, 0.15, 0.25, 0.35, 0.50, 0.65, 0.75, 0.85, 0.90, 0.95, 0.99];
+  var FLEX_POS = ["RB", "WR", "TE"], ANY = ["QB", "RB", "WR", "TE", "K", "DST"];
+
+  /* ------------------------------------------------------------------------------------------------ platform rules
+     "checked" says where each rule was confirmed. Rules a site can change per contest (late swap, entry limits) are
+     contest settings, not constants. */
+  var RULES = {
+    "dk:classic": { key: "dk:classic", site: "dk", format: "classic", name: "DraftKings Classic", cap: 50000, minGames: 2, lateSwap: true,
+      slots: [["QB", ["QB"]], ["RB", ["RB"]], ["RB", ["RB"]], ["WR", ["WR"]], ["WR", ["WR"]], ["WR", ["WR"]], ["TE", ["TE"]], ["FLEX", FLEX_POS], ["DST", ["DST"]]],
+      checked: ["9 players under a $50,000 cap: DraftKings lobby data, Nov 29 2026", "Slots QB, RB/FLEX, WR/FLEX, TE/FLEX, DST: DraftKings salary file, Nov 29 2026",
+        "Players from at least 2 games: DraftKings guides (not in the file)", "Late swap until each player's game starts: DFS guides; confirm in the contest"] },
+    "dk:showdown": { key: "dk:showdown", site: "dk", format: "showdown", name: "DraftKings Showdown (Captain)", cap: 50000, bothTeams: true, lateSwap: false, single: true,
+      slots: [["CPT", ANY, 1.5, 1.5], ["FLEX", ANY], ["FLEX", ANY], ["FLEX", ANY], ["FLEX", ANY], ["FLEX", ANY]],
+      checked: ["One game under a $50,000 cap: DraftKings lobby data, Nov 29 2026", "Captain costs 1.5x salary (own player ID) and scores 1.5x: DraftKings salary file, Nov 29 2026",
+        "Kickers and defenses are in the pool: DraftKings salary file", "1 captain + 5 FLEX, at least one player from each team: DraftKings guides"] },
+    "fd:classic": { key: "fd:classic", site: "fd", format: "classic", name: "FanDuel Full Roster", cap: 60000, maxPerTeam: 4, lateSwap: null,
+      slots: [["QB", ["QB"]], ["RB", ["RB"]], ["RB", ["RB"]], ["WR", ["WR"]], ["WR", ["WR"]], ["WR", ["WR"]], ["TE", ["TE"]], ["FLEX", FLEX_POS], ["DEF", ["DST"]]],
+      checked: ["$60,000 cap, at most 4 players from one team, half point per catch: FanDuel pages (read through search; FanDuel is blocked from this app's servers)",
+        "Slots are read from your FanDuel upload template when you load one", "Late swap depends on the contest on FanDuel: set it per contest"] },
+    "fd:single": { key: "fd:single", site: "fd", format: "showdown", name: "FanDuel Single Game", cap: 60000, bothTeams: true, lateSwap: false, single: true, noDst: true,
+      slots: [["MVP", ANY, 1.5, 1.5], ["AnyFLEX", ANY], ["AnyFLEX", ANY], ["AnyFLEX", ANY], ["AnyFLEX", ANY], ["AnyFLEX", ANY]],
+      checked: ["$60,000 cap; MVP scores 1.5x and (since 2025) costs 1.5x; five other spots; kickers allowed: FanDuel Research articles (read through search). CONFIRM in your contest: this format has changed before",
+        "Slots are read from your FanDuel upload template when you load one"] }
+  };
+  var SCORING = {
+    dk: { pass_yds: 0.04, pass_td: 4, ints: -1, rush_yds: 0.1, rush_td: 6, rec: 1, rec_yds: 0.1, rec_td: 6, fum: -1, two: 2, bonus: { pass_yds: [300, 3], rush_yds: [100, 3], rec_yds: [100, 3] } },
+    fd: { pass_yds: 0.04, pass_td: 4, ints: -1, rush_yds: 0.1, rush_td: 6, rec: 0.5, rec_yds: 0.1, rec_td: 6, fum: -2, two: 2, bonus: { pass_yds: [300, 3], rush_yds: [100, 3], rec_yds: [100, 3] } }
+  };
+  var COMPONENTS = ["pass_yds", "pass_td", "ints", "rush_yds", "rush_td", "rec", "rec_yds", "rec_td", "fum", "two"];
+  var TEAM_ALIAS = { JAC: "JAX", LAR: "LA", WSH: "WAS", OAK: "LV", LVR: "LV", SD: "LAC", STL: "LA", GNB: "GB", KAN: "KC", NWE: "NE", NOR: "NO", SFO: "SF", TAM: "TB", HST: "HOU", BLT: "BAL", CLV: "CLE", ARZ: "ARI" };
+  var TEAM_NAMES = { cardinals: "ARI", falcons: "ATL", ravens: "BAL", bills: "BUF", panthers: "CAR", bears: "CHI", bengals: "CIN", browns: "CLE", cowboys: "DAL", broncos: "DEN", lions: "DET", packers: "GB",
+    texans: "HOU", colts: "IND", jaguars: "JAX", chiefs: "KC", rams: "LA", chargers: "LAC", raiders: "LV", dolphins: "MIA", vikings: "MIN", patriots: "NE", saints: "NO", giants: "NYG", jets: "NYJ",
+    eagles: "PHI", steelers: "PIT", seahawks: "SEA", "49ers": "SF", buccaneers: "TB", titans: "TEN", commanders: "WAS" };
+
+  function normTeam(t) { var u = String(t || "").trim().toUpperCase(); return TEAM_ALIAS[u] || u; }
+  function normName(s) { return String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g, "").replace(/[^a-z0-9]/g, ""); }
+  function normPos(p) { var u = String(p || "").trim().toUpperCase(); return u === "D" || u === "DEF" || u === "D/ST" ? "DST" : u; }
+  function rules(key, over) { var r = RULES[key]; if (!r) return null; r = JSON.parse(JSON.stringify(r)); if (over) Object.keys(over).forEach(function (k) { if (over[k] !== undefined && over[k] !== null) r[k] = over[k]; }); return r; }
+
+  /* ---------------------------------------------------------------------------------------------------------- maths */
+  function erf(x) { var s = x < 0 ? -1 : 1; x = Math.abs(x); var t = 1 / (1 + 0.3275911 * x);
+    return s * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x)); }
+  function phi(z) { return 0.5 * (1 + erf(z / Math.SQRT2)); }
+  function rng(seed) { var a = seed >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function gauss(r) { var u = 0, v = 0; while (u === 0) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+  /* chance a yardage total reaches a bonus threshold (gamma with the fitted spread; same formula as research/dfs_model.py) */
+  function pOver(mean, th, cv) { mean = Math.max(mean, 0.1); var k = 1 / (cv * cv); return 0.5 * (1 - erf((Math.pow(th / mean, 1 / 3) - (1 - 1 / (9 * k))) / Math.sqrt(1 / (9 * k)) / Math.SQRT2)); }
+  function points(c, site, yardCv, scoring) { var s = scoring || SCORING[site], p = 0;
+    COMPONENTS.forEach(function (k) { p += s[k] * (c[k] || 0); });
+    Object.keys(s.bonus || {}).forEach(function (k) { if (c[k] > 0 && yardCv && yardCv[k]) p += s.bonus[k][1] * pOver(c[k], s.bonus[k][0], yardCv[k]); });
+    return p; }
+  /* Outcome at each of PROBS for a player projected at mu: what past players projected in the same range scored,
+     interpolated between ranges and scaled beyond the ends (same rule as research/dfs_model.py curve()). */
+  function outcomeCurve(tab, mu) { var m = tab.m, q = tab.q, n = m.length, scale = tab.scale !== false, i = 0, w;
+    if (mu <= m[0]) return q[0].map(function (v) { return scale ? (m[0] > 0 ? v * mu / m[0] : v) : v + (mu - m[0]); });
+    if (mu >= m[n - 1]) return q[n - 1].map(function (v) { return scale ? v * mu / m[n - 1] : v + (mu - m[n - 1]); });
+    while (i < n - 2 && mu > m[i + 1]) i++; w = (mu - m[i]) / (m[i + 1] - m[i]);
+    return q[i].map(function (v, j) { return v * (1 - w) + q[i + 1][j] * w; }); }
+  function atProb(curve, u) { var n = PROBS.length, i = 0;
+    if (u <= PROBS[0]) return curve[0];
+    if (u >= PROBS[n - 1]) return curve[n - 1] + (u - PROBS[n - 1]) / (1 - PROBS[n - 1]) * (curve[n - 1] - curve[n - 2]);
+    while (u > PROBS[i + 1]) i++; return curve[i] + (u - PROBS[i]) / (PROBS[i + 1] - PROBS[i]) * (curve[i + 1] - curve[i]); }
+
+  /* ------------------------------------------------------------------------------------------------------- CSV in */
+  function parseCsv(text) { var rows = [], row = [], cell = "", q = false, i, ch; text = String(text || "").replace(/^﻿/, "");
+    for (i = 0; i < text.length; i++) { ch = text[i];
+      if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+      else if (ch === '"') q = true; else if (ch === ",") { row.push(cell); cell = ""; }
+      else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cell); cell = ""; rows.push(row); row = []; }
+      else cell += ch; }
+    if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (c) { return String(c).trim() !== ""; }); }); }
+  function etToUtcMs(y, mo, d, h, mi) { var guess = Date.UTC(y, mo - 1, d, h, mi), f, parts = {}, off;
+    try { f = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+      f.formatToParts(new Date(guess)).forEach(function (p) { parts[p.type] = +p.value; });
+      off = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour % 24, parts.minute) - guess; return guess - off; } catch (e) { return guess + 5 * 3600000; } }
+  /* "SEA@SF 11/29/2026 04:25PM ET" (DraftKings) or "SEA@SF" (FanDuel) */
+  function parseGame(s) { var m = /([A-Za-z]{2,4})\s*@\s*([A-Za-z]{2,4})(?:\s+(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})\s*([AP]M))?/.exec(String(s || "")), o;
+    if (!m) return null; o = { away: normTeam(m[1]), home: normTeam(m[2]), key: normTeam(m[1]) + "@" + normTeam(m[2]), startMs: null };
+    if (m[3]) { var h = +m[6] % 12 + (m[8].toUpperCase() === "PM" ? 12 : 0); o.startMs = etToUtcMs(+m[5], +m[3], +m[4], h, +m[7]); }
+    return o; }
+  function findHeader(rows, need) { var r, c, ok; for (r = 0; r < rows.length; r++) for (c = 0; c < rows[r].length; c++) if (String(rows[r][c]).trim().toLowerCase() === need[0]) {
+      ok = need.every(function (n) { return rows[r].slice(c).some(function (x) { return String(x).trim().toLowerCase() === n; }); }); if (ok) return { row: r, col: c }; }
+    return null; }
+  function colMap(hdr) { var m = {}; hdr.forEach(function (h, i) { var k = String(h).trim().toLowerCase(); if (k && !(k in m)) m[k] = i; }); return m; }
+
+  /* A DraftKings or FanDuel salary / player-list file (also when it sits inside an entries or upload template) ->
+     { site, format, players, games, problems }. Player: { id, name, pos, salary, team, opp, game, startMs, status, avg,
+     cptId, cptSalary } (the last two on DraftKings Showdown, where the captain is a separate, dearer listing). */
+  function readSalaryFile(text, opts) { var rows = parseCsv(text), at, hdr, m, out = { site: null, format: null, players: [], games: [], problems: [] }, by = {}, games = {}, i, r, g, p, id;
+    opts = opts || {};
+    at = findHeader(rows, ["position", "name + id", "roster position", "salary", "teamabbrev"]);
+    if (at) { out.site = "dk"; hdr = rows[at.row].slice(at.col); m = colMap(hdr);
+      for (i = at.row + 1; i < rows.length; i++) { r = rows[i].slice(at.col); id = String(r[m.id] || "").trim(); if (!id || !/^\d+$/.test(id)) continue;
+        g = parseGame(r[m["game info"]]) || {}; var team = normTeam(r[m.teamabbrev]), pos = normPos(r[m.position]), name = String(r[m.name] || "").trim(), rp = String(r[m["roster position"]] || "").trim().toUpperCase();
+        var key = normName(name) + "|" + team + "|" + pos, sal = Math.round(+r[m.salary]);
+        if (!(sal > 0)) { out.problems.push("No salary for " + name); continue; }
+        p = by[key]; if (!p) { p = by[key] = { id: null, name: name, pos: pos, salary: null, team: team, opp: g.away === team ? g.home : g.away, game: g.key || null, startMs: g.startMs || null,
+          status: String(r[m.status] || "").trim().toUpperCase(), avg: +r[m.avgpointspergame] || 0 }; out.players.push(p); }
+        if (rp === "CPT") { p.cptId = id; p.cptSalary = sal; out.format = "showdown"; } else { p.id = id; p.salary = sal; p.roster = rp; }
+        if (g.key) games[g.key] = g; }
+      out.format = out.format || "classic"; out.players = out.players.filter(function (x) { if (x.id) return true; out.problems.push(x.name + " has a captain listing but no FLEX listing"); return false; }); }
+    else { at = findHeader(rows, ["id", "position", "nickname", "salary", "team"]);
+      if (!at) { out.problems.push("This is not a DraftKings salary file or a FanDuel player list (no 'Name + ID' or 'Nickname' column found)."); return out; }
+      out.site = "fd"; hdr = rows[at.row].slice(at.col); m = colMap(hdr);
+      for (i = at.row + 1; i < rows.length; i++) { r = rows[i].slice(at.col); id = String(r[m.id] || "").trim(); if (!id || !/\d/.test(id)) continue;
+        var fteam = normTeam(r[m.team]), fpos = normPos(r[m.position]), fsal = Math.round(+String(r[m.salary] || "").replace(/[$,]/g, "")); g = parseGame(r[m.game]) || {};
+        if (!(fsal > 0)) { out.problems.push("No salary for " + r[m.nickname]); continue; }
+        out.players.push({ id: id, name: String(r[m.nickname] || ((r[m["first name"]] || "") + " " + (r[m["last name"]] || ""))).trim(), pos: fpos, salary: fsal, team: fteam, opp: normTeam(r[m.opponent]) || (g.away === fteam ? g.home : g.away),
+          game: g.key || null, startMs: null, status: String(r[m["injury indicator"]] || "").trim().toUpperCase(), avg: +r[m.fppg] || 0, roster: String(r[m["roster position"]] || "").trim().toUpperCase() });
+        if (g.key) games[g.key] = g; }
+      out.format = Object.keys(games).length === 1 && out.players.some(function (x) { return x.pos === "K"; }) ? "showdown" : "classic"; }
+    out.games = Object.keys(games).map(function (k) { return games[k]; });
+    if (opts.kickoffs) out.players.forEach(function (x) { if (!x.startMs && x.game && opts.kickoffs[x.game]) x.startMs = opts.kickoffs[x.game]; });
+    if (!out.players.length) out.problems.push("No players found in the file.");
+    out.key = out.site + ":" + (out.format === "showdown" && out.site === "fd" ? "single" : out.format);
+    return out; }
+
+  /* An entries file (DraftKings "DKEntries.csv" or FanDuel's entries upload template): the entries you already have,
+     the slot columns in the site's own order, and (when present) the lineup each entry holds now. */
+  function readEntriesFile(text) { var rows = parseCsv(text), out = { site: null, entries: [], slots: [], header: [], problems: [] }, r, hdr, m, i, c, idC, cnC, ciC, feeC, slotCols = [];
+    for (r = 0; r < Math.min(rows.length, 12); r++) { hdr = rows[r].map(function (x) { return String(x).trim(); }); m = hdr.map(function (x) { return x.toLowerCase().replace(/[^a-z0-9]/g, ""); });
+      idC = m.indexOf("entryid"); ciC = m.indexOf("contestid"); if (idC >= 0 && ciC >= 0) break; idC = -1; }
+    if (idC < 0) { out.problems.push("No 'Entry ID' and 'Contest ID' columns found: this is not an entries file."); return out; }
+    cnC = m.indexOf("contestname"); feeC = m.indexOf("entryfee");
+    for (c = Math.max(idC, ciC, cnC, feeC) + 1; c < hdr.length; c++) { if (!hdr[c]) break; slotCols.push(c); }
+    out.site = /entry id/i.test(hdr[idC]) ? "dk" : "fd"; out.slots = slotCols.map(function (x) { return hdr[x]; }); out.header = hdr.slice(0, slotCols.length ? slotCols[slotCols.length - 1] + 1 : hdr.length);
+    for (i = r + 1; i < rows.length; i++) { var id = String(rows[i][idC] || "").trim(); if (!/^\d+$/.test(id)) continue;
+      out.entries.push({ entryId: id, contestId: String(rows[i][ciC] || "").trim(), contestName: cnC >= 0 ? String(rows[i][cnC] || "").trim() : "", fee: feeC >= 0 ? +String(rows[i][feeC] || "").replace(/[$,]/g, "") || 0 : null,
+        cells: slotCols.map(function (x) { return String(rows[i][x] || "").trim(); }), raw: rows[i].slice(0, out.header.length) }); }
+    if (!out.entries.length) out.problems.push("The file has no entries in it.");
+    return out; }
+  /* the player ID inside an entries-file cell: "Name (12345)", "12345", "128874-83964:Name" or "128874-83964" */
+  function cellId(cell) { var s = String(cell || "").trim(), m = /\((\d+)\)\s*(?:\(LOCKED\))?\s*$/i.exec(s); if (m) return m[1]; m = /^(\d[\d-]*)\s*(?::|$)/.exec(s); return m ? m[1] : null; }
+
+  /* A projections file from anywhere: columns are found by name. Returns rows { name, id, team, pos, proj, floor, ceil, own }. */
+  function readProjectionFile(text) { var rows = parseCsv(text), out = { rows: [], problems: [], columns: {} }, r, m, hdr, find, i, C;
+    find = function (m, names) { for (var k = 0; k < names.length; k++) for (var h in m) if (h === names[k] || h.replace(/[^a-z]/g, "") === names[k].replace(/[^a-z]/g, "")) return m[h]; return -1; };
+    for (r = 0; r < Math.min(rows.length, 8); r++) { m = colMap(rows[r]); C = { name: find(m, ["name", "player", "player name", "nickname"]), id: find(m, ["id", "player id", "playerid", "dfs id"]), team: find(m, ["team", "teamabbrev", "tm"]),
+        pos: find(m, ["pos", "position"]), proj: find(m, ["proj", "projection", "projected points", "fpts", "points", "fantasy points", "median", "fp"]), floor: find(m, ["floor"]), ceil: find(m, ["ceiling", "ceil"]),
+        own: find(m, ["ownership", "own", "own%", "projected ownership", "pown", "proj own"]) }; if ((C.name >= 0 || C.id >= 0) && (C.proj >= 0 || C.own >= 0)) break; C = null; }
+    if (!C) { out.problems.push("No player column with a projection or ownership column was found."); return out; }
+    hdr = rows[r]; Object.keys(C).forEach(function (k) { if (C[k] >= 0) out.columns[k] = String(hdr[C[k]]).trim(); });
+    var num = function (v) { var x = parseFloat(String(v === undefined ? "" : v).replace(/[%$,]/g, "")); return isFinite(x) ? x : null; };
+    for (i = r + 1; i < rows.length; i++) { var row = rows[i], o = { name: C.name >= 0 ? String(row[C.name] || "").trim() : "", id: C.id >= 0 ? String(row[C.id] || "").trim() : "", team: C.team >= 0 ? normTeam(row[C.team]) : "", pos: C.pos >= 0 ? normPos(row[C.pos]) : "",
+        proj: C.proj >= 0 ? num(row[C.proj]) : null, floor: C.floor >= 0 ? num(row[C.floor]) : null, ceil: C.ceil >= 0 ? num(row[C.ceil]) : null, own: C.own >= 0 ? num(row[C.own]) : null };
+      if (o.name || o.id) out.rows.push(o); }
+    return out; }
+
+  /* -------------------------------------------------------------------------------------- pool: salaries + estimates
+     Joins the slate's players to the app's projections (dfs.json) by name, team and position, then to an uploaded
+     projections file when one is given. Nothing is invented: a player with no projection has proj === null and is
+     left out of generated lineups (he can still be locked in by hand). */
+  function buildPool(slate, proj, opts) { opts = opts || {}; var site = slate.site, model = (proj && proj.model) || {}, dist = (model.dist || {})[site] || {}, cv = (model.dist || {}).yard_cv || model.yard_cv || {};
+    var byKey = {}, byName = {}, dstBy = {}, kBy = {}, upId = {}, upName = {}, src = opts.source || "app", pool = [], stats = { matched: 0, noProjection: 0, ambiguous: 0, uploaded: 0, uploadUnmatched: 0 }, usedUp = {};
+    Object.keys((proj && proj.players) || {}).forEach(function (id) { var p = proj.players[id], k = normName(p.n) + "|" + normTeam(p.t); byKey[k] = byKey[k] === undefined ? id : null; (byName[normName(p.n)] = byName[normName(p.n)] || []).push(id); });
+    Object.keys((proj && proj.dst) || {}).forEach(function (t) { dstBy[normTeam(t)] = proj.dst[t]; });
+    Object.keys((proj && proj.k) || {}).forEach(function (id) { var k = proj.k[id]; kBy[normName(k.n)] = k; });
+    ((opts.uploaded && opts.uploaded.rows) || []).forEach(function (r, i) { if (r.id) upId[r.id] = i; if (r.name) { var k = normName(r.name) + "|" + (r.team || ""); upName[k] = i; if (!(normName(r.name) in upName)) upName[normName(r.name)] = i; } });
+    slate.players.forEach(function (sp) { var e = { id: sp.id, name: sp.name, pos: sp.pos, team: sp.team, opp: sp.opp, game: sp.game, startMs: sp.startMs, salary: sp.salary, cptId: sp.cptId || null, cptSalary: sp.cptSalary || null,
+        status: sp.status || "", avg: sp.avg, gsis: null, app: null, proj: null, floor: null, ceil: null, curve: null, own: null, src: null, why: null, usage: null, flags: [], comp: null }, a = null, ids, u, ui;
+      if (sp.pos === "DST") { var teamKey = sp.team || TEAM_NAMES[normName(sp.name)] || TEAM_NAMES[String(sp.name).trim().toLowerCase().split(" ").pop()]; a = dstBy[teamKey]; if (a) { e.app = a.mean; e.gsis = "DST:" + teamKey; e.usage = { opp_implied: a.opp_implied, sacks: a.sacks, tk: a.tk }; } else e.why = "no defense estimate for " + (teamKey || sp.name); }
+      else if (sp.pos === "K") { a = kBy[normName(sp.name)]; if (a) { e.app = a.mean; e.gsis = "K:" + normName(sp.name); e.flags.push("kicker estimates are team-level and weak"); } else e.why = "no kicker estimate"; }
+      else { var id = byKey[normName(sp.name) + "|" + sp.team]; ids = byName[normName(sp.name)] || [];
+        if (!id && ids.length === 1 && (proj.players[ids[0]].p === sp.pos)) id = ids[0];
+        if (id === null && ids.length > 1) { e.why = "two players share this name"; stats.ambiguous++; }
+        if (id) { a = proj.players[id]; e.gsis = id; e.comp = a.c; e.app = points(a.c, site, cv, opts.scoring); e.usage = Object.assign({}, a.u, { proj_tgt: a.opp && a.opp.tgt, proj_car: a.opp && a.opp.car, proj_att: a.opp && a.opp.att, vac: a.vac });
+          if (a.inj) e.flags.push("injury report: " + a.inj); if (a.thin) e.flags.push("thin history"); if (a.new_team) e.flags.push("new team"); if (a.role === "up") e.flags.push("role growing"); if (a.role === "down") e.flags.push("role shrinking");
+          if (a.t && normTeam(a.t) !== sp.team) e.flags.push("the app has him on " + a.t); }
+        else if (!e.why) { var np = ((proj && proj.no_projection) || []).filter(function (x) { return normName(x.n) === normName(sp.name); })[0]; e.why = np ? np.why : "not in the app's player data"; } }
+      ui = sp.id in upId ? upId[sp.id] : (sp.cptId && sp.cptId in upId ? upId[sp.cptId] : (normName(sp.name) + "|" + sp.team) in upName ? upName[normName(sp.name) + "|" + sp.team] : upName[normName(sp.name)]);
+      u = ui === undefined ? null : opts.uploaded.rows[ui]; if (u) { usedUp[ui] = 1; e.up = u.proj; if (u.own !== null && u.own !== undefined) e.own = u.own > 1 ? u.own / 100 : u.own; }
+      var mean = (src === "upload" && u && u.proj !== null) ? u.proj : e.app; e.src = mean === null || mean === undefined ? null : (src === "upload" && u && u.proj !== null ? "your file" : "app");
+      if (mean !== null && mean !== undefined && isFinite(mean)) { e.proj = Math.max(mean, 0); var tab = dist[sp.pos]; if (tab) { e.curve = outcomeCurve(tab, Math.max(e.proj, 0.01)); e.floor = e.curve[3]; e.ceil = e.curve[9]; }
+        if (e.src === "your file" && u.floor !== null && u.ceil !== null) { e.floor = u.floor; e.ceil = u.ceil; e.fcSrc = "your file"; } stats.matched++; if (e.src === "your file") stats.uploaded++; }
+      else stats.noProjection++;
+      if (/^(O|OUT|IR|D|DOUBTFUL|NA|PUP|SUSP)$/.test(e.status)) e.out = true; if (e.status === "Q" || e.status === "QUESTIONABLE") e.flags.push("questionable");
+      pool.push(e); });
+    stats.uploadUnmatched = ((opts.uploaded && opts.uploaded.rows) || []).filter(function (r, i) { return !usedUp[i] && (r.proj || r.own); }).length;
+    markValue(pool);
+    return { players: pool, stats: stats, hasOwnership: pool.some(function (p) { return p.own !== null; }), site: site }; }
+
+  /* "Value" = affordable AND a real role AND a ceiling that is high for the price. Low salary alone never qualifies. */
+  function markValue(pool) { var byPos = {};
+    pool.forEach(function (p) { if (p.proj !== null && !p.out) (byPos[p.pos] = byPos[p.pos] || []).push(p); });
+    Object.keys(byPos).forEach(function (pos) { var a = byPos[pos], sal = a.map(function (p) { return p.salary; }).sort(function (x, y) { return x - y; }), cheap = sal[Math.floor(sal.length * 0.45)],
+        cpk = a.filter(function (p) { return p.ceil !== null; }).map(function (p) { return p.ceil / p.salary * 1000; }).sort(function (x, y) { return y - x; }), bar = cpk[Math.floor(cpk.length * 0.33)] || Infinity;
+      a.forEach(function (p) { var u = p.usage || {}, known = u.proj_car !== undefined || u.proj_tgt !== undefined,
+          role = pos === "QB" || pos === "DST" || pos === "K" ? true : !known ? p.proj >= 7 : pos === "RB" ? ((u.proj_car || 0) + (u.proj_tgt || 0)) >= 8 : (u.proj_tgt || 0) >= 4;
+        if (!known && FLEX_POS.indexOf(pos) >= 0 && p.flags.indexOf("role not checked against the app's usage data") < 0) p.flags.push("role not checked against the app's usage data");
+        p.ptsPerK = p.proj / p.salary * 1000; p.ceilPerK = p.ceil === null ? null : p.ceil / p.salary * 1000;
+        p.value = p.salary <= cheap && role && p.ceilPerK !== null && p.ceilPerK >= bar && pos !== "K"; p.role = role; }); }); }
+
+  /* ----------------------------------------------------------------------------------------------------- simulation
+     Each simulated slate draws every player's score from his outcome curve; players in one game move together the
+     way they did in past seasons (model.corr: quarterback with his receivers, a defense against the other offense). */
+  function chol(C, n) { var L = new Float64Array(n * n), i, j, k, s;
+    for (i = 0; i < n; i++) for (j = 0; j <= i; j++) { s = C[i * n + j]; for (k = 0; k < j; k++) s -= L[i * n + k] * L[j * n + k];
+      if (i === j) { if (s <= 1e-9) return null; L[i * n + i] = Math.sqrt(s); } else L[i * n + j] = s / L[j * n + j]; }
+    return L; }
+  function simulate(pool, model, nSims, seed) { var P = pool.filter(function (p) { return p.proj !== null && p.curve && !p.out; }), n = P.length, sims = new Float32Array(n * nSims), r = rng(seed || 1), corr = (model && model.corr) || { same: {}, opp: {} }, games = {}, top = {};
+    P.forEach(function (p, i) { p._i = i; (games[p.game || p.team] = games[p.game || p.team] || []).push(p); if (p.pos === "WR" && (!top[p.team] || p.proj > top[p.team].proj)) top[p.team] = p; });
+    var role = function (p) { return p.pos === "WR" && top[p.team] === p ? "WR1" : p.pos; }, look = function (a, b, same) { var x = role(a), y = role(b), t = same ? corr.same : corr.opp, v = t[x + "|" + y]; if (v === undefined) v = t[y + "|" + x]; return v || 0; };
+    Object.keys(games).forEach(function (g) { var a = games[g], m = a.length, C = new Float64Array(m * m), L = null, f = 1, i, j, k, s, z = new Float64Array(m), tries = 0;
+      while (!L && tries++ < 30) { for (i = 0; i < m; i++) for (j = 0; j < m; j++) C[i * m + j] = i === j ? 1 : f * look(a[i], a[j], a[i].team === a[j].team); L = chol(C, m); f *= 0.85; }
+      for (s = 0; s < nSims; s++) { for (i = 0; i < m; i++) z[i] = gauss(r);
+        for (i = 0; i < m; i++) { var v = 0; if (L) for (k = 0; k <= i; k++) v += L[i * m + k] * z[k]; else v = z[i]; sims[a[i]._i * nSims + s] = Math.max(atProb(a[i].curve, phi(v)), a[i].pos === "DST" ? -4 : 0); } } });
+    return { players: P, sims: sims, n: nSims }; }
+
+  /* ------------------------------------------------------------------------------------------------------ optimizer
+     Best lineup for a set of player values under the salary cap and roster rules. Method: a price on salary is raised
+     until the best-value roster fits the cap (Lagrangian), then leftover salary is spent on single upgrades. Fast enough
+     to solve hundreds of simulated slates on a phone; it is a very good lineup for the values, not a proof of the best. */
+  function slotNeeds(rl) { var need = {}, flex = 0; rl.slots.forEach(function (s) { if (s[1].length > 1) flex++; else need[s[1][0]] = (need[s[1][0]] || 0) + 1; }); return { need: need, flex: flex }; }
+  function solveClassic(P, val, rl, st) { var sn = slotNeeds(rl), need = Object.assign({}, sn.need), flex = sn.flex, locked = st.locked || [], ban = {}, baseSal = 0, i, p, lk = {};
+    for (i = 0; i < locked.length; i++) { p = locked[i]; lk[p.id] = 1; if (need[p.pos] > 0) need[p.pos]--; else if (flex > 0 && FLEX_POS.indexOf(p.pos) >= 0) flex--; else return { error: "Too many locked players at " + p.pos + " for this roster." };
+      baseSal += p.salary; }
+    if (baseSal > rl.cap) return { error: "Locked players cost $" + baseSal.toLocaleString() + ", over the $" + rl.cap.toLocaleString() + " cap." };
+    var cand = P.filter(function (x) { return !lk[x.id] && !(st.exclude && st.exclude[x.id]) && val[x._v] !== undefined; });
+    var lockCnt = {}; locked.forEach(function (x) { lockCnt[x.team] = (lockCnt[x.team] || 0) + 1; });
+    var mx = rl.maxPerTeam || 0;
+    var fill = function (lam) { var k, pos, chosen = [], cnt = Object.assign({}, lockCnt), arr, j, q, a, pools = {}, fl = [], took = {}, n;
+      for (j = 0; j < cand.length; j++) { q = cand[j]; if (ban[q.id]) continue; a = val[q._v] - lam * q.salary / 1000; (pools[q.pos] = pools[q.pos] || []).push([a, q]); }
+      for (pos in pools) pools[pos].sort(function (x, y) { return y[0] - x[0]; });
+      for (pos in need) { arr = pools[pos] || []; n = 0; for (k = 0; k < arr.length && n < need[pos]; k++) { q = arr[k][1]; if (mx && (cnt[q.team] || 0) >= mx) continue; chosen.push(q); took[q.id] = 1; cnt[q.team] = (cnt[q.team] || 0) + 1; n++; } if (n < need[pos]) return null; }
+      if (flex > 0) { FLEX_POS.forEach(function (fp) { (pools[fp] || []).forEach(function (e) { if (!took[e[1].id]) fl.push(e); }); }); fl.sort(function (x, y) { return y[0] - x[0]; }); n = 0;
+        for (k = 0; k < fl.length && n < flex; k++) { q = fl[k][1]; if (mx && (cnt[q.team] || 0) >= mx) continue; chosen.push(q); cnt[q.team] = (cnt[q.team] || 0) + 1; n++; } if (n < flex) return null; }
+      return chosen; };
+    var total = function (ch) { var s = baseSal; for (var j = 0; j < ch.length; j++) s += ch[j].salary; return s; };
+    var best = null, guard = 0;
+    while (guard++ < 8) { var lo = 0, hi = 0.05, ch = fill(0), it; if (!ch) return { error: "Not enough eligible players to fill the roster." };
+      if (total(ch) > rl.cap) { hi = 1; while (hi < 4000 && (!(ch = fill(hi)) || total(ch) > rl.cap)) hi *= 2; if (!ch || total(ch) > rl.cap) return { error: "No lineup fits under the salary cap with these locks and exclusions." };
+        for (it = 0; it < 22; it++) { var mid = (lo + hi) / 2, c2 = fill(mid); if (c2 && total(c2) <= rl.cap) { hi = mid; ch = c2; } else lo = mid; } }
+      // spend what is left: best single upgrade, repeated
+      var left = rl.cap - total(ch), improved = true, inl, rounds = 0;
+      while (improved && rounds++ < 12) { improved = false; inl = {}; var tc = Object.assign({}, lockCnt); ch.forEach(function (x) { inl[x.id] = 1; tc[x.team] = (tc[x.team] || 0) + 1; }); var bg = 1e-9, bi = -1, bq = null;
+        for (i = 0; i < ch.length; i++) { var cur = ch[i]; for (var j2 = 0; j2 < cand.length; j2++) { var q2 = cand[j2]; if (inl[q2.id] || ban[q2.id]) continue;
+            if (mx && q2.team !== cur.team && (tc[q2.team] || 0) >= mx) continue;
+            if (q2.pos !== cur.pos && !(FLEX_POS.indexOf(q2.pos) >= 0 && FLEX_POS.indexOf(cur.pos) >= 0 && flexSwapOk(ch, cur, q2, sn))) continue;
+            if (q2.salary - cur.salary > left) continue; var gain = val[q2._v] - val[cur._v]; if (gain > bg) { bg = gain; bi = i; bq = q2; } } }
+        if (bq) { left -= bq.salary - ch[bi].salary; ch[bi] = bq; improved = true; } }
+      var all = locked.concat(ch), over = null, tc2 = {}; all.forEach(function (x) { tc2[x.team] = (tc2[x.team] || 0) + 1; });
+      if (mx) for (var t in tc2) if (tc2[t] > mx) return { error: "Your locked players put more than " + mx + " from " + t + " in one lineup." };
+      if (rl.minGames) { var gs = {}; all.forEach(function (x) { gs[x.game || x.team] = 1; }); if (Object.keys(gs).length < rl.minGames) over = all[0].game || all[0].team; }
+      if (!over) { best = all; break; }
+      var worst = null; ch.forEach(function (x) { if ((x.game || x.team) === over && (!worst || val[x._v] < val[worst._v])) worst = x; }); if (!worst) return { error: "Locked players all come from one game; the lineup needs " + rl.minGames + " games." }; ban[worst.id] = 1; }
+    if (!best) return { error: "Could not satisfy the team and game rules with these players." };
+    return { players: best }; }
+  function flexSwapOk(ch, cur, q, sn) { var cnt = {}; ch.forEach(function (x) { cnt[x.pos] = (cnt[x.pos] || 0) + 1; }); cnt[cur.pos]--; cnt[q.pos] = (cnt[q.pos] || 0) + 1; var extra = 0;
+    for (var i = 0; i < FLEX_POS.length; i++) { var p = FLEX_POS[i], c = cnt[p] || 0, n = sn.need[p] || 0; if (c < n) return false; extra += c - n; } return extra <= sn.flex; }
+  function solveShowdown(P, val, rl, st) { var cs = rl.slots[0], pm = cs[2] || 1.5, sm = cs[3] || 1, nFlex = rl.slots.length - 1, locked = st.locked || [], lockCpt = st.lockedCpt || null, lk = {}, i;
+    locked.forEach(function (p) { lk[p.id] = 1; }); if (lockCpt) lk[lockCpt.id] = 1;
+    if (locked.length > nFlex) return { error: "More locked players than open spots." };
+    var cand = P.filter(function (x) { return !(st.exclude && st.exclude[x.id]) && val[x._v] !== undefined && !(rl.noDst && x.pos === "DST"); });
+    var csal = function (p) { return p.cptSalary || Math.round(p.salary * sm); };
+    var fill = function (lam) { var arr = cand.filter(function (q) { return !lk[q.id]; }).map(function (q) { return [val[q._v] - lam * q.salary / 1000, q]; }).sort(function (x, y) { return y[0] - x[0]; }), best = null, bestV = -Infinity,
+        caps = lockCpt ? [lockCpt] : cand.filter(function (q) { return !lk[q.id] || false; }), need = nFlex - locked.length, lockV = 0;
+      locked.forEach(function (p) { lockV += val[p._v] - lam * p.salary / 1000; });
+      caps.forEach(function (c) { var v = pm * val[c._v] - lam * csal(c) / 1000 + lockV, fl = [], k = 0; while (fl.length < need && k < arr.length) { if (arr[k][1] !== c) { fl.push(arr[k][1]); v += arr[k][0]; } k++; }
+        if (fl.length < need) return; if (v > bestV) { bestV = v; best = { cpt: c, flex: locked.concat(fl) }; } });
+      return best; };
+    var total = function (b) { var s = csal(b.cpt); b.flex.forEach(function (x) { s += x.salary; }); return s; }, b = fill(0), lo = 0, hi = 1, it;
+    if (!b) return { error: "Not enough eligible players to fill the roster." };
+    if (total(b) > rl.cap) { while (hi < 4000 && (!(b = fill(hi)) || total(b) > rl.cap)) hi *= 2; if (!b || total(b) > rl.cap) return { error: "No lineup fits under the salary cap with these locks and exclusions." };
+      for (it = 0; it < 22; it++) { var mid = (lo + hi) / 2, c2 = fill(mid); if (c2 && total(c2) <= rl.cap) { hi = mid; b = c2; } else lo = mid; } }
+    var left = rl.cap - total(b), improved = true, rounds = 0;
+    while (improved && rounds++ < 10) { improved = false; var inl = {}; inl[b.cpt.id] = 1; b.flex.forEach(function (x) { inl[x.id] = 1; }); var bg = 1e-9, bi = -1, bq = null;
+      for (i = 0; i < b.flex.length; i++) { if (lk[b.flex[i].id]) continue; cand.forEach(function (q) { if (inl[q.id] || q.salary - b.flex[i].salary > left) return; var g = val[q._v] - val[b.flex[i]._v]; if (g > bg) { bg = g; bi = i; bq = q; } }); }
+      if (bq) { left -= bq.salary - b.flex[bi].salary; b.flex[bi] = bq; improved = true; } }
+    if (rl.bothTeams) { var teams = {}; [b.cpt].concat(b.flex).forEach(function (x) { teams[x.team] = 1; });
+      if (Object.keys(teams).length < 2) { var only = b.cpt.team, wi = -1, rep = null; b.flex.forEach(function (x, j) { if (!lk[x.id] && (wi < 0 || val[x._v] < val[b.flex[wi]._v])) wi = j; });
+        if (wi < 0) return { error: "Locked players are all from one team; the lineup needs both teams." };
+        cand.forEach(function (q) { if (q.team !== only && q.id !== b.cpt.id && q.salary - b.flex[wi].salary <= left && (!rep || val[q._v] > val[rep._v])) rep = q; });
+        if (!rep) return { error: "No affordable player from the other team to satisfy the both-teams rule." }; b.flex[wi] = rep; } }
+    return { cpt: b.cpt, players: b.flex }; }
+  function solve(P, val, rl, st) { return rl.single ? solveShowdown(P, val, rl, st || {}) : solveClassic(P, val, rl, st || {}); }
+
+  /* Put a classic lineup into the site's slots. The FLEX gets the eligible player who kicks off latest, which keeps
+     the most options open for a late swap. Returns [{slot, player}] in the site's column order. */
+  function toSlots(players, rl, cpt) { var out = [], left = players.slice(), i, s, j;
+    if (rl.single) { out.push({ slot: rl.slots[0][0], player: cpt, captain: true }); players.forEach(function (p, k) { out.push({ slot: rl.slots[k + 1] ? rl.slots[k + 1][0] : "FLEX", player: p }); }); return out; }
+    var sn = slotNeeds(rl), flexPick = null, cnt = {}; left.forEach(function (p) { cnt[p.pos] = (cnt[p.pos] || 0) + 1; });
+    var extra = left.filter(function (p) { return FLEX_POS.indexOf(p.pos) >= 0 && cnt[p.pos] > (sn.need[p.pos] || 0); });
+    extra.sort(function (a, b) { return (b.startMs || 0) - (a.startMs || 0) || a.salary - b.salary; }); flexPick = extra[0] || null;
+    for (i = 0; i < rl.slots.length; i++) { s = rl.slots[i]; if (s[1].length > 1) { out.push({ slot: s[0], player: flexPick }); continue; }
+      j = -1; left.forEach(function (p, k) { if (j < 0 && p.pos === s[1][0] && p !== flexPick) j = k; }); out.push({ slot: s[0], player: j >= 0 ? left.splice(j, 1)[0] : null }); }
+    return out; }
+  function lineupSalary(lu) { var s = 0; lu.slots.forEach(function (x) { if (x.player) s += x.captain ? (x.player.cptSalary || Math.round(x.player.salary * (lu.capSalMult || 1.5))) : x.player.salary; }); return s; }
+  function lineupKey(lu) { return lu.slots.map(function (x) { return (x.captain ? "C:" : "") + (x.player ? x.player.id : "-"); }).sort().join(","); }
+
+  /* Is this lineup legal for the format? Returns a list of problems (empty = valid). */
+  function validateLineup(lu, rl, poolById) { var probs = [], seen = {}, teams = {}, games = {}, sal = 0, i, x, p;
+    if (lu.slots.length !== rl.slots.length) probs.push("The lineup has " + lu.slots.length + " spots; this format has " + rl.slots.length + ".");
+    for (i = 0; i < lu.slots.length; i++) { x = lu.slots[i]; p = x.player; if (!p) { probs.push("Empty spot: " + x.slot + "."); continue; }
+      if (poolById && !poolById[p.id]) probs.push(p.name + " is not in this slate.");
+      if (seen[p.id]) probs.push(p.name + " is used twice."); seen[p.id] = 1;
+      var sl = rl.slots[i]; if (sl && sl[1].indexOf(p.pos) < 0) probs.push(p.name + " (" + p.pos + ") cannot fill " + sl[0] + ".");
+      if (rl.noDst && p.pos === "DST") probs.push("Defenses are not allowed in this format.");
+      teams[p.team] = (teams[p.team] || 0) + 1; games[p.game || p.team] = 1; sal += i === 0 && rl.single ? (p.cptSalary || Math.round(p.salary * (rl.slots[0][3] || 1))) : p.salary; }
+    if (sal > rl.cap) probs.push("Salary $" + sal.toLocaleString() + " is over the $" + rl.cap.toLocaleString() + " cap.");
+    if (rl.maxPerTeam) Object.keys(teams).forEach(function (t) { if (teams[t] > rl.maxPerTeam) probs.push(teams[t] + " players from " + t + "; the limit is " + rl.maxPerTeam + "."); });
+    if (rl.minGames && Object.keys(games).length < rl.minGames) probs.push("Players must come from at least " + rl.minGames + " games.");
+    if (rl.bothTeams && Object.keys(teams).length < 2 && lu.slots.every(function (s) { return s.player; })) probs.push("The lineup needs at least one player from each team.");
+    return probs; }
+
+  /* --------------------------------------------------------------------------------------------- payout and the field */
+  /* payout(pct) for a finish at the top `pct` share of the field (0 = first place), in multiples of the entry fee */
+  function payoutCurve(contest) { var k = contest.kind || "tournament", N = Math.max(+contest.field || 1000, 2), paid, minCash, first, table = contest.table;
+    if (table && table.length) { return function (pct) { var rank = Math.max(1, Math.ceil(pct * N)); for (var i = 0; i < table.length; i++) if (rank >= table[i][0] && rank <= table[i][1]) return table[i][2] / (contest.fee || 1); return 0; }; }
+    if (k === "double_up") { paid = contest.paidPct || 0.45; return function (pct) { return pct <= paid ? 2 : 0; }; }
+    if (k === "fifty_fifty") { paid = contest.paidPct || 0.5; return function (pct) { return pct <= paid ? 1.8 : 0; }; }
+    if (k === "h2h") return function (pct) { return pct <= 0.5 ? 1.8 : 0; };
+    if (k === "winner_take_all") return function (pct) { return pct <= 1 / N ? 0.9 * N : 0; };
+    paid = contest.paidPct || 0.22; minCash = contest.minCash || 1.6; first = contest.firstMult || Math.max(20, 0.12 * 0.85 * N);
+    var np = Math.max(2, Math.round(paid * N)), alpha = Math.log(first / minCash) / Math.log(np);
+    return function (pct) { if (pct > paid) return 0; var rank = Math.max(1, pct * N); return minCash * Math.pow(np / rank, alpha); }; }
+  function paidShare(contest) { var k = contest.kind || "tournament", N = Math.max(+contest.field || 1000, 2); if (contest.table && contest.table.length) return Math.min(1, contest.table[contest.table.length - 1][1] / N);
+    return contest.paidPct || (k === "double_up" ? 0.45 : k === "fifty_fifty" || k === "h2h" ? 0.5 : k === "winner_take_all" ? 1 / N : 0.22); }
+  /* "1: 100000", "2-5: 20000", "6 - 10  $5,000" -> [[from, to, prize]] */
+  function parsePayoutTable(text) { var out = []; String(text || "").split(/[\n;]+/).forEach(function (line) { var m = /^\s*(\d[\d,]*)(?:\s*(?:-|to|–)\s*(\d[\d,]*))?(?:st|nd|rd|th)?\s*[:=\t ]\s*\$?\s*([\d,]+(?:\.\d+)?)/i.exec(line.replace(/(\d)(st|nd|rd|th)\b/gi, "$1"));
+      if (m) out.push([+m[1].replace(/,/g, ""), +(m[2] || m[1]).replace(/,/g, ""), +m[3].replace(/,/g, "")]); }); return out.sort(function (a, b) { return a[0] - b[0]; }); }
+
+  /* ---------------------------------------------------------------------------------------------------- generation */
+  function scoreVec(lu, sim) { var n = sim.n, v = new Float32Array(n), mult = lu.capPtsMult || 1.5; lu.slots.forEach(function (x) { var p = x.player, o = p._i * n, m = x.captain ? mult : 1; for (var s = 0; s < n; s++) v[s] += m * sim.sims[o + s]; }); return v; }
+  function mkLineup(res, rl) { var slots = toSlots(res.players, rl, res.cpt), lu = { slots: slots, capPtsMult: rl.single ? rl.slots[0][2] || 1.5 : 1, capSalMult: rl.single ? rl.slots[0][3] || 1 : 1 };
+    lu.salary = lineupSalary(lu); lu.key = lineupKey(lu); lu.proj = 0; lu.ceil = 0; lu.floor = 0;
+    slots.forEach(function (x) { var m = x.captain ? lu.capPtsMult : 1; lu.proj += m * x.player.proj; lu.ceilSum = (lu.ceilSum || 0) + m * (x.player.ceil || x.player.proj); }); return lu; }
+  function stackOf(lu) { var qb = null, mates = [], back = [], byTeam = {}; lu.slots.forEach(function (x) { if (x.player.pos === "QB" && (!qb || x.captain)) qb = x.player; byTeam[x.player.team] = (byTeam[x.player.team] || 0) + 1; });
+    if (qb) lu.slots.forEach(function (x) { var p = x.player; if (p === qb) return; if (p.team === qb.team && (p.pos === "WR" || p.pos === "TE" || p.pos === "RB")) mates.push(p); else if (p.team === qb.opp && p.pos !== "DST" && p.pos !== "K") back.push(p); });
+    var passM = mates.filter(function (p) { return p.pos !== "RB"; });
+    return { qb: qb, mates: mates, pass: passM, back: back, label: !qb ? "No quarterback" : (qb.name + (passM.length ? " + " + passM.map(function (p) { return p.name; }).join(", ") : " (no stack)") + (back.length ? "; bring-back " + back.map(function (p) { return p.name; }).join(", ") : "")),
+      key: qb ? qb.team + ":" + passM.length + ":" + (back.length ? 1 : 0) : "none", teamMax: Math.max.apply(null, Object.keys(byTeam).map(function (t) { return byTeam[t]; })) }; }
+
+  /* Builds the candidate lineups, scores them on simulated slates against an ASSUMED field, and picks the set.
+     settings: { rules, contest, plan: ["aggressive"|"balanced", ...], risk 0-1, valueEmphasis 0-1, maxShared, maxExposure (lineups),
+                 locks: [id], cptLock: id, exclude: {id:1}, existing: [lineup keys], sims, candidates, seed, useOwnership }
+     Runs in slices (await tick()) so a phone stays responsive; `progress(fraction, text)` is optional. */
+  async function generate(poolObj, model, settings, progress, tick) { var rl = settings.rules, warn = [], t0 = Date.now(); progress = progress || function () {}; tick = tick || function () { return Promise.resolve(); };
+    var byId = {}; poolObj.players.forEach(function (p) { byId[p.id] = p; });
+    var locks = (settings.locks || []).map(function (id) { return byId[id]; }).filter(Boolean), cptLock = settings.cptLock ? byId[settings.cptLock] : null, exclude = Object.assign({}, settings.exclude || {});
+    locks.concat(cptLock ? [cptLock] : []).forEach(function (p) { if (p.proj === null) { p.proj = 0; p.curve = p.curve || PROBS.map(function () { return 0; }); p.floor = 0; p.ceil = 0; warn.push(p.name + " is locked but has no projection: counted as 0 points."); } if (p.out) warn.push(p.name + " is locked but listed " + p.status + "."); });
+    poolObj.players.forEach(function (p) { if (p.out && locks.indexOf(p) < 0 && p !== cptLock) exclude[p.id] = 1; });
+    var nS = settings.sims || 1500, sim = simulate(poolObj.players.filter(function (p) { return !p.out || locks.indexOf(p) >= 0 || p === cptLock; }), model, nS, settings.seed || 20261129), P = sim.players;
+    if (P.length < rl.slots.length) return { error: "Only " + P.length + " players have a projection; the roster needs " + rl.slots.length + ".", warnings: warn };
+    P.forEach(function (p, i) { p._v = i; });
+    var st = { locked: locks.filter(function (p) { return p !== cptLock; }), lockedCpt: cptLock, exclude: exclude }, n = P.length, mean = new Float64Array(n), val = new Float64Array(n), r = rng((settings.seed || 7) + 99), cands = {}, order = [], i, s;
+    var risk = settings.risk === undefined ? 0.6 : settings.risk, ve = settings.valueEmphasis === undefined ? 0.5 : settings.valueEmphasis, useOwn = settings.useOwnership && poolObj.hasOwnership;
+    P.forEach(function (p, i) { mean[i] = p.proj + (p.value ? ve * 0.35 * Math.max((p.ceil || p.proj) - p.proj, 0) : 0); });
+    var first = solve(P, mean, rl, st); if (first.error) return { error: first.error, warnings: warn };
+    var add = function (res, tag) { if (res.error) return; var lu = mkLineup(res, rl); if (validateLineup(lu, rl).length) return; if (!cands[lu.key]) { lu.tag = tag; cands[lu.key] = lu; order.push(lu); } };
+    add(first, "projection");
+    var want = settings.candidates || (rl.single ? 260 : 420), tries = 0, maxTries = want * 3, blends = [0.25, 0.45, 0.65, 0.85], lastTick = Date.now();
+    while (order.length < want && tries < maxTries) { s = Math.floor(r() * nS); var a = Math.min(0.95, Math.max(0.1, blends[tries % 4] * (0.5 + risk))), fieldLike = tries % 5 === 4;
+      for (i = 0; i < n; i++) { var x = (1 - a) * mean[i] + a * sim.sims[i * nS + s]; if (useOwn && !fieldLike && P[i].own !== null) x -= risk * 4 * P[i].own * (P[i].proj > 0 ? 1 : 0); val[i] = x; }
+      if (fieldLike) for (i = 0; i < n; i++) val[i] = P[i].proj * (0.9 + 0.2 * r());
+      add(solve(P, val, rl, st), fieldLike ? "field" : "sim"); tries++;
+      if (Date.now() - lastTick > 40) { progress(0.1 + 0.6 * Math.min(1, order.length / want), "Building candidate lineups (" + order.length + ")"); await tick(); lastTick = Date.now(); } }
+    // ---- score every candidate on every simulated slate
+    progress(0.72, "Simulating " + nS + " slates"); await tick();
+    var C = order.length, sc = new Array(C), field = order.filter(function (l) { return l.tag !== "sim"; });
+    if (field.length < 40) field = order.slice(0, Math.max(40, Math.floor(C / 2)));
+    for (i = 0; i < C; i++) sc[i] = scoreVec(order[i], sim);
+    var fIdx = field.map(function (l) { return order.indexOf(l); }), F = fIdx.length, fsort = new Array(nS);
+    for (s = 0; s < nS; s++) { var col = new Float32Array(F); for (i = 0; i < F; i++) col[i] = sc[fIdx[i]][s]; fsort[s] = col.sort(); }
+    var contest = settings.contest || { kind: "tournament", field: 10000 }, paid = paidShare(contest), tail = Math.min(0.15, Math.max(0.01, 1 / Math.sqrt(Math.max(+contest.field || 1000, 2))));
+    for (i = 0; i < C; i++) { var lu = order[i], v2 = sc[i], cash = 0, top1 = 0, top10 = 0, sum = 0, sorted;
+      for (s = 0; s < nS; s++) { var col2 = fsort[s], lo2 = 0, hi2 = F, x2 = v2[s]; while (lo2 < hi2) { var md = (lo2 + hi2) >> 1; if (col2[md] <= x2) lo2 = md + 1; else hi2 = md; }
+        var pct = (F - lo2) / F; if (pct < paid) cash++; if (pct < tail) top1++; if (pct < 0.1) top10++; sum += x2; }
+      sorted = Array.prototype.slice.call(v2).sort(function (x, y) { return x - y; });
+      lu.sim = { mean: sum / nS, p15: sorted[Math.floor(nS * 0.15)], p50: sorted[Math.floor(nS * 0.5)], p85: sorted[Math.floor(nS * 0.85)], p95: sorted[Math.floor(nS * 0.95)], cash: cash / nS, top1: top1 / nS, top10: top10 / nS, tail: tail, paid: paid };
+      lu.floor = lu.sim.p15; lu.ceil = lu.sim.p85; lu.stack = stackOf(lu);
+      if (i % 60 === 59) { progress(0.75 + 0.2 * i / C, "Scoring lineups"); await tick(); } }
+    // ---- choose the set jointly: best lineup for its job that still differs enough from the ones already chosen
+    var plan = settings.plan || ["aggressive"], nL = plan.length, maxShared = settings.maxShared || (rl.single ? 4 : 5), maxExp = settings.maxExposure || Math.max(1, Math.ceil(nL * (rl.single ? 0.8 : 0.6))), chosen = [], expo = {}, stackUse = {}, existing = {};
+    (settings.existing || []).forEach(function (k) { existing[k] = 1; });
+    var lockIds = {}; locks.forEach(function (p) { lockIds[p.id] = 1; }); if (cptLock) lockIds[cptLock.id] = 1;
+    var nLock = Object.keys(lockIds).length; if (maxShared < nLock) { warn.push("You locked " + nLock + " players, so lineups must share at least that many; the overlap limit was raised to " + Math.min(rl.slots.length - 1, nLock + 2) + "."); maxShared = Math.min(rl.slots.length - 1, nLock + 2); }
+    var norm = function (key) { var lo = Infinity, hi = -Infinity; order.forEach(function (l) { lo = Math.min(lo, l.sim[key]); hi = Math.max(hi, l.sim[key]); }); return function (l) { return hi > lo ? (l.sim[key] - lo) / (hi - lo) : 0; }; };
+    var nTop = norm("top1"), nCash = norm("cash"), nT10 = norm("top10"), nMean = norm("mean"), nP95 = norm("p95"), top = contest.kind === "tournament" || contest.kind === "winner_take_all" || !contest.kind;
+    var tgtShared = settings.targetShared === undefined ? (rl.single ? 2.5 : 3.5) : settings.targetShared;
+    // aggressive: how often it lands in the top slice of the assumed field (the slice that holds most of a top-heavy
+    // prize pool), with the 95th-percentile score and the projection as tie-breakers. balanced: how often it beats the
+    // assumed field's cash line, then the projection.
+    var score = function (l, type) { return type === "aggressive" ? (top ? 0.5 * nTop(l) + 0.2 * nT10(l) : 0.3 * nTop(l) + 0.4 * nT10(l)) + 0.15 * nP95(l) + 0.15 * nMean(l) : 0.55 * nCash(l) + 0.3 * nMean(l) + 0.15 * nT10(l); };
+    var shared = function (a, b) { var ids = {}, c = 0; a.slots.forEach(function (x) { ids[x.player.id] = 1; }); b.slots.forEach(function (x) { if (ids[x.player.id]) c++; }); return c; };
+    // pick in turns (aggressive, balanced, aggressive, ...) so neither kind is left with the scraps; shown in plan order
+    var turn = [], ai = [], bi2 = []; plan.forEach(function (t, k) { (t === "balanced" ? bi2 : ai).push(k); }); while (ai.length || bi2.length) { if (ai.length) turn.push(ai.shift()); if (bi2.length) turn.push(bi2.shift()); }
+    var slotOf = [], loosened = false;
+    for (var k = 0; k < nL; k++) { var type = plan[turn[k]], relax = 0, pick = null, bestFree = -Infinity;
+      order.forEach(function (l) { if (!l.picked && !existing[l.key]) bestFree = Math.max(bestFree, score(l, type)); });
+      while (relax <= rl.slots.length) { var bestS = -Infinity; pick = null;
+        order.forEach(function (l) { if (l.picked || existing[l.key]) return; var ok = true, j;
+          for (j = 0; j < chosen.length && ok; j++) if (shared(l, chosen[j]) > maxShared + relax) ok = false;
+          if (ok) l.slots.forEach(function (x) { if (!lockIds[x.player.id] && (expo[x.player.id] || 0) >= maxExp + relax) ok = false; });
+          if (ok && !rl.single && l.stack.qb && (stackUse[l.stack.qb.id] || 0) >= Math.max(1, Math.ceil(nL / 2)) + relax && !lockIds[l.stack.qb.id]) ok = false;
+          if (ok && rl.single && (stackUse["C" + l.slots[0].player.id] || 0) >= Math.max(1, Math.ceil(nL / 2)) + relax && !(cptLock)) ok = false;
+          if (!ok) return; var sc2 = score(l, type);
+          if (chosen.length) { var avg = 0; for (j = 0; j < chosen.length; j++) avg += shared(l, chosen[j]); sc2 -= 0.07 * Math.abs(avg / chosen.length - tgtShared); }   // share the strong plays, vary the rest
+          if (sc2 > bestS) { bestS = sc2; pick = l; } });
+        // a pick far worse than the best lineup still available means the limits, not the slate, are choosing: loosen them
+        if (pick && (relax >= rl.slots.length || score(pick, type) >= 0.8 * bestFree - 0.02)) break;
+        relax++; }
+      if (!pick) { warn.push("Only " + chosen.length + " different lineup" + (chosen.length === 1 ? "" : "s") + " could be built from this slate with these locks and exclusions."); break; }
+      if (relax > 0) loosened = true;
+      pick.picked = true; pick.type = type; chosen.push(pick); slotOf.push(turn[k]); pick.slots.forEach(function (x) { expo[x.player.id] = (expo[x.player.id] || 0) + 1; });
+      if (pick.stack.qb) stackUse[pick.stack.qb.id] = (stackUse[pick.stack.qb.id] || 0) + 1; if (rl.single) stackUse["C" + pick.slots[0].player.id] = (stackUse["C" + pick.slots[0].player.id] || 0) + 1; }
+    order.forEach(function (l) { delete l.picked; });
+    if (loosened) warn.push("The overlap or exposure limits were loosened for at least one lineup: with this slate" + (nLock ? " and your locks" : "") + " the strict limits would have forced clearly weaker lineups.");
+    chosen = chosen.map(function (l, i) { return [slotOf[i], l]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
+    progress(1, "Done");
+    return { lineups: chosen, warnings: warn, candidates: C, sims: nS, ms: Date.now() - t0, fieldNote: "Finish chances compare each lineup with " + field.length + " projection-built lineups on " + nS + " simulated slates. That field is an assumption" + (useOwn ? " (your ownership file steers lineups away from popular players but does not build the field)" : " (no ownership data)") + ", so treat them as a way to rank lineups, not as real odds.",
+      reference: order[0] }; }
+
+  /* ------------------------------------------------------------------------------------------ the set as a whole */
+  function exposure(lineups) { var m = {}, n = lineups.length; lineups.forEach(function (l, i) { l.slots.forEach(function (x) { var p = x.player, e = m[p.id] = m[p.id] || { id: p.id, name: p.name, pos: p.pos, team: p.team, count: 0, captain: 0, lineups: [] }; e.count++; if (x.captain) e.captain++; e.lineups.push(i + 1); }); });
+    return Object.keys(m).map(function (k) { m[k].pct = m[k].count / n; return m[k]; }).sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name); }); }
+  function overlap(lineups) { return lineups.map(function (a) { return lineups.map(function (b) { var ids = {}, c = 0; a.slots.forEach(function (x) { ids[x.player.id] = 1; }); b.slots.forEach(function (x) { if (ids[x.player.id]) c++; }); return c; }); }); }
+  function teamExposure(lineups) { var m = {}; lineups.forEach(function (l) { var seen = {}; l.slots.forEach(function (x) { var t = x.player.team; m[t] = m[t] || { team: t, players: 0, lineups: 0 }; m[t].players++; if (!seen[t]) { seen[t] = 1; m[t].lineups++; } }); });
+    return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.players - a.players; }); }
+  /* How many more entries a contest allows, given what you already have there. */
+  function entryRoom(contest, haveInContest, adding) { var max = contest && contest.maxPerUser ? +contest.maxPerUser : null, left = max === null ? null : Math.max(0, max - (haveInContest || 0));
+    return { max: max, have: haveInContest || 0, left: left, ok: left === null || adding <= left, message: max === null ? "Entry limit not set for this contest: check it on the site." : adding > left ? "This contest allows " + max + " entr" + (max === 1 ? "y" : "ies") + " per person and you already have " + (haveInContest || 0) + ": only " + left + " more can be entered." : null }; }
+  /* Plain-language notes for one lineup: why it was built this way, its value plays and their risks. */
+  function explain(lu, rl) { var st = lu.stack || stackOf(lu), vals = lu.slots.map(function (x) { return x.player; }).filter(function (p) { return p.value; }).sort(function (a, b) { return (b.ceilPerK || 0) - (a.ceilPerK || 0); }), notes = [];
+    notes.push(lu.type === "aggressive" ? "Built for the top of a tournament: it ranked best on simulated slates for finishing near first, where players who score together matter most." : "Built to finish in the paid places more often: it ranked best for beating the assumed field's cash line while keeping some upside.");
+    if (rl.single) notes.push((rl.slots[0][0] === "MVP" ? "MVP " : "Captain ") + lu.slots[0].player.name + " (" + lu.slots[0].player.pos + ") scores 1.5x."); else notes.push(st.qb ? (st.pass.length ? "Stack: " + st.label + "." : "No pass-catcher with " + st.qb.name + ": his points are not doubled up.") : "");
+    return { notes: notes.filter(Boolean), value: vals.map(function (p) { var u = p.usage || {}, up = [], risk = p.flags.slice();
+      if (p.pos === "RB") up.push(fmt1(u.proj_car) + " carries and " + fmt1(u.proj_tgt) + " targets projected"); else if (p.pos === "WR" || p.pos === "TE") up.push(fmt1(u.proj_tgt) + " targets projected" + (u.tshare ? " (" + Math.round(u.tshare * 100) + "% of his team's lately)" : ""));
+      else if (p.pos === "DST") up.push("opponent implied for " + (u.opp_implied === undefined ? "?" : u.opp_implied) + " points");
+      if (u.vac && (u.vac.tgt > 0.1 || u.vac.car > 0.15)) up.push("teammates who are out held " + Math.round(Math.max(u.vac.tgt, u.vac.car) * 100) + "% of the " + (u.vac.car > u.vac.tgt ? "carries" : "targets"));
+      up.push("ceiling " + fmt1(p.ceil) + " at $" + p.salary.toLocaleString() + " (" + fmt1(p.ceilPerK) + " per $1,000)");
+      if (!risk.length) risk.push(p.pos === "RB" ? "workload can swing with game script" : p.pos === "DST" ? "defense scoring is mostly luck week to week" : "targets vary a lot week to week");
+      if (p.floor !== null && p.floor < 3) risk.push("floor " + fmt1(p.floor));
+      return { id: p.id, name: p.name, pos: p.pos, salary: p.salary, upside: up.join("; "), risk: risk.join("; ") }; }) }; }
+  function fmt1(v) { return v === null || v === undefined || !isFinite(v) ? "?" : (Math.round(v * 10) / 10).toFixed(1); }
+
+  /* ------------------------------------------------------------------------------------------------------ late swap
+     Which spots are still open, and the best legal replacement plan. A spot is locked once its player's game has
+     started. mode "fix": only replace players who are out or have no game left to play; "reoptimize": improve every
+     open spot. Never proposes a player whose game has started. Returns { available, reason, changes, lineup }. */
+  function lateSwap(lu, poolObj, rl, opts) { opts = opts || {}; var now = opts.now || Date.now(), byId = {}, mode = opts.mode || "fix", i;
+    poolObj.players.forEach(function (p) { byId[p.id] = p; });
+    if (!opts.lateSwap) return { available: false, reason: rl.single ? "Single-game contests lock when the game kicks off: no late swap." : "This contest does not allow late swap (FanDuel decides this per contest): the lineup locked at the first kickoff.", changes: [] };
+    var cur = lu.slots.map(function (x) { var p = byId[x.player.id] || x.player; return { slot: x.slot, player: p, captain: x.captain, locked: !!(p.startMs && p.startMs <= now) }; });
+    var missingTime = cur.filter(function (x) { return !x.player.startMs; });
+    if (missingTime.length) return { available: false, reason: "Kickoff times are missing for " + missingTime.map(function (x) { return x.player.name; }).join(", ") + ", so the app cannot tell which spots are locked.", changes: [] };
+    var open = cur.filter(function (x) { return !x.locked; }); if (!open.length) return { available: false, reason: "Every player's game has started: nothing can be swapped.", changes: [] };
+    var need = open.filter(function (x) { return x.player.out || x.player.proj === null; });
+    if (mode === "fix" && !need.length) return { available: true, reason: "No open spot has a player who is out.", changes: [], lineup: lu };
+    var lockedSal = 0; cur.forEach(function (x) { if (x.locked) lockedSal += x.player.salary; });
+    var elig = poolObj.players.filter(function (p) { return p.proj !== null && !p.out && p.startMs && p.startMs > now && !cur.some(function (x) { return x.locked && x.player.id === p.id; }); });
+    elig.forEach(function (p, k) { p._v = k; }); var val = new Float64Array(elig.length); elig.forEach(function (p, k) { val[k] = lu.type === "aggressive" ? 0.6 * p.proj + 0.4 * (p.ceil || p.proj) : p.proj; });
+    // spots that stay: locked ones always; in "fix" mode also every healthy open one
+    var keep = cur.filter(function (x) { return x.locked || (mode === "fix" && need.indexOf(x) < 0); }), sub = { slots: [], cap: rl.cap, maxPerTeam: rl.maxPerTeam, minGames: null, key: rl.key }, keepSal = 0, teamKeep = {};
+    keep.forEach(function (x) { keepSal += x.player.salary; teamKeep[x.player.team] = (teamKeep[x.player.team] || 0) + 1; });
+    cur.forEach(function (x, k) { if (keep.indexOf(x) < 0) sub.slots.push(rl.slots[k]); });
+    sub.cap = rl.cap - keepSal; var keepIds = {}; keep.forEach(function (x) { keepIds[x.player.id] = 1; });
+    var res = solveOpen(elig.filter(function (p) { return !keepIds[p.id]; }), val, sub, teamKeep, rl);
+    if (res.error) return { available: true, reason: "No valid replacement: " + res.error, changes: [], impossible: true };
+    var changes = [], out = cur.map(function (x) { return { slot: x.slot, player: x.player, captain: x.captain }; }), ri = 0;
+    cur.forEach(function (x, k) { if (keep.indexOf(x) >= 0) return; var np = res.players[ri++]; if (np.id !== x.player.id) changes.push({ slot: x.slot, out: x.player, in: np, why: x.player.out ? x.player.name + " is listed " + x.player.status : x.player.proj === null ? x.player.name + " has no projection" : "+" + fmt1(np.proj - (x.player.proj || 0)) + " projected points" }); out[k].player = np; });
+    var nl = { slots: out, type: lu.type, capPtsMult: lu.capPtsMult, capSalMult: lu.capSalMult }; nl.salary = lineupSalary(nl); nl.key = lineupKey(nl); nl.proj = 0; nl.slots.forEach(function (x) { nl.proj += (x.player.proj || 0); });
+    var probs = validateLineup(nl, rl); if (probs.length) return { available: true, reason: "No valid replacement: " + probs[0], changes: [], impossible: true };
+    return { available: true, reason: changes.length ? null : "The open spots already hold the best available players.", changes: changes, lineup: nl, lockedCount: cur.length - open.length }; }
+  /* fill specific open slots (each with its own eligible positions) under the remaining cap: slot-by-slot Lagrangian */
+  function solveOpen(elig, val, sub, teamKeep, rl) { var m = sub.slots.length; if (!m) return { players: [] };
+    var fill = function (lam) { var used = {}, cnt = Object.assign({}, teamKeep), out = [], order = sub.slots.map(function (s, i) { return i; }).sort(function (a, b) { return sub.slots[a][1].length - sub.slots[b][1].length; }), res = new Array(m);
+      for (var oi = 0; oi < order.length; oi++) { var si = order[oi], s = sub.slots[si], best = null, bv = -Infinity; for (var j = 0; j < elig.length; j++) { var q = elig[j]; if (used[q.id] || s[1].indexOf(q.pos) < 0) continue; if (rl.maxPerTeam && (cnt[q.team] || 0) >= rl.maxPerTeam) continue;
+          var a = val[q._v] - lam * q.salary / 1000; if (a > bv) { bv = a; best = q; } } if (!best) return null; used[best.id] = 1; cnt[best.team] = (cnt[best.team] || 0) + 1; res[si] = best; }
+      return res; }, total = function (r) { return r.reduce(function (s, p) { return s + p.salary; }, 0); }, r0 = fill(0), lo = 0, hi = 1, it;
+    if (!r0) return { error: "no eligible player is left for an open spot" };
+    if (total(r0) > sub.cap) { while (hi < 4000 && (!(r0 = fill(hi)) || total(r0) > sub.cap)) hi *= 2; if (!r0 || total(r0) > sub.cap) return { error: "nothing fits the $" + Math.max(sub.cap, 0).toLocaleString() + " left under the cap" };
+      for (it = 0; it < 22; it++) { var mid = (lo + hi) / 2, c = fill(mid); if (c && total(c) <= sub.cap) { hi = mid; r0 = c; } else lo = mid; } }
+    return { players: r0 }; }
+
+  /* Things worth a warning on a saved lineup: a player now out / doubtful / questionable, a status that changed since
+     the lineup was built, a player who left the slate, or a salary that changed. */
+  function alerts(saved, poolObj) { var byId = {}, out = []; poolObj.players.forEach(function (p) { byId[p.id] = p; });
+    saved.slots.forEach(function (x) { var p = byId[x.id]; if (!p) { out.push({ level: "high", id: x.id, text: x.name + " is no longer in this slate's player list." }); return; }
+      if (p.out) out.push({ level: "high", id: p.id, text: p.name + " is listed " + p.status + "." });
+      else if ((p.status || "") !== (x.status || "") && p.status) out.push({ level: p.status === "Q" ? "medium" : "high", id: p.id, text: p.name + " is now listed " + p.status + (x.status ? " (was " + x.status + ")" : "") + "." });
+      else if (p.status === "Q") out.push({ level: "low", id: p.id, text: p.name + " is questionable." });
+      if (p.salary !== x.salary && !x.captain) out.push({ level: "medium", id: p.id, text: p.name + "'s salary changed from $" + x.salary + " to $" + p.salary + "." });
+      if (p.proj === null) out.push({ level: "medium", id: p.id, text: p.name + " has no projection now (" + (p.why || "unknown") + ")." }); });
+    return out; }
+
+  /* ----------------------------------------------------------------------------------------------------- CSV out */
+  function csvCell(v) { v = v === null || v === undefined ? "" : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function playerCell(x, site, fmtName) { var id = x.captain && x.player.cptId ? x.player.cptId : x.player.id; return site === "dk" && fmtName ? x.player.name + " (" + id + ")" : id; }
+  /* New lineups for the site's "upload lineups" page: the site's slot names as the header, one row of player IDs each. */
+  function exportUpload(lineups, rl, header) { var hdr = header && header.length === rl.slots.length ? header : rl.slots.map(function (s) { return s[0]; });
+    return [hdr.map(csvCell).join(",")].concat(lineups.map(function (l) { return l.slots.map(function (x) { return csvCell(playerCell(x, rl.site)); }).join(","); })).join("\r\n") + "\r\n"; }
+  /* Your entries file with new lineups written into chosen entries. assign: { entryId: lineup }. Every other column and
+     every entry you did not assign is written back exactly as it was. */
+  function exportEntries(entriesFile, assign, rl) { var hdr = entriesFile.header, nFixed = hdr.length - entriesFile.slots.length, rows = [hdr.map(csvCell).join(",")], done = 0;
+    entriesFile.entries.forEach(function (e) { var l = assign[e.entryId], cells = e.raw.slice(0, nFixed); while (cells.length < nFixed) cells.push("");
+      if (l) { done++; cells = cells.concat(l.slots.map(function (x) { return playerCell(x, rl.site); })); } else cells = cells.concat(e.cells);
+      rows.push(cells.map(csvCell).join(",")); });
+    return { text: rows.join("\r\n") + "\r\n", changed: done }; }
+  /* the lineup an entries-file row holds now, as slots of pool players (null when a cell is empty or unknown) */
+  function entryLineup(entry, poolObj, rl) { var byId = {}; poolObj.players.forEach(function (p) { byId[p.id] = p; if (p.cptId) byId[p.cptId] = p; });
+    var slots = entry.cells.map(function (c, i) { var id = cellId(c), p = id ? byId[id] : null; return { slot: rl.slots[i] ? rl.slots[i][0] : "?", player: p || null, captain: !!(rl.single && i === 0), unknown: id && !p ? id : null }; });
+    if (slots.some(function (s) { return !s.player; })) return { slots: slots, complete: false };
+    var lu = { slots: slots, complete: true, capPtsMult: rl.single ? rl.slots[0][2] || 1.5 : 1, capSalMult: rl.single ? rl.slots[0][3] || 1 : 1 }; lu.salary = lineupSalary(lu); lu.key = lineupKey(lu); return lu; }
+  /* a lineup as small plain data for saving (ids and what was true when it was built) and back again */
+  function pack(lu) { return { type: lu.type || null, salary: lu.salary, proj: lu.proj, floor: lu.floor, ceil: lu.ceil, sim: lu.sim || null, key: lu.key, stack: lu.stack ? lu.stack.label : null,
+    slots: lu.slots.map(function (x) { var p = x.player; return { slot: x.slot, id: p.id, cptId: p.cptId || null, name: p.name, pos: p.pos, team: p.team, opp: p.opp, game: p.game, startMs: p.startMs || null, salary: x.captain ? (p.cptSalary || Math.round(p.salary * (lu.capSalMult || 1))) : p.salary, proj: p.proj, ceil: p.ceil, status: p.status || "", captain: !!x.captain, value: !!p.value }; }) }; }
+  function unpack(saved, poolObj, rl) { var byId = {}; poolObj.players.forEach(function (p) { byId[p.id] = p; });
+    var lu = { type: saved.type, capPtsMult: rl.single ? rl.slots[0][2] || 1.5 : 1, capSalMult: rl.single ? rl.slots[0][3] || 1 : 1, slots: saved.slots.map(function (x) { return { slot: x.slot, captain: x.captain, player: byId[x.id] || Object.assign({ gone: true, flags: [], proj: x.proj, ceil: x.ceil }, x) }; }), sim: saved.sim };
+    lu.salary = lineupSalary(lu); lu.key = lineupKey(lu); lu.proj = 0; lu.slots.forEach(function (x) { lu.proj += (x.captain ? lu.capPtsMult : 1) * (x.player.proj || 0); }); lu.floor = saved.floor; lu.ceil = saved.ceil; lu.stack = stackOf(lu); return lu; }
+
+  var api = { RULES: RULES, SCORING: SCORING, PROBS: PROBS, rules: rules, normName: normName, normTeam: normTeam, points: points, pOver: pOver, outcomeCurve: outcomeCurve, atProb: atProb, parseCsv: parseCsv, parseGame: parseGame,
+    readSalaryFile: readSalaryFile, readEntriesFile: readEntriesFile, readProjectionFile: readProjectionFile, cellId: cellId, buildPool: buildPool, simulate: simulate, solve: solve, toSlots: toSlots, validateLineup: validateLineup,
+    payoutCurve: payoutCurve, paidShare: paidShare, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
+    lateSwap: lateSwap, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
+  if (typeof module !== "undefined") module.exports = api; else root.DFS = api;
+})(this);

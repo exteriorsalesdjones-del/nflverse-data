@@ -1,0 +1,247 @@
+// DFS lineup engine (artifact/dfs.js). Run: node --test tests/dfs.test.js
+// The two DraftKings files in tests/fixtures are real salary exports (Week 12 2026 main slate and LV @ CLE Showdown).
+// FanDuel files here are hand-made in FanDuel's documented layout: FanDuel is blocked from this app's servers.
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const path = require("path");
+const D = require("../artifact/dfs.js");
+
+const read = (f) => fs.readFileSync(path.join(__dirname, "fixtures", f), "utf8");
+const model = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "refresh", "dfs_model.json"), "utf8"));
+const M = { dist: model.dist, corr: model.corr };
+const main = D.readSalaryFile(read("dk_main.csv")), sd = D.readSalaryFile(read("dk_showdown.csv"));
+// projections for the tests: each player's season average from the salary file, sent in as an "uploaded" file
+const upOf = (sl) => ({ rows: sl.players.map((p) => ({ id: p.id, name: p.name, team: p.team, pos: p.pos, proj: p.avg > 0 ? p.avg : null, floor: null, ceil: null, own: null })) });
+const poolOf = (sl, extra) => D.buildPool(sl, Object.assign({ model: M, players: {}, dst: {}, k: {} }, extra || {}), { source: "upload", uploaded: upOf(sl) });
+const P = (pool, name) => pool.players.find((p) => p.name === name);
+
+test("platform rules: caps, slots, captain and team limits", () => {
+  const dk = D.rules("dk:classic"), sh = D.rules("dk:showdown"), fd = D.rules("fd:classic"), fs1 = D.rules("fd:single");
+  assert.strictEqual(dk.cap, 50000); assert.deepStrictEqual(dk.slots.map((s) => s[0]), ["QB", "RB", "RB", "WR", "WR", "WR", "TE", "FLEX", "DST"]);
+  assert.strictEqual(sh.cap, 50000); assert.strictEqual(sh.slots.length, 6); assert.deepStrictEqual(sh.slots[0].slice(2), [1.5, 1.5]); assert.strictEqual(sh.bothTeams, true);
+  assert.strictEqual(fd.cap, 60000); assert.strictEqual(fd.maxPerTeam, 4); assert.strictEqual(fd.lateSwap, null, "FanDuel late swap is a per-contest setting, not assumed");
+  assert.strictEqual(fs1.cap, 60000); assert.strictEqual(fs1.slots[0][0], "MVP");
+  assert.strictEqual(D.rules("fd:single", { cap: 55000 }).cap, 55000, "a rule can be corrected by hand");
+});
+
+test("scoring: DraftKings full point per catch, FanDuel half; yardage bonus counted as a chance", () => {
+  const line = { pass_yds: 250, pass_td: 2, ints: 1, rush_yds: 20, rush_td: 0, rec: 0, rec_yds: 0, rec_td: 0, fum: 0, two: 0 };
+  assert.ok(Math.abs(D.points(line, "dk") - (10 + 8 - 1 + 2)) < 1e-9);
+  const wr = { rec: 6, rec_yds: 80, rec_td: 0.5, fum: 0.1 };
+  assert.ok(Math.abs(D.points(wr, "dk") - (6 + 8 + 3 - 0.1)) < 1e-9); assert.ok(Math.abs(D.points(wr, "fd") - (3 + 8 + 3 - 0.2)) < 1e-9);
+  const withBonus = D.points(wr, "dk", { rec_yds: 0.714 }); assert.ok(withBonus > D.points(wr, "dk") && withBonus < D.points(wr, "dk") + 3);
+  assert.ok(D.pOver(80, 100, 0.714) > 0.2 && D.pOver(80, 100, 0.714) < 0.4); assert.ok(D.pOver(20, 100, 0.714) < 0.01);
+});
+
+test("DraftKings classic salary file: players, IDs, games and kickoff times", () => {
+  assert.strictEqual(main.site, "dk"); assert.strictEqual(main.key, "dk:classic"); assert.strictEqual(main.players.length, 480); assert.strictEqual(main.games.length, 9); assert.deepStrictEqual(main.problems, []);
+  const jc = main.players.find((p) => p.name === "Ja'Marr Chase");
+  assert.deepStrictEqual([jc.id, jc.pos, jc.salary, jc.team, jc.opp, jc.game], ["45061758", "WR", 8900, "CIN", "NO", "NO@CIN"]);
+  assert.strictEqual(new Date(jc.startMs).toISOString(), "2026-11-29T18:00:00.000Z", "1:00 PM Eastern in late November is 18:00 UTC");
+  const dst = main.players.find((p) => p.pos === "DST" && p.team === "JAX"); assert.strictEqual(dst.name, "Jaguars");
+  assert.ok(main.players.some((p) => p.status === "OUT") && main.players.some((p) => p.status === "Q"));
+});
+
+test("DraftKings Showdown file: one player, two listings; the captain has his own ID and 1.5x salary", () => {
+  assert.strictEqual(sd.key, "dk:showdown"); assert.strictEqual(sd.players.length, 50); assert.strictEqual(sd.games.length, 1);
+  const w = sd.players.find((p) => p.name === "Deshaun Watson");
+  assert.deepStrictEqual([w.id, w.salary, w.cptId, w.cptSalary], ["45112237", 10400, "45112287", 15600]);
+  assert.ok(sd.players.some((p) => p.pos === "K") && sd.players.some((p) => p.pos === "DST"));
+});
+
+const FD_LIST = ['Id,Position,First Name,Nickname,Last Name,FPPG,Played,Salary,Game,Team,Opponent,Injury Indicator,Injury Details,Tier,,Roster Position',
+  '99-1,QB,Joe,Joe Burrow,Burrow,22.1,10,8800,NO@CIN,CIN,NO,,,,,QB', '99-2,RB,Chase,Chase Brown,Brown,14.2,10,7200,NO@CIN,CIN,NO,Q,Ankle,,,RB/FLEX', '99-3,WR,Ja\'Marr,Ja\'Marr Chase,Chase,19.9,10,9400,NO@CIN,CIN,NO,,,,,WR/FLEX',
+  '99-4,D,Jacksonville,Jacksonville Jaguars,Jaguars,7.5,10,4300,TEN@JAC,JAC,TEN,,,,,DEF', '99-5,TE,Mike,Mike Gesicki,Gesicki,8.1,10,5200,NO@CIN,CIN,NO,O,Knee,,,TE/FLEX'].join("\n");
+test("FanDuel player list: IDs, D becomes the defense slot, team codes normalised, injury tags kept", () => {
+  const f = D.readSalaryFile(FD_LIST); assert.strictEqual(f.site, "fd"); assert.strictEqual(f.key, "fd:classic"); assert.strictEqual(f.players.length, 5);
+  const d = f.players.find((p) => p.pos === "DST"); assert.deepStrictEqual([d.id, d.team, d.opp, d.game], ["99-4", "JAX", "TEN", "TEN@JAX"]);
+  assert.strictEqual(f.players.find((p) => p.name === "Mike Gesicki").status, "O");
+  const withTimes = D.readSalaryFile(FD_LIST, { kickoffs: { "NO@CIN": 123 } }); assert.strictEqual(withTimes.players[0].startMs, 123, "FanDuel files carry no kickoff time: it comes from the app's schedule");
+  assert.match(D.readSalaryFile("a,b\n1,2").problems[0], /not a DraftKings salary file or a FanDuel player list/);
+});
+
+test("player identity: matched by name and team, suffixes ignored, shared names and strangers left unmatched", () => {
+  const sl = { site: "dk", players: [
+    { id: "1", name: "Marvin Harrison Jr.", pos: "WR", team: "ARI", opp: "WAS", game: "WAS@ARI", salary: 6000, status: "" }, { id: "2", name: "Josh Allen", pos: "QB", team: "BUF", opp: "MIA", game: "BUF@MIA", salary: 8000, status: "" },
+    { id: "3", name: "Nobody Special", pos: "WR", team: "BUF", opp: "MIA", game: "BUF@MIA", salary: 3000, status: "" }, { id: "4", name: "Bills", pos: "DST", team: "BUF", opp: "MIA", game: "BUF@MIA", salary: 3000, status: "" },
+    { id: "5", name: "Mike Williams", pos: "WR", team: "LAC", opp: "NE", game: "NE@LAC", salary: 3000, status: "" }, { id: "6", name: "Backup Guy", pos: "QB", team: "BUF", opp: "MIA", game: "BUF@MIA", salary: 4000, status: "" }] };
+  const proj = { model: M, players: { "00-1": { n: "Marvin Harrison", t: "ARI", p: "WR", c: { rec: 5, rec_yds: 60, rec_td: 0.4 }, u: {}, opp: { tgt: 8 } }, "00-2": { n: "Josh Allen", t: "BUF", p: "QB", c: { pass_yds: 240, pass_td: 1.8, ints: 0.6, rush_yds: 30, rush_td: 0.4 }, u: {}, opp: {} },
+      "00-8": { n: "Josh Allen", t: "JAX", p: "LB", c: {}, u: {}, opp: {} }, "00-5": { n: "Mike Williams", t: "LAC", p: "WR", c: { rec: 2 }, u: {}, opp: {} }, "00-6": { n: "Mike Williams", t: "LAC", p: "WR", c: { rec: 3 }, u: {}, opp: {} } },
+    dst: { BUF: { mean: 7.5, opp_implied: 17 } }, k: {}, no_projection: [{ n: "Backup Guy", t: "BUF", p: "QB", why: "backup quarterback" }] };
+  const pool = D.buildPool(sl, proj, {});
+  assert.strictEqual(P(pool, "Marvin Harrison Jr.").gsis, "00-1"); assert.strictEqual(P(pool, "Josh Allen").gsis, "00-2", "the Buffalo quarterback, not the Jacksonville linebacker");
+  assert.strictEqual(P(pool, "Bills").proj, 7.5); assert.strictEqual(P(pool, "Nobody Special").proj, null); assert.match(P(pool, "Nobody Special").why, /not in the app/);
+  assert.strictEqual(P(pool, "Mike Williams").proj, null); assert.match(P(pool, "Mike Williams").why, /share this name/); assert.strictEqual(pool.stats.ambiguous, 1);
+  assert.match(P(pool, "Backup Guy").why, /backup quarterback/);
+  assert.strictEqual(pool.hasOwnership, false); assert.strictEqual(P(pool, "Josh Allen").own, null, "ownership is never invented");
+  assert.ok(P(pool, "Josh Allen").floor < P(pool, "Josh Allen").proj && P(pool, "Josh Allen").ceil > P(pool, "Josh Allen").proj, "floor and ceiling bracket the projection");
+});
+
+test("uploaded projections: replace or sit beside the app's; ownership read as a share; unmatched rows counted", () => {
+  const sl = { site: "dk", players: [{ id: "2", name: "Josh Allen", pos: "QB", team: "BUF", opp: "MIA", game: "BUF@MIA", salary: 8000, status: "" }] };
+  const proj = { model: M, players: { "00-2": { n: "Josh Allen", t: "BUF", p: "QB", c: { pass_yds: 250, pass_td: 2 }, u: {}, opp: {} } }, dst: {}, k: {} };
+  const up = D.readProjectionFile("Player,Team,Proj,Own%,Ceiling,Floor\nJosh Allen,BUF,24.5,18%,33,14\nGhost Player,BUF,9,2%,,");
+  assert.deepStrictEqual(up.rows[0], { name: "Josh Allen", id: "", team: "BUF", pos: "", proj: 24.5, floor: 14, ceil: 33, own: 18 });
+  const app = D.buildPool(sl, proj, { source: "app", uploaded: up }).players[0], mine = D.buildPool(sl, proj, { source: "upload", uploaded: up });
+  assert.strictEqual(app.src, "app"); assert.ok(app.proj > 18 && app.proj < 19.5, "250 yards and 2 TDs = 18 points plus the chance of the 300-yard bonus"); assert.strictEqual(app.up, 24.5, "the uploaded number is kept beside the app's for comparison"); assert.strictEqual(app.own, 0.18);
+  assert.strictEqual(mine.players[0].src, "your file"); assert.strictEqual(mine.players[0].proj, 24.5); assert.deepStrictEqual([mine.players[0].floor, mine.players[0].ceil], [14, 33]);
+  assert.strictEqual(mine.stats.uploadUnmatched, 1); assert.strictEqual(mine.hasOwnership, true);
+  assert.match(D.readProjectionFile("a,b\n1,2").problems[0], /No player column/);
+});
+
+test("value flag needs a real role and a ceiling for the price: a low salary alone never qualifies", () => {
+  const mk = (id, name, salary, c, tgt) => [{ id, name, pos: "WR", team: "T" + id, opp: "X", game: "g" + id, salary, status: "" }, { n: name, t: "T" + id, p: "WR", c, u: {}, opp: { tgt } }];
+  const rows = [mk("1", "Star", 8500, { rec: 7, rec_yds: 95, rec_td: 0.7 }, 10), mk("2", "Cheap Busy", 3600, { rec: 4.5, rec_yds: 52, rec_td: 0.3 }, 7), mk("3", "Cheap Idle", 3000, { rec: 0.6, rec_yds: 7, rec_td: 0.02 }, 1.1),
+    mk("4", "Mid", 5500, { rec: 4, rec_yds: 50, rec_td: 0.3 }, 6), mk("5", "Mid Two", 6200, { rec: 4.6, rec_yds: 58, rec_td: 0.35 }, 7), mk("6", "Cheap Meh", 3400, { rec: 1.5, rec_yds: 16, rec_td: 0.05 }, 2.5)];
+  const pool = D.buildPool({ site: "dk", players: rows.map((r) => r[0]) }, { model: M, players: Object.fromEntries(rows.map((r, i) => ["id" + i, r[1]])), dst: {}, k: {} }, {});
+  assert.strictEqual(P(pool, "Cheap Busy").value, true); assert.strictEqual(P(pool, "Cheap Idle").value, false, "cheapest player, almost no targets"); assert.strictEqual(P(pool, "Star").value, false);
+});
+
+test("optimizer: a valid DraftKings classic lineup under the cap; locks and exclusions respected; impossible locks explained", () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), sim = D.simulate(pool.players, M, 50, 1), Pl = sim.players; Pl.forEach((p, i) => { p._v = i; });
+  const val = Float64Array.from(Pl.map((p) => p.proj)), r = D.solve(Pl, val, rl, {}), lu = D.mkLineup(r, rl);
+  assert.deepStrictEqual(D.validateLineup(lu, rl), []); assert.ok(lu.salary <= 50000 && lu.salary >= 49000, "uses the cap: $" + lu.salary); assert.strictEqual(new Set(lu.slots.map((x) => x.player.id)).size, 9);
+  const chase = P(pool, "Ja'Marr Chase"), burrow = P(pool, "Joe Burrow"), best = lu.slots[1].player;
+  const r2 = D.solve(Pl, val, rl, { locked: [chase, burrow], exclude: { [best.id]: 1 } }), l2 = D.mkLineup(r2, rl), ids = l2.slots.map((x) => x.player.id);
+  assert.ok(ids.includes(chase.id) && ids.includes(burrow.id) && !ids.includes(best.id)); assert.deepStrictEqual(D.validateLineup(l2, rl), []);
+  const qbs = Pl.filter((p) => p.pos === "QB").slice(0, 2); assert.match(D.solve(Pl, val, rl, { locked: qbs }).error, /Too many locked players at QB/);
+  const dear = Pl.slice().sort((a, b) => b.salary - a.salary).filter((p) => p.pos === "WR").slice(0, 3).concat(Pl.filter((p) => p.pos === "RB").sort((a, b) => b.salary - a.salary).slice(0, 3), Pl.filter((p) => p.pos === "QB").sort((a, b) => b.salary - a.salary).slice(0, 1), Pl.filter((p) => p.pos === "TE").sort((a, b) => b.salary - a.salary).slice(0, 1));
+  assert.match(D.solve(Pl, val, rl, { locked: dear }).error, /over the \$50,000 cap|No lineup fits under the salary cap/);
+  const fdRl = D.rules("fd:classic", { cap: 50000 }), stack = Float64Array.from(Pl.map((p) => p.proj + (p.team === "CIN" ? 30 : 0))), fdLu = D.mkLineup(D.solve(Pl, stack, fdRl, {}), fdRl);
+  assert.ok(fdLu.slots.filter((x) => x.player.team === "CIN").length <= 4, "FanDuel's four-per-team limit holds even when one team is far the best"); assert.deepStrictEqual(D.validateLineup(fdLu, fdRl), []);
+});
+
+test("validation catches every rule break", () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), sim = D.simulate(pool.players, M, 20, 1); sim.players.forEach((p, i) => { p._v = i; });
+  const lu = D.mkLineup(D.solve(sim.players, Float64Array.from(sim.players.map((p) => p.proj)), rl, {}), rl), clone = () => ({ ...lu, slots: lu.slots.map((x) => ({ ...x })) });
+  let b = clone(); b.slots[0].player = b.slots[1].player; assert.match(D.validateLineup(b, rl).join(" | "), /used twice/); assert.match(D.validateLineup(b, rl).join(" | "), /cannot fill QB/);
+  b = clone(); b.slots[3].player = { ...b.slots[3].player, salary: 30000 }; assert.match(D.validateLineup(b, rl).join(" | "), /over the \$50,000 cap/);
+  b = clone(); b.slots[8].player = null; assert.match(D.validateLineup(b, rl).join(" | "), /Empty spot: DST/);
+  b = clone(); b.slots.forEach((x) => { x.player = { ...x.player, game: "A@B" }; }); assert.match(D.validateLineup(b, rl).join(" | "), /at least 2 games/);
+  b = clone(); b.slots.forEach((x) => { x.player = { ...x.player, team: "CIN" }; }); assert.match(D.validateLineup(b, D.rules("fd:classic")).join(" | "), /9 players from CIN; the limit is 4/);
+  assert.match(D.validateLineup(lu, rl, {}).join(" | "), /is not in this slate/);
+});
+
+test("Showdown: captain pays his own 1.5x salary and scores 1.5x; both teams; captain lock", () => {
+  const pool = poolOf(sd), rl = D.rules("dk:showdown"), sim = D.simulate(pool.players, M, 50, 2), Pl = sim.players; Pl.forEach((p, i) => { p._v = i; });
+  const val = Float64Array.from(Pl.map((p) => p.proj)), lu = D.mkLineup(D.solve(Pl, val, rl, {}), rl);
+  assert.deepStrictEqual(D.validateLineup(lu, rl), []); assert.strictEqual(lu.slots[0].slot, "CPT"); assert.strictEqual(lu.slots.length, 6);
+  const c = lu.slots[0].player, flexSum = lu.slots.slice(1).reduce((s, x) => s + x.player.salary, 0);
+  assert.strictEqual(lu.salary, c.cptSalary + flexSum); assert.ok(lu.salary <= 50000); assert.ok(Math.abs(lu.proj - (1.5 * c.proj + lu.slots.slice(1).reduce((s, x) => s + x.player.proj, 0))) < 1e-6);
+  const k = P(pool, "Andre Szmyt"), locked = D.mkLineup(D.solve(Pl, val, rl, { lockedCpt: k }), rl); assert.strictEqual(locked.slots[0].player.id, k.id);
+  const oneTeam = Float64Array.from(Pl.map((p) => (p.team === "LV" ? p.proj + 50 : p.proj * 0.01))), both = D.mkLineup(D.solve(Pl, oneTeam, rl, {}), rl);
+  assert.strictEqual(new Set(both.slots.map((x) => x.player.team)).size, 2, "a lineup of six Raiders is repaired to include a Brown");
+  const csv = D.exportUpload([lu], rl).trim().split("\r\n"); assert.strictEqual(csv[0], "CPT,FLEX,FLEX,FLEX,FLEX,FLEX"); assert.strictEqual(csv[1].split(",")[0], c.cptId, "the captain column carries the captain listing's ID");
+  assert.match(D.validateLineup({ ...lu, slots: lu.slots.map((x, i) => (i ? x : { ...x, player: { ...x.player, pos: "DST" } })) }, D.rules("fd:single")).join(" | "), /Defenses are not allowed/);
+});
+
+test("generating a set: five different valid lineups, three aggressive and two balanced, with honest counts", async () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic");
+  const res = await D.generate(pool, M, { rules: rl, contest: { kind: "tournament", field: 100000, fee: 20, maxPerUser: 150 }, plan: ["aggressive", "aggressive", "aggressive", "balanced", "balanced"], sims: 400, candidates: 200, seed: 5 });
+  assert.strictEqual(res.error, undefined); assert.strictEqual(res.lineups.length, 5); assert.deepStrictEqual(res.lineups.map((l) => l.type), ["aggressive", "aggressive", "aggressive", "balanced", "balanced"]);
+  assert.strictEqual(new Set(res.lineups.map((l) => l.key)).size, 5, "no duplicate lineups"); res.lineups.forEach((l) => assert.deepStrictEqual(D.validateLineup(l, rl), []));
+  const ov = D.overlap(res.lineups); for (let i = 0; i < 5; i++) { assert.strictEqual(ov[i][i], 9); for (let j = 0; j < 5; j++) if (i !== j) assert.ok(ov[i][j] <= 6 && ov[i][j] === ov[j][i]); }
+  const ex = D.exposure(res.lineups); assert.strictEqual(ex.reduce((s, e) => s + e.count, 0), 45); assert.ok(ex[0].count <= 4); assert.strictEqual(ex[0].pct, ex[0].count / 5);
+  assert.strictEqual(D.teamExposure(res.lineups).reduce((s, t) => s + t.players, 0), 45);
+  const avg = (t, k) => { const a = res.lineups.filter((l) => l.type === t); return a.reduce((s, l) => s + l.sim[k], 0) / a.length; };
+  assert.ok(avg("balanced", "cash") >= avg("aggressive", "cash") - 0.02, "balanced lineups beat the cash line at least as often"); assert.ok(avg("aggressive", "top1") >= avg("balanced", "top1"), "aggressive lineups reach the top slice more often");
+  res.lineups.forEach((l) => { assert.ok(l.sim.p15 < l.sim.p50 && l.sim.p50 < l.sim.p85); assert.strictEqual(l.sim.roi, undefined, "no money figure is shown from an assumed field"); });
+  assert.match(res.fieldNote, /assumption/); const e = D.explain(res.lineups[0], rl); assert.ok(e.notes.length >= 1);
+  // lineups you already entered are not suggested again
+  const again = await D.generate(pool, M, { rules: rl, plan: ["aggressive"], sims: 400, candidates: 200, seed: 5, existing: [res.lineups[0].key] }); assert.notStrictEqual(again.lineups[0].key, res.lineups[0].key);
+  // locks carry into every lineup
+  const lock = P(pool, "Joe Burrow"), lk = await D.generate(pool, M, { rules: rl, plan: ["aggressive", "balanced"], sims: 300, candidates: 120, locks: [lock.id] }); lk.lineups.forEach((l) => assert.ok(l.slots.some((x) => x.player.id === lock.id)));
+});
+
+test("impossible requests are explained, not papered over", async () => {
+  const pool = poolOf(sd), rl = D.rules("dk:showdown");
+  const tiny = { ...pool, players: pool.players.filter((p) => p.proj !== null).slice(0, 7) };
+  const res = await D.generate(tiny, M, { rules: rl, plan: ["aggressive", "aggressive", "aggressive", "balanced", "balanced"], sims: 200, candidates: 60, maxShared: 2 });
+  if (res.error) assert.match(res.error, /roster|salary cap|team/); else { assert.ok(res.lineups.length >= 1 && res.lineups.length <= 5); assert.ok(res.lineups.length === new Set(res.lineups.map((l) => l.key)).size);
+    assert.ok(res.warnings.some((w) => /loosened|could be built/.test(w)), res.warnings.join(" | ")); }
+  const none = await D.generate({ ...pool, players: pool.players.slice(0, 3) }, M, { rules: rl, plan: ["aggressive"] }); assert.match(none.error, /players have a projection; the roster needs 6/);
+  const dear = pool.players.filter((p) => p.proj !== null).sort((a, b) => b.salary - a.salary);
+  const over = await D.generate(pool, M, { rules: rl, plan: ["aggressive"], sims: 100, candidates: 30, cptLock: dear[0].id, locks: dear.slice(1, 6).map((p) => p.id) }); assert.match(over.error, /salary cap/);
+});
+
+test("contest entry limits count the entries you already have", () => {
+  assert.deepStrictEqual(D.entryRoom({ maxPerUser: 3 }, 2, 1).ok, true); const r = D.entryRoom({ maxPerUser: 3 }, 2, 3);
+  assert.strictEqual(r.ok, false); assert.strictEqual(r.left, 1); assert.match(r.message, /allows 3 entries per person and you already have 2: only 1 more/);
+  assert.match(D.entryRoom({}, 0, 5).message, /Entry limit not set/); assert.strictEqual(D.entryRoom({ maxPerUser: 1 }, 1, 1).ok, false);
+});
+
+test("payout shape: pasted tables and the paid share of the field", () => {
+  assert.deepStrictEqual(D.parsePayoutTable("1st: $1,000,000\n2nd: $200,000\n3 - 5: $50,000\n6-10 20000"), [[1, 1, 1000000], [2, 2, 200000], [3, 5, 50000], [6, 10, 20000]]);
+  assert.strictEqual(D.paidShare({ kind: "double_up" }), 0.45); assert.strictEqual(D.paidShare({ kind: "tournament" }), 0.22); assert.strictEqual(D.paidShare({ field: 100, table: [[1, 1, 50], [2, 20, 5]] }), 0.2);
+  const pay = D.payoutCurve({ kind: "double_up" }); assert.strictEqual(pay(0.3), 2); assert.strictEqual(pay(0.6), 0);
+});
+
+test("late swap: started games stay locked, replacements must not have started, fit the salary left and the slot", () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), sim = D.simulate(pool.players, M, 20, 1); sim.players.forEach((p, i) => { p._v = i; });
+  const lu = D.mkLineup(D.solve(sim.players, Float64Array.from(sim.players.map((p) => p.proj)), rl, {}), rl); lu.type = "balanced";
+  const early = Date.parse("2026-11-29T18:00:00Z"), mid = early + 60000;       // one minute after the 1:00 PM games kick off
+  assert.match(D.lateSwap(lu, pool, rl, { now: mid, lateSwap: false }).reason, /does not allow late swap/);
+  assert.match(D.lateSwap(lu, pool, D.rules("dk:showdown"), { now: mid, lateSwap: false }).reason, /Single-game contests lock/);
+  const lateSlot = lu.slots.find((x) => x.player.startMs > mid), calm = D.lateSwap(lu, pool, rl, { now: mid, lateSwap: true, mode: "fix" });
+  assert.ok(lateSlot, "the test lineup has a late-game player"); assert.strictEqual(calm.changes.length, 0); assert.match(calm.reason, /No open spot has a player who is out/);
+  const hurt = P(pool, lateSlot.player.name); hurt.out = true; hurt.status = "O";
+  const fix = D.lateSwap(lu, pool, rl, { now: mid, lateSwap: true, mode: "fix" });
+  assert.strictEqual(fix.changes.length, 1); assert.strictEqual(fix.changes[0].out.id, hurt.id); assert.ok(fix.changes[0].in.startMs > mid, "the replacement's game has not started"); assert.ok(!fix.changes[0].in.out);
+  assert.ok(rl.slots[lu.slots.indexOf(lateSlot)][1].includes(fix.changes[0].in.pos), "the replacement fits the slot"); assert.ok(fix.lineup.salary <= 50000); assert.deepStrictEqual(D.validateLineup(fix.lineup, rl), []);
+  lu.slots.forEach((x, i) => { if (x.player.startMs <= mid) assert.strictEqual(fix.lineup.slots[i].player.id, x.player.id, "locked spots never change"); });
+  const re = D.lateSwap(lu, pool, rl, { now: mid, lateSwap: true, mode: "reoptimize" }); re.changes.forEach((c) => assert.ok(c.in.startMs > mid)); assert.deepStrictEqual(D.validateLineup(re.lineup, rl), []);
+  assert.match(D.lateSwap(lu, pool, rl, { now: Date.parse("2026-12-01T12:00:00Z"), lateSwap: true }).reason, /Every player's game has started/);
+  // no affordable replacement: everyone still to play costs more than the salary left
+  pool.players.forEach((p) => { if (p.startMs > mid && p.id !== hurt.id) p.salary = 60000; });
+  assert.match(D.lateSwap(lu, pool, rl, { now: mid, lateSwap: true, mode: "fix" }).reason, /No valid replacement/);
+  const noTimes = { ...pool, players: pool.players.map((p) => ({ ...p, startMs: null })) }; assert.match(D.lateSwap(lu, noTimes, rl, { now: mid, lateSwap: true }).reason, /Kickoff times are missing/);
+});
+
+test("alerts on a saved lineup: out, newly questionable, salary change, player gone", () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), sim = D.simulate(pool.players, M, 20, 1); sim.players.forEach((p, i) => { p._v = i; });
+  const lu = D.mkLineup(D.solve(sim.players, Float64Array.from(sim.players.map((p) => p.proj)), rl, {}), rl), saved = D.pack(lu);
+  assert.deepStrictEqual(D.alerts(saved, pool).filter((x) => x.level !== "low"), [], "a fresh lineup has nothing worse than a questionable tag");
+  const a = P(pool, saved.slots[1].name), b = P(pool, saved.slots[3].name), c = P(pool, saved.slots[4].name); a.out = true; a.status = "O"; b.status = "Q"; c.salary += 300;
+  const gone = { ...pool, players: pool.players.filter((p) => p.id !== saved.slots[6].id) }, al = D.alerts(saved, gone).map((x) => x.level + ": " + x.text).join(" | ");
+  assert.match(al, /high: .* is listed O\./); assert.match(al, /medium: .* is now listed Q\./); assert.match(al, /salary changed from/); assert.match(al, /no longer in this slate/);
+  const back = D.unpack(saved, pool, rl); assert.strictEqual(back.key, lu.key); assert.strictEqual(back.slots.length, 9);
+});
+
+const DK_ENTRIES = ['Entry ID,Contest Name,Contest ID,Entry Fee,QB,RB,RB,WR,WR,WR,TE,FLEX,DST,,Instructions',
+  '4812345001,NFL $500K Play-Action [20 Entry Max],198107821,$3,Joe Burrow (45061478),,,,,,,,,,1. Column A lists all of your contest entries for this draftgroup',
+  '4812345002,NFL $500K Play-Action [20 Entry Max],198107821,$3,,,,,,,,,,,2. Your current lineup is listed next to each entry',
+  '4812345003,"NFL $2.5M Fantasy Football Millionaire [$1M to 1st]",198107824,$20,,,,,,,,,,,',
+  ',,,,,,,,,,,,,,', ',,,,,,,,,,,,,,Position,Name + ID,Name,ID,Roster Position,Salary,Game Info,TeamAbbrev,AvgPointsPerGame',
+  ',,,,,,,,,,,,,,QB,Joe Burrow (45061478),Joe Burrow,45061478,QB,7700,NO@CIN 11/29/2026 01:00PM ET,CIN,27.1'].join("\n");
+test("DraftKings entries file: your entries, contest IDs and fees; the embedded player list is found too", () => {
+  const e = D.readEntriesFile(DK_ENTRIES); assert.strictEqual(e.site, "dk"); assert.strictEqual(e.entries.length, 3); assert.deepStrictEqual(e.slots, ["QB", "RB", "RB", "WR", "WR", "WR", "TE", "FLEX", "DST"]);
+  assert.deepStrictEqual([e.entries[2].entryId, e.entries[2].contestId, e.entries[2].fee, e.entries[2].contestName], ["4812345003", "198107824", 20, "NFL $2.5M Fantasy Football Millionaire [$1M to 1st]"]);
+  assert.strictEqual(D.cellId(e.entries[0].cells[0]), "45061478"); assert.strictEqual(D.cellId("128874-83964:Josh Allen"), "128874-83964"); assert.strictEqual(D.cellId(""), null);
+  const inner = D.readSalaryFile(DK_ENTRIES); assert.strictEqual(inner.site, "dk"); assert.strictEqual(inner.players.length, 1); assert.strictEqual(inner.players[0].id, "45061478");
+  assert.match(D.readEntriesFile("a,b\n1,2").problems[0], /not an entries file/);
+});
+
+test("export: an upload file in the site's column order, and an entries file where only the chosen entries change", async () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), res = await D.generate(pool, M, { rules: rl, plan: ["aggressive", "balanced"], sims: 200, candidates: 80 });
+  const up = D.exportUpload(res.lineups, rl).trim().split("\r\n"); assert.strictEqual(up[0], "QB,RB,RB,WR,WR,WR,TE,FLEX,DST"); assert.strictEqual(up.length, 3);
+  up.slice(1).forEach((row, i) => { const ids = row.split(","); assert.strictEqual(ids.length, 9); ids.forEach((id, j) => { assert.match(id, /^\d+$/); assert.strictEqual(id, res.lineups[i].slots[j].player.id); }); });
+  const ef = D.readEntriesFile(DK_ENTRIES), out = D.exportEntries(ef, { "4812345002": res.lineups[0], "4812345003": res.lineups[1] }, rl), rows = D.parseCsv(out.text);
+  assert.strictEqual(out.changed, 2); assert.deepStrictEqual(rows[0], ["Entry ID", "Contest Name", "Contest ID", "Entry Fee", "QB", "RB", "RB", "WR", "WR", "WR", "TE", "FLEX", "DST"]);
+  assert.deepStrictEqual(rows[1].slice(0, 5), ["4812345001", "NFL $500K Play-Action [20 Entry Max]", "198107821", "$3", "Joe Burrow (45061478)"], "an entry you did not assign is written back untouched");
+  assert.deepStrictEqual(rows[2].slice(4), res.lineups[0].slots.map((x) => x.player.id)); assert.strictEqual(rows[3][1], "NFL $2.5M Fantasy Football Millionaire [$1M to 1st]"); assert.strictEqual(rows[3][0], "4812345003");
+  const round = D.entryLineup(D.readEntriesFile(out.text).entries[1], pool, rl); assert.strictEqual(round.complete, true); assert.strictEqual(round.key, res.lineups[0].key, "what was exported reads back as the same lineup");
+  assert.strictEqual(D.entryLineup(ef.entries[0], pool, rl).complete, false);
+  // FanDuel: the template's own header order is written back, with FanDuel IDs
+  const fdRl = D.rules("fd:classic"), fdCsv = D.exportUpload([res.lineups[0]], fdRl, ["QB", "RB", "RB", "WR", "WR", "WR", "TE", "FLEX", "DEF"]).split("\r\n")[0]; assert.strictEqual(fdCsv, "QB,RB,RB,WR,WR,WR,TE,FLEX,DEF");
+});
+
+test("simulation: players in one game move together the way the model measured", () => {
+  const pool = poolOf(main), sim = D.simulate(pool.players, M, 3000, 11), n = sim.n, idx = (name) => sim.players.findIndex((p) => p.name === name);
+  const corr = (a, b) => { let ma = 0, mb = 0, sa = 0, sb = 0, sab = 0; for (let s = 0; s < n; s++) { ma += sim.sims[a * n + s]; mb += sim.sims[b * n + s]; } ma /= n; mb /= n;
+    for (let s = 0; s < n; s++) { const x = sim.sims[a * n + s] - ma, y = sim.sims[b * n + s] - mb; sa += x * x; sb += y * y; sab += x * y; } return sab / Math.sqrt(sa * sb); };
+  const qb = idx("Joe Burrow"), wr = idx("Ja'Marr Chase"), other = idx("Jaxon Smith-Njigba"), oppDst = sim.players.findIndex((p) => p.pos === "DST" && p.team === "NO");
+  assert.ok(corr(qb, wr) > 0.2, "quarterback and his top receiver rise together: " + corr(qb, wr).toFixed(2)); assert.ok(Math.abs(corr(qb, other)) < 0.08, "players in different games are independent");
+  assert.ok(corr(qb, oppDst) < -0.2, "a quarterback and the defense he faces move opposite: " + corr(qb, oppDst).toFixed(2));
+  let m = 0; for (let s = 0; s < n; s++) m += sim.sims[qb * n + s]; assert.ok(Math.abs(m / n - sim.players[qb].proj) < 2.5, "simulated average stays near the projection");
+});

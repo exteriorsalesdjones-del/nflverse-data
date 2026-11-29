@@ -999,6 +999,20 @@ def main() -> int:
         pass
     add_projected_totals(slate, pbp, games)
     write_json("slate.json", slate)
+    # DFS tab: this week's fantasy-point projections (dfs.json) and the DraftKings slates and salaries (dfs_dk.json).
+    # Both are optional extras: a failure is noted and never blocks the refresh.
+    try:
+        import dfs
+        dd = dfs.project(CACHE, OUT)
+        print("dfs:", len(dd["players"]), "players,", len(dd["dst"]), "defenses,", len(dd["k"]), "kickers projected for week", dd["week"])
+        try:
+            dk = dfs.dk_fetch(OUT)
+            print("dfs_dk:", len(dk["slates"]), "DraftKings slates,", len(dk["contests"]), "contests", ("| failed: " + "; ".join(dk["failed"][:3])) if dk["failed"] else "")
+        except Exception as e:
+            print("dfs_dk FAILED (previous DraftKings file kept; salary files can still be uploaded in the app):", type(e).__name__, str(e)[:160], file=sys.stderr)
+    except Exception as e:
+        print("dfs FAILED, the DFS tab keeps its previous projections:", type(e).__name__, str(e)[:160], file=sys.stderr)
+        HEALTH["problems"].append(f"DFS projections failed ({type(e).__name__}); the DFS tab shows the previous ones.")
     # Research tab: per-player, per-game usage (a failure leaves the Research tab's usage section on "Unavailable")
     try:
         import research_data

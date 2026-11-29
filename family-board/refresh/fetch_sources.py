@@ -29,6 +29,8 @@ FILES = {
     f"ftn_charting_{SEASON}.parquet": f"{BASE}/ftn_charting/ftn_charting_{SEASON}.parquet",
     # Last Game Usage: official game-level targets, carries and pass attempts (cross-checked against play-by-play)
     f"stats_player_week_{SEASON}.parquet": f"{BASE}/stats_player/stats_player_week_{SEASON}.parquet",
+    # DFS projections: last season's official weekly stats as history
+    f"stats_player_week_{SEASON - 1}.parquet": f"{BASE}/stats_player/stats_player_week_{SEASON - 1}.parquet",
     **{f"{k}_{SEASON - 1}.parquet": f"{BASE}/{d}/{k}_{SEASON - 1}.parquet" for k, d in [
         ("play_by_play", "pbp"), ("snap_counts", "snap_counts"), ("injuries", "injuries"), ("roster_weekly", "weekly_rosters"),
         ("depth_charts", "depth_charts"), ("ftn_charting", "ftn_charting")]},
