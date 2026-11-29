@@ -52,6 +52,33 @@ async function loadJson(n) {
   return r.json();
 }
 
+/* ---- DFS tab: projections and DraftKings slates load only when the tab is opened; each person's contests and lineups
+   live in their own private space (data/users/<id>/dfs), which no other member can read. */
+export const bump = emit;
+let dfsPromise = null;
+export function ensureDfs() {
+  if (!dfsPromise) dfsPromise = Promise.all([loadJson("dfs.json").catch(() => null), loadJson("dfs_dk.json").catch(() => null)]).then(([p, dk]) => { S.dfsProj = p; S.dfsDk = dk; emit(); });
+  return dfsPromise;
+}
+export async function loadDfsDoc(name) {
+  if (!S.db || !S.uid) return null;
+  try { const s = await S.db.doc(`data/users/${S.uid}/${name}`).get(); return s.exists ? s.data() : null; } catch (e) { return null; }
+}
+export async function saveDfsDoc(name, data) {
+  if (!S.db || !S.uid) { toast("Sign in to save lineups."); return false; }
+  try { await S.db.doc(`data/users/${S.uid}/${name}`).set({ ...data, updated_at: new Date().toISOString() }); return true; }
+  catch (e) { toast("Could not save: " + ((e && e.message) || "the database refused it")); return false; }
+}
+/* Hands a text file to the viewer (they confirm the save). Returns null when saved or declined, or the text when the
+   page cannot offer files here, so the caller can show it to copy. */
+export async function saveTextFile(filename, text, type = "text/csv") {
+  if (S.downloads) {
+    try { await S.downloads.save({ filename, data: new Blob([text], { type }) }); return null; }
+    catch (e) { if (e && e.code === "declined") return null; }
+  }
+  return text;
+}
+
 /* Blind pre-game reads (weeks 1-9): loaded only when the TDs tab section is opened. undefined = not loaded, null = unavailable. */
 let pregamePromise = null;
 export function ensurePregame() {

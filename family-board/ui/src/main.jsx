@@ -6,14 +6,15 @@ import { Icon, P } from "./icons.jsx";
 import { ResearchView } from "./research.jsx";
 import { HomeView } from "./home.jsx";
 import { GameLinesView } from "./gamelines.jsx";
+import { DfsView } from "./dfs.jsx";
 import { WeekView, TouchdownsView, BoardView, AdminView, ParlaysView, LinesView, DefenseView } from "./views.jsx";
 
 /* Five destinations. Every older page still has its own address (#parlays, #uploads, #touchdowns, ...) and now lives
    inside one of them: SECTION says which tab a page belongs to, SUBNAV lists the pages inside a tab. */
-const TABS = [["home", "Home", P.home], ["week", "TD Picks", P.week], ["gamelines", "Lines", P.lines], ["board", "Pick Hub", P.board], ["research", "Research", P.analysis]];
-const ROUTES = ["home", "week", "parlays", "uploads", "lines", "defense", "touchdowns", "board", "picks", "admin", "analysis", "research", "gamelines"];
+const TABS = [["home", "Home", P.home], ["week", "TD Picks", P.week], ["gamelines", "Lines", P.lines], ["board", "Pick Hub", P.board], ["research", "Research", P.analysis], ["dfs", "DFS", P.dfs]];
+const ROUTES = ["home", "week", "parlays", "uploads", "lines", "defense", "touchdowns", "board", "picks", "admin", "analysis", "research", "gamelines", "dfs"];
 const SECTION = { home: "home", week: "week", parlays: "week", uploads: "week", lines: "week", gamelines: "gamelines", board: "board", picks: "board",
-  research: "research", analysis: "research", touchdowns: "research", defense: "research" };
+  research: "research", analysis: "research", touchdowns: "research", defense: "research", dfs: "dfs" };
 const SUBNAV = { week: ["TD Picks pages", [["week", "Players"], ["parlays", "Parlays"], ["uploads", "Prices"]]],
   research: ["Research pages", [["research", "Stats & tests"], ["touchdowns", "TD Log"], ["defense", "Defense"]]] };
 const PAGE = { lines: "uploads", analysis: "research" };   // older addresses for the same page
@@ -134,7 +135,7 @@ function App() {
   const subNotes = { parlays: S.draft.length ? [S.draft.length, `${S.draft.length} leg${S.draft.length > 1 ? "s" : ""} in your parlay`] : null,
     uploads: stale > 0 ? [stale > 99 ? "99+" : stale, `${stale} price${stale > 1 ? "s" : ""} over 2 hours old for games in the next day`, theme.palette.warning.main] : null };
   const fresh = S.meta && `Updated ${FB.fmtEt(Date.parse(S.meta.refreshed_at), { month: "short", day: "numeric" })} ET${(Date.now() - Date.parse(S.meta.refreshed_at)) / 3600e3 > 36 ? " · may be out of date" : ""}`;
-  const View = { home: HomeView, week: WeekView, parlays: ParlaysView, uploads: LinesView, lines: LinesView, defense: DefenseView, touchdowns: TouchdownsView, board: BoardView, picks: () => <BoardView mine />, admin: AdminView, analysis: ResearchView, research: ResearchView, gamelines: GameLinesView }[tab];
+  const View = { home: HomeView, week: WeekView, parlays: ParlaysView, uploads: LinesView, lines: LinesView, defense: DefenseView, touchdowns: TouchdownsView, board: BoardView, picks: () => <BoardView mine />, admin: AdminView, analysis: ResearchView, research: ResearchView, gamelines: GameLinesView, dfs: DfsView }[tab];
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />

@@ -1,0 +1,379 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Box, Button, Card, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, LinearProgress, MenuItem, Slider, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import DFS from "../../artifact/dfs.js";
+import { FB, useStore, state as S, toast, ensureDfs, loadDfsDoc, saveDfsDoc, saveTextFile, bump } from "./store.js";
+import { Icon, P } from "./icons.jsx";
+
+/* DFS tab. Slates come from the sites' own files (DraftKings also from the hourly import); lineups are built in the
+   browser by artifact/dfs.js and go back to the sites as files. The app never logs in to a DFS site, so "saved here"
+   and "entered on the site" are always shown as two different things. Every estimate is labelled as an estimate. */
+
+const money = (n) => (n == null || !isFinite(n) ? "—" : "$" + Math.round(n).toLocaleString());
+const f1 = (v) => (v == null || !isFinite(v) ? "—" : (Math.round(v * 10) / 10).toFixed(1));
+const pc = (v) => (v == null || !isFinite(v) ? "—" : Math.round(v * 100) + "%");
+const kick = (ms) => (ms ? FB.fmtEt(ms, {}) + " ET" : "time not in file");
+const stamp = (iso) => (iso ? FB.fmtEt(Date.parse(iso), { month: "short", day: "numeric" }) + " ET" : "—");
+const SITE = { dk: "DraftKings", fd: "FanDuel" };
+const KINDS = [["tournament", "Tournament (top-heavy prizes)"], ["double_up", "Double-up"], ["fifty_fifty", "50/50"], ["h2h", "Head-to-head"], ["winner_take_all", "Winner takes all"]];
+const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, result: null, entries: null, doc: null, over: {} };   // kept while you move between tabs
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const readFile = (f) => f.text();
+
+function Sec({ id, title, sub, children, action }) {
+  return (
+    <Card component="section" aria-labelledby={`${id}-h`} data-testid={`dfs-${id}`} sx={{ borderRadius: 3 }}>
+      <CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 }, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1.25 }}>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, minHeight: 44 }}>
+          <Box><Typography id={`${id}-h`} variant="h6" component="h3">{title}</Typography>{sub && <Typography variant="body2" color="text.secondary">{sub}</Typography>}</Box>{action}
+        </Stack>{children}
+      </CardContent>
+    </Card>
+  );
+}
+const FileButton = ({ label, onText, accept = ".csv,.txt,text/csv,text/plain", testid }) => (
+  <Button component="label" variant="outlined" sx={{ minHeight: 44 }} data-testid={testid}>{label}
+    <input hidden type="file" accept={accept} onChange={async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) onText(await readFile(f), f.name); }} /></Button>
+);
+const Est = ({ children }) => <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{children}</Typography>;
+
+/* the imported DraftKings slate rows -> the same shape an uploaded file gives */
+function slateFromDk(sl, at) {
+  const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const text = ["Position,Name + ID,Name,ID,Roster Position,Salary,Game Info,TeamAbbrev,AvgPointsPerGame,Status"].concat(sl.players.map((r) => [r[2], q(`${r[1]} (${r[0]})`), q(r[1]), r[0], r[3], r[4], q(r[6]), r[5], r[8], r[7]].join(","))).join("\n");
+  return { ...DFS.readSalaryFile(text), label: sl.label, slateId: sl.id, source: "DraftKings website (automatic)", at };
+}
+const kickoffs = () => Object.fromEntries(((S.slate && S.slate.games) || []).map((g) => [`${g.away}@${g.home}`, FB.etToUtcMs(g.kickoff_et)]));
+const rulesFor = (slate, contest) => (slate ? DFS.rules(slate.key, { ...(U.over[slate.key] || {}), lateSwap: contest && contest.lateSwap != null ? contest.lateSwap : undefined }) : null);
+const newContest = (slate, rl) => ({ id: "c" + Date.now(), name: "", fee: 0, field: 1000, maxPerUser: null, kind: "tournament", lateSwap: rl && rl.lateSwap === true, have: 0, table: null, tableText: "", site: slate.site, source: "typed in by you" });
+
+export function DfsView() {
+  const store = useStore(); const [, force] = useState(0); const re = () => force((x) => x + 1);
+  const [busy, setBusy] = useState(null); const [err, setErr] = useState(null); const [copy, setCopy] = useState(null);
+  useEffect(() => { ensureDfs(); }, []);
+  useEffect(() => { if (store.uid && store.db && !U.doc) loadDfsDoc("dfs").then((d) => { U.doc = d || { contests: {}, lineups: [] }; re(); }); }, [store.uid, store.db]);
+  const proj = store.dfsProj, dk = store.dfsDk, slate = U.slate, contest = U.contest, rl = rulesFor(slate, contest);
+  const pool = useMemo(() => (slate ? DFS.buildPool(slate, proj || { players: {}, dst: {}, k: {}, model: {} }, { source: U.src, uploaded: U.upl }) : null), [slate, proj, U.upl, U.src]);
+  const setSlate = (s) => { U.slate = s; U.marks = {}; U.result = null; U.contest = s && s.players.length ? newContest(s, DFS.rules(s.key)) : null; setErr(null); re(); };
+  const doc = U.doc || { contests: {}, lineups: [] };
+  const persist = async (next) => { U.doc = next; re(); return saveDfsDoc("dfs", next); };
+
+  if (proj === undefined) return <Box sx={{ p: 2, color: "text.secondary" }}>Loading DFS data…</Box>;
+  const model = (proj && proj.model) || {}; const noProj = !proj || !Object.keys(proj.players || {}).length;
+  const plan = Array.from({ length: U.n }, (_, i) => (i < Math.min(U.aggr, U.n) ? "aggressive" : "balanced"));
+  const myForContest = contest ? doc.lineups.filter((l) => l.cid === contest.id) : [];
+  const room = contest ? DFS.entryRoom(contest, (+contest.have || 0), U.n) : null;
+
+  async function build() {
+    setErr(null); setBusy([0, "Starting"]); await tick();
+    try {
+      const locks = Object.keys(U.marks).filter((id) => U.marks[id] === "lock"), cpt = Object.keys(U.marks).find((id) => U.marks[id] === "cpt"), exclude = Object.fromEntries(Object.keys(U.marks).filter((id) => U.marks[id] === "x").map((id) => [id, 1]));
+      const res = await DFS.generate(pool, model, { rules: rl, contest, plan, risk: U.risk, valueEmphasis: U.value, maxShared: U.maxShared || undefined, maxExposure: U.maxExp || undefined, locks, cptLock: cpt, exclude,
+        existing: myForContest.map((l) => l.saved.key), sims: 1500, useOwnership: pool.hasOwnership }, (f, t) => setBusy([f, t]), tick);
+      if (res.error) { setErr(res.error + (res.warnings && res.warnings.length ? " " + res.warnings.join(" ") : "")); U.result = null; } else U.result = { ...res, at: new Date().toISOString(), rules: rl, slateKey: slate.key, contest: { ...contest } };
+    } catch (e) { setErr("The lineup builder stopped: " + ((e && e.message) || e)); }
+    setBusy(null); re();
+  }
+  async function saveLineups(lus) {
+    const now = new Date().toISOString(); const have = new Set(doc.lineups.filter((l) => l.cid === contest.id).map((l) => l.saved.key)); const add = lus.filter((l) => !have.has(l.key));
+    if (!add.length) { toast("Already saved."); return; }
+    const next = { ...doc, contests: { ...doc.contests, [contest.id]: { ...contest, table: contest.table || null, slateKey: slate.key, slateLabel: slate.label || `${SITE[slate.site]} ${rl.name}`, slateId: slate.slateId || null } },
+      lineups: doc.lineups.concat(add.map((l, i) => ({ id: "l" + Date.now() + i, cid: contest.id, saved: DFS.pack(l), savedAt: now, entered: false }))) };
+    if (await persist(next)) toast(`${add.length} lineup${add.length > 1 ? "s" : ""} saved in the app. Not entered on ${SITE[slate.site]} until you upload or type them there.`);
+  }
+  async function download(name, text) { const left = await saveTextFile(name, text); if (left) setCopy({ name, text: left }); }
+
+  return (
+    <Stack sx={{ gap: 1.5 }} data-testid="dfs">
+      <Box><Typography variant="h5" component="h2">DFS lineups</Typography>
+        <Typography variant="body2" color="text.secondary">Build one to five salary-cap lineups for DraftKings or FanDuel from the app's projections. Projections, floors, ceilings and finish rates are estimates tested on past seasons' stats, not on real contests: nothing here is a promise of winning or cashing.</Typography></Box>
+      {noProj && <Alert severity="warning" sx={{ borderRadius: 2 }}>The app has no DFS projections yet (they arrive with the next full data refresh). You can still load a slate, upload your own projections file and build from that.</Alert>}
+
+      <SlateStep proj={proj} dk={dk} slate={slate} pool={pool} rl={rl} setSlate={setSlate} re={re} />
+      {slate && pool && rl && <PoolStep pool={pool} rl={rl} re={re} />}
+      {slate && contest && rl && <ContestStep slate={slate} contest={contest} rl={rl} dk={dk} pool={pool} re={re} mine={myForContest.length} />}
+
+      {slate && contest && rl && (
+        <Sec id="build" title="3. Build lineups" sub="Aggressive lineups chase a first-place score; balanced lineups aim to finish in the paid places more often. These are goals for the optimizer, not chances.">
+          <Stack direction="row" sx={{ gap: 2, flexWrap: "wrap", alignItems: "center" }}>
+            <TextField select label="Lineups" value={U.n} onChange={(e) => { U.n = +e.target.value; U.aggr = U.n === 5 ? 3 : Math.min(U.aggr, U.n); if (U.n < 5 && U.aggr === 0) U.aggr = Math.ceil(U.n * 0.6); re(); }} sx={{ width: 110 }} slotProps={{ htmlInput: { "data-testid": "dfs-n" } }}>
+              {[1, 2, 3, 4, 5].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}</TextField>
+            <TextField select label="Aggressive / balanced" value={Math.min(U.aggr, U.n)} onChange={(e) => { U.aggr = +e.target.value; re(); }} sx={{ minWidth: 210 }}>
+              {Array.from({ length: U.n + 1 }, (_, a) => <MenuItem key={a} value={a}>{a} aggressive, {U.n - a} balanced</MenuItem>)}</TextField>
+          </Stack>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
+            <Box><Typography id="dfs-value-l" variant="body2">Value emphasis: {U.value < 0.34 ? "low" : U.value < 0.67 ? "medium" : "high"}</Typography>
+              <Slider aria-labelledby="dfs-value-l" value={U.value} min={0} max={1} step={0.1} onChange={(e, v) => { U.value = v; re(); }} /><Est>How hard to lean on cheaper players who have a real role and a high ceiling for their price.</Est></Box>
+            <Box><Typography id="dfs-risk-l" variant="body2">Risk: {U.risk < 0.34 ? "low" : U.risk < 0.67 ? "tournament (default)" : "high"}</Typography>
+              <Slider aria-labelledby="dfs-risk-l" value={U.risk} min={0} max={1} step={0.1} onChange={(e, v) => { U.risk = v; re(); }} /><Est>Higher risk builds more lineups around boom outcomes and stacks instead of the steady projection.</Est></Box>
+          </Box>
+          <Stack direction="row" sx={{ gap: 2, flexWrap: "wrap" }}>
+            <TextField select label="Most players two lineups share" value={U.maxShared || (rl.single ? 4 : 5)} onChange={(e) => { U.maxShared = +e.target.value; re(); }} sx={{ minWidth: 230 }}>
+              {Array.from({ length: rl.slots.length - 1 }, (_, i) => i + 1).map((n) => <MenuItem key={n} value={n}>{n} of {rl.slots.length}</MenuItem>)}</TextField>
+            <TextField select label="Most lineups one player is in" value={U.maxExp || Math.max(1, Math.ceil(U.n * (rl.single ? 0.8 : 0.6)))} onChange={(e) => { U.maxExp = +e.target.value; re(); }} sx={{ minWidth: 230 }}>
+              {Array.from({ length: U.n }, (_, i) => i + 1).map((n) => <MenuItem key={n} value={n}>{n} of {U.n}</MenuItem>)}</TextField>
+          </Stack>
+          {room && room.message && <Alert severity={room.ok ? "info" : "error"} sx={{ borderRadius: 2 }} data-testid="dfs-room">{room.message}</Alert>}
+          {pool.stats.matched < rl.slots.length && <Alert severity="error" sx={{ borderRadius: 2 }}>Only {pool.stats.matched} players in this slate have a projection. Upload a projections file or wait for the next data refresh.</Alert>}
+          {err && <Alert severity="error" sx={{ borderRadius: 2 }} data-testid="dfs-error">{err}</Alert>}
+          {busy ? <Box aria-live="polite"><LinearProgress variant="determinate" value={Math.round(busy[0] * 100)} /><Est>{busy[1]}…</Est></Box>
+            : <Button variant="contained" size="large" onClick={build} disabled={pool.stats.matched < rl.slots.length || (room && !room.ok)} sx={{ minHeight: 48 }} data-testid="dfs-go">{U.result ? "Rebuild" : "Build"} {U.n} lineup{U.n > 1 ? "s" : ""}</Button>}
+        </Sec>)}
+
+      {U.result && rl && pool && <Results res={U.result} rl={U.result.rules} pool={pool} contest={contest} slate={slate} onSave={saveLineups} download={download} re={re} saved={new Set(myForContest.map((l) => l.saved.key))} />}
+      <Saved doc={doc} persist={persist} slate={slate} pool={pool} dk={dk} setSlate={setSlate} download={download} re={re} />
+
+      <Dialog open={!!copy} onClose={() => setCopy(null)} fullWidth maxWidth="sm">
+        <DialogTitle>{copy && copy.name}</DialogTitle>
+        <DialogContent><Typography variant="body2" sx={{ mb: 1 }}>This device did not save the file. Copy the text below into a file with that name.</Typography>
+          <TextField multiline fullWidth minRows={6} maxRows={14} value={copy ? copy.text : ""} slotProps={{ htmlInput: { readOnly: true, "aria-label": "File contents" } }} /></DialogContent>
+        <DialogActions><Button onClick={() => setCopy(null)}>Close</Button></DialogActions>
+      </Dialog>
+    </Stack>
+  );
+}
+
+function SlateStep({ proj, dk, slate, pool, rl, setSlate, re }) {
+  const [problem, setProblem] = useState(null);
+  const onFile = (text, name) => { const s = DFS.readSalaryFile(text, { kickoffs: kickoffs() }); if (!s.players.length) { setProblem(s.problems.join(" ")); return; }
+    setProblem(s.problems.length ? s.problems.slice(0, 3).join(" ") : null); const ef = DFS.readEntriesFile(text); U.entries = ef.entries.length ? ef : U.entries;
+    setSlate({ ...s, label: name, source: "your file", at: new Date().toISOString() }); };
+  const dkSlates = (dk && dk.slates) || [];
+  const games = slate ? slate.games.slice().sort((a, b) => (a.startMs || 0) - (b.startMs || 0)) : [];
+  const inProj = slate && proj ? slate.games.filter((g) => (proj.games || []).some((x) => `${x.away}@${x.home}` === g.key)).length : 0;
+  return (
+    <Sec id="slate" title="1. Slate and salaries" sub="Pick a DraftKings slate the app imported, or upload the salary file from DraftKings or the player list from FanDuel.">
+      <Stack direction="row" sx={{ gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
+        <TextField select label="DraftKings slate (imported)" value={slate && slate.slateId ? slate.slateId : ""} disabled={!dkSlates.length} onChange={(e) => { const sl = dkSlates.find((x) => x.id === e.target.value); if (sl) { setProblem(null); setSlate(slateFromDk(sl, dk.fetched_at)); } }}
+          sx={{ minWidth: 260, flex: 1 }} helperText={dkSlates.length ? `Imported ${stamp(dk.fetched_at)}` : "No DraftKings import yet: upload a file instead"} slotProps={{ htmlInput: { "data-testid": "dfs-dk-slate" } }}>
+          {dkSlates.map((s) => <MenuItem key={s.id} value={s.id}>{s.format === "showdown" ? "Showdown" : "Classic"} · {s.label} · {s.games} game{s.games > 1 ? "s" : ""} · {s.start_et.replace("T", " ")}</MenuItem>)}
+        </TextField>
+        <FileButton label="Upload salary file" onText={onFile} testid="dfs-upload-salary" />
+      </Stack>
+      {problem && <Alert severity="warning" sx={{ borderRadius: 2 }}>{problem}</Alert>}
+      {slate && rl && pool && <>
+        <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }} data-testid="dfs-slate-summary">
+          <Chip label={rl.name} color="primary" /><Chip label={`${money(rl.cap)} cap`} variant="outlined" /><Chip label={`${slate.players.length} players`} variant="outlined" /><Chip label={`${slate.games.length} game${slate.games.length > 1 ? "s" : ""}`} variant="outlined" />
+          <Chip label={`${pool.stats.matched} with a projection`} variant="outlined" color={pool.stats.matched >= rl.slots.length ? "default" : "error"} />
+        </Stack>
+        <Est>Salaries: {slate.source}, {stamp(slate.at)}. Projections: {proj ? `${model_name(proj)}, made ${stamp(proj.generated_at)} from stats through Week ${proj.stats_through_week}` : "none loaded"}.
+          {proj && slate.games.length > 0 && inProj < slate.games.length ? ` Only ${inProj} of this slate's ${slate.games.length} games are in the app's Week ${proj.week} projections: check the slate is this week's.` : ""}</Est>
+        {games.length > 0 && <Typography variant="body2">{games.map((g) => `${g.key} ${g.startMs ? FB.fmtEt(g.startMs, {}) : ""}`).join(" · ")}</Typography>}
+        <RulesBox rl={rl} slate={slate} re={re} />
+      </>}
+    </Sec>
+  );
+}
+const model_name = (proj) => (proj.model && proj.model.name) || "app model";
+
+function RulesBox({ rl, slate, re }) {
+  const [open, setOpen] = useState(slate.key === "fd:single");
+  const setOver = (o) => { U.over[slate.key] = { ...(U.over[slate.key] || {}), ...o }; U.result = null; re(); };
+  const flexN = rl.slots.length - 1, capMult = rl.slots[0][3];
+  return (
+    <Box>
+      <Button onClick={() => setOpen(!open)} sx={{ minHeight: 44, ml: -1 }} aria-expanded={open}>{open ? "Hide" : "Show"} the rules this uses and where each was checked</Button>
+      {open && <Box sx={{ display: "grid", gap: 0.5 }} data-testid="dfs-rules">
+        <Typography variant="body2">Spots: {rl.slots.map((s) => s[0] + (s[2] ? ` (${s[2]}x points${s[3] && s[3] !== 1 ? `, ${s[3]}x salary` : ""})` : "")).join(", ")}.
+          {rl.maxPerTeam ? ` At most ${rl.maxPerTeam} players from one team.` : ""}{rl.minGames ? ` Players from at least ${rl.minGames} games.` : ""}{rl.bothTeams ? " At least one player from each team." : ""}</Typography>
+        {rl.checked.map((c, i) => <Est key={i}>• {c}</Est>)}
+        {slate.key === "fd:single" && <Stack direction="row" sx={{ gap: 1.5, flexWrap: "wrap", mt: 1 }}>
+          <TextField select label="Spots besides the MVP" value={flexN} onChange={(e) => setOver({ slots: [rl.slots[0]].concat(Array.from({ length: +e.target.value }, () => ["AnyFLEX", rl.slots[1][1]])) })} sx={{ minWidth: 190 }}>{[4, 5].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}</TextField>
+          <TextField select label="MVP salary" value={capMult} onChange={(e) => setOver({ slots: [[rl.slots[0][0], rl.slots[0][1], rl.slots[0][2], +e.target.value]].concat(rl.slots.slice(1)) })} sx={{ minWidth: 190 }}><MenuItem value={1.5}>1.5x (2025 on)</MenuItem><MenuItem value={1}>Same as listed</MenuItem></TextField>
+        </Stack>}
+      </Box>}
+    </Box>
+  );
+}
+
+function PoolStep({ pool, rl, re }) {
+  const [q, setQ] = useState(""); const [pos, setPos] = useState("ALL"); const [open, setOpen] = useState(false); const [n, setN] = useState(40);
+  const onProj = (text, name) => { const f = DFS.readProjectionFile(text); if (!f.rows.length) { toast(f.problems[0] || "No projections found in that file."); return; } U.upl = { ...f, name, at: new Date().toISOString() }; U.src = f.columns.proj ? "upload" : "app"; U.result = null; bump(); re(); };
+  const rows = pool.players.filter((p) => (pos === "ALL" || p.pos === pos || (pos === "VALUE" && p.value) || (pos === "NONE" && p.proj === null)) && (!q || p.name.toLowerCase().includes(q.toLowerCase()) || p.team.toLowerCase() === q.toLowerCase()))
+    .sort((a, b) => (U.marks[b.id] ? 1 : 0) - (U.marks[a.id] ? 1 : 0) || (b.proj || -1) - (a.proj || -1));
+  const mark = (id, v) => { if (v === "cpt") Object.keys(U.marks).forEach((k) => { if (U.marks[k] === "cpt") delete U.marks[k]; }); if (U.marks[id] === v) delete U.marks[id]; else U.marks[id] = v; U.result = null; re(); };
+  const locked = Object.values(U.marks).filter((v) => v === "lock" || v === "cpt").length, excl = Object.values(U.marks).filter((v) => v === "x").length;
+  const st = pool.stats;
+  return (
+    <Sec id="pool" title="Players and projections" sub={`${st.matched} of ${pool.players.length} players have a projection${st.ambiguous ? `; ${st.ambiguous} left out because two players share a name` : ""}. ${locked} locked, ${excl} excluded.`}
+      action={<Button onClick={() => setOpen(!open)} sx={{ minHeight: 44 }} aria-expanded={open} data-testid="dfs-pool-toggle">{open ? "Hide" : "Review"}</Button>}>
+      <Stack direction="row" sx={{ gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
+        <ToggleButtonGroup exclusive size="small" value={U.src} onChange={(e, v) => { if (v && (v === "app" || (U.upl && U.upl.columns.proj))) { U.src = v; U.result = null; bump(); re(); } }} aria-label="Projection source">
+          <ToggleButton value="app" sx={{ minHeight: 44, px: 2 }}>App projections</ToggleButton><ToggleButton value="upload" disabled={!U.upl || !U.upl.columns.proj} sx={{ minHeight: 44, px: 2 }}>My file</ToggleButton>
+        </ToggleButtonGroup>
+        <FileButton label={U.upl ? "Replace projections file" : "Upload projections file"} onText={onProj} testid="dfs-upload-proj" />
+      </Stack>
+      {U.upl && <Est>Your file "{U.upl.name}": {U.upl.rows.length} rows, columns used: {Object.values(U.upl.columns).join(", ")}. {st.uploadUnmatched ? `${st.uploadUnmatched} rows matched no player in this slate. ` : ""}{U.src === "app" && U.upl.columns.proj ? "Shown beside the app's numbers for comparison." : ""}</Est>}
+      <Est>Floor and ceiling are the 15th and 85th percentile of what past players projected in the same range scored. Ownership: {pool.hasOwnership ? "from your file" : "unavailable (no free reliable source; upload a file with an ownership column to use it)"}. Routes run: unavailable during the season.</Est>
+      {open && <>
+        <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
+          <TextField label="Find a player or team" value={q} onChange={(e) => setQ(e.target.value)} size="small" sx={{ flex: 1, minWidth: 180 }} />
+          <TextField select label="Show" size="small" value={pos} onChange={(e) => setPos(e.target.value)} sx={{ minWidth: 150 }}>{[["ALL", "Everyone"], ["QB", "QB"], ["RB", "RB"], ["WR", "WR"], ["TE", "TE"], ["DST", "Defenses"], ["K", "Kickers"], ["VALUE", "Value plays"], ["NONE", "No projection"]].map(([k, l]) => <MenuItem key={k} value={k}>{l}</MenuItem>)}</TextField>
+        </Stack>
+        <Box sx={{ display: "grid", gap: 0.75 }} data-testid="dfs-pool-list">
+          {rows.slice(0, n).map((p) => (
+            <Box key={p.id} sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 1, alignItems: "center", py: 0.5, borderBottom: 1, borderColor: "divider", opacity: p.out ? 0.6 : 1 }}>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontWeight: 700 }} noWrap>{p.name} <Typography component="span" variant="body2" color="text.secondary">{p.pos} · {p.team}{p.opp ? ` v ${p.opp}` : ""} · {money(p.salary)}</Typography></Typography>
+                <Typography variant="body2" color="text.secondary">{p.proj === null ? `No projection: ${p.why || "unknown"}` : `Proj ${f1(p.proj)} (${p.src})${U.src === "app" && p.up != null ? ` · your file ${f1(p.up)}` : ""}${U.src === "upload" && p.app != null ? ` · app ${f1(p.app)}` : ""} · floor ${f1(p.floor)} · ceiling ${f1(p.ceil)}${p.own != null ? ` · own ${pc(p.own)}` : ""}`}
+                  {p.usage && (p.usage.proj_tgt != null || p.usage.proj_car != null) ? ` · ${p.pos === "QB" ? `${f1(p.usage.proj_att)} pass att` : `${f1(p.usage.proj_car)} car, ${f1(p.usage.proj_tgt)} tgt`}${p.usage.snap != null ? `, ${pc(p.usage.snap)} snaps` : ""}` : ""}</Typography>
+                <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap", mt: 0.25 }}>
+                  {p.value && <Chip size="small" color="success" label="Value" />}{p.status && <Chip size="small" color={p.out ? "error" : "warning"} label={p.status} />}{p.flags.slice(0, 3).map((f) => <Chip key={f} size="small" variant="outlined" label={f} />)}
+                </Stack>
+              </Box>
+              <Stack direction="row" sx={{ gap: 0.5 }}>
+                {rl.single && <ToggleButton size="small" value="cpt" selected={U.marks[p.id] === "cpt"} onChange={() => mark(p.id, "cpt")} sx={{ minHeight: 44, px: 1 }} aria-label={`Lock ${p.name} as ${rl.slots[0][0]}`}>{rl.slots[0][0]}</ToggleButton>}
+                <ToggleButton size="small" value="lock" selected={U.marks[p.id] === "lock"} onChange={() => mark(p.id, "lock")} sx={{ minHeight: 44, px: 1 }} aria-label={`Lock ${p.name} into every lineup`}>Lock</ToggleButton>
+                <ToggleButton size="small" value="x" selected={U.marks[p.id] === "x"} onChange={() => mark(p.id, "x")} sx={{ minHeight: 44, px: 1 }} aria-label={`Exclude ${p.name}`}>Out</ToggleButton>
+              </Stack>
+            </Box>))}
+        </Box>
+        {rows.length > n && <Button onClick={() => setN(n + 60)} sx={{ minHeight: 44 }}>Show more ({rows.length - n} left)</Button>}
+        {(locked > 0 || excl > 0) && <Button onClick={() => { U.marks = {}; U.result = null; re(); }} sx={{ minHeight: 44 }}>Clear all locks and exclusions</Button>}
+      </>}
+    </Sec>
+  );
+}
+
+function ContestStep({ slate, contest, rl, dk, pool, re, mine }) {
+  const list = slate.slateId && dk ? (dk.contests || []).filter((c) => c.slate === slate.slateId) : [];
+  const set = (o) => { Object.assign(contest, o); U.result = null; re(); };
+  const onEntries = (text) => { const ef = DFS.readEntriesFile(text); if (!ef.entries.length) { toast(ef.problems[0]); return; } U.entries = ef; const mineHere = ef.entries.filter((e) => !contest.siteId || e.contestId === String(contest.siteId));
+    if (contest.siteId) set({ have: mineHere.length }); else if (new Set(ef.entries.map((e) => e.contestId)).size === 1) set({ siteId: ef.entries[0].contestId, name: contest.name || ef.entries[0].contestName, fee: contest.fee || ef.entries[0].fee || 0, have: ef.entries.length }); else re(); };
+  const ef = U.entries, byContest = ef ? Object.entries(ef.entries.reduce((m, e) => { (m[e.contestId] = m[e.contestId] || { name: e.contestName, fee: e.fee, n: 0 }).n++; return m; }, {})) : [];
+  const cost = (+contest.fee || 0) * U.n;
+  return (
+    <Sec id="contest" title="2. Contest" sub="Field size, prizes and entry limits change which lineups make sense. Anything not imported is typed in and labelled as your entry.">
+      {list.length > 0 && <TextField select label="DraftKings contest (imported list, biggest prize pools)" value={contest.siteId && list.some((c) => String(c.id) === String(contest.siteId)) ? String(contest.siteId) : ""} slotProps={{ htmlInput: { "data-testid": "dfs-contest-pick" } }}
+        onChange={(e) => { const c = list.find((x) => String(x.id) === e.target.value); if (c) set({ siteId: String(c.id), name: c.name, fee: c.fee, field: c.field, maxPerUser: c.max_per_user, kind: c.kind, source: "DraftKings lobby list", prizes: c.prizes, have: U.entries ? U.entries.entries.filter((x) => x.contestId === String(c.id)).length : contest.have }); }}>
+        {list.map((c) => <MenuItem key={c.id} value={String(c.id)} sx={{ whiteSpace: "normal" }}>{c.name} · {money(c.fee)} · {Number(c.field).toLocaleString()} entries · max {c.max_per_user}</MenuItem>)}
+      </TextField>}
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", sm: "2fr 1fr 1fr 1fr" }, gap: 1.5 }}>
+        <TextField label="Contest name" value={contest.name} onChange={(e) => set({ name: e.target.value })} sx={{ gridColumn: { xs: "1 / -1", sm: "auto" } }} />
+        <TextField label="Entry fee ($)" type="number" value={contest.fee} onChange={(e) => set({ fee: Math.max(0, +e.target.value) })} slotProps={{ htmlInput: { min: 0, step: "any", "data-testid": "dfs-fee" } }} />
+        <TextField label="Field size" type="number" value={contest.field} onChange={(e) => set({ field: Math.max(2, Math.round(+e.target.value)) })} slotProps={{ htmlInput: { min: 2 } }} />
+        <TextField label="Max entries per person" type="number" value={contest.maxPerUser == null ? "" : contest.maxPerUser} onChange={(e) => set({ maxPerUser: e.target.value === "" ? null : Math.max(1, Math.round(+e.target.value)) })} slotProps={{ htmlInput: { min: 1, "data-testid": "dfs-max" } }} />
+      </Box>
+      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1.5 }}>
+        <TextField select label="Prize structure" value={contest.kind} onChange={(e) => set({ kind: e.target.value })}>{KINDS.map(([k, l]) => <MenuItem key={k} value={k}>{l}</MenuItem>)}</TextField>
+        <TextField label="Entries I already have in this contest" type="number" value={contest.have} onChange={(e) => set({ have: Math.max(0, Math.round(+e.target.value)) })} slotProps={{ htmlInput: { min: 0, "data-testid": "dfs-have" } }} helperText={mine ? `${mine} lineup${mine > 1 ? "s" : ""} saved in the app for it` : " "} />
+      </Box>
+      <TextField label="Payout table (optional; one line per place or range, e.g. 1: 100000 / 2-5: 20000)" multiline minRows={2} value={contest.tableText || ""} onChange={(e) => { const t = DFS.parsePayoutTable(e.target.value); set({ tableText: e.target.value, table: t.length ? t : null }); }}
+        helperText={contest.table ? `${contest.table.length} prize rows read: paid places = top ${pc(DFS.paidShare(contest))} of the field` : `Assumed without a table: top ${pc(DFS.paidShare(contest))} of the field is paid (typical for this structure)`} />
+      <FormControlLabel control={<Switch checked={!!contest.lateSwap} disabled={rl.single} onChange={(e) => set({ lateSwap: e.target.checked })} />} label={rl.single ? "Late swap: none (single game locks at kickoff)" : `Late swap allowed in this contest${slate.site === "fd" ? " (FanDuel decides per contest: check the contest page)" : ""}`} />
+      <Stack direction="row" sx={{ gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
+        <FileButton label={ef ? "Replace entries file" : "Upload my entries file"} onText={onEntries} testid="dfs-upload-entries" />
+        <Typography variant="body2" data-testid="dfs-cost">Cost of {U.n} new entr{U.n > 1 ? "ies" : "y"}: {money(cost)}{contest.source ? ` · contest details: ${contest.source}` : ""}</Typography>
+      </Stack>
+      {ef && <Est>Entries file ({SITE[ef.site]}): {ef.entries.length} entr{ef.entries.length > 1 ? "ies" : "y"} in {byContest.length} contest{byContest.length > 1 ? "s" : ""}: {byContest.slice(0, 4).map(([id, c]) => `${c.name || id} ×${c.n}`).join("; ")}.
+        {byContest.length > 1 && !contest.siteId ? " Pick which contest this is:" : ""}</Est>}
+      {ef && byContest.length > 1 && <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>{byContest.map(([id, c]) => <Chip key={id} label={`${c.name || id} ×${c.n}`} color={contest.siteId === id ? "primary" : "default"} onClick={() => set({ siteId: id, name: c.name || contest.name, fee: c.fee || contest.fee, have: c.n })} />)}</Stack>}
+    </Sec>
+  );
+}
+
+function LineupCard({ lu, i, rl, children }) {
+  const ex = DFS.explain(lu, rl), unused = rl.cap - lu.salary;
+  return (
+    <Box sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25, display: "grid", gap: 0.75 }} data-testid="dfs-lineup">
+      <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
+        <Typography sx={{ fontWeight: 700 }}>Lineup {i + 1}</Typography>{lu.type && <Chip size="small" color={lu.type === "aggressive" ? "secondary" : "primary"} label={lu.type === "aggressive" ? "Aggressive" : "Balanced"} />}
+        <Typography variant="body2" color="text.secondary">{money(lu.salary)} used · {money(unused)} left · projected {f1(lu.proj)}{lu.sim ? ` · floor ${f1(lu.sim.p15)} · ceiling ${f1(lu.sim.p85)}` : ""}</Typography>
+      </Stack>
+      <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", "& td, & th": { py: 0.5, pr: 1, textAlign: "left", verticalAlign: "top", fontSize: 14 }, "& th": { color: "text.secondary", fontWeight: 500 } }}>
+        <thead><tr><th scope="col">Spot</th><th scope="col">Player and game</th><th scope="col" style={{ textAlign: "right" }}>Salary</th><th scope="col" style={{ textAlign: "right" }}>Proj</th><th scope="col" style={{ textAlign: "right" }}>Ceil</th></tr></thead>
+        <tbody>{lu.slots.map((x, k) => { const p = x.player, m = x.captain ? lu.capPtsMult : 1; return (
+          <tr key={k}><td>{x.slot}</td><td><b>{p.name}</b>{p.value ? " ★" : ""}{p.out ? ` (${p.status})` : p.status === "Q" ? " (Q)" : ""}
+            <span style={{ display: "block", opacity: 0.75, fontSize: 13 }}>{p.pos} {p.team}{p.opp ? ` v ${p.opp}` : ""}{p.startMs ? ` · ${FB.fmtEt(p.startMs, {})}` : ""}</span></td>
+            <td style={{ textAlign: "right" }}>{money(x.captain ? (p.cptSalary || p.salary * (lu.capSalMult || 1)) : p.salary)}</td><td style={{ textAlign: "right" }}>{f1(m * p.proj)}</td><td style={{ textAlign: "right" }}>{f1(p.ceil == null ? null : m * p.ceil)}</td></tr>); })}</tbody>
+      </Box>
+      {ex.notes.map((n, k) => <Typography key={k} variant="body2">{n}</Typography>)}
+      {lu.sim && <Est>On simulated slates against an assumed field: beat its cash line {pc(lu.sim.cash)} of the time, finished in its top {pc(lu.sim.tail)} {pc(lu.sim.top1)} of the time. Unvalidated: use these to compare lineups, not as odds.</Est>}
+      {ex.value.length > 0 && <Box><Typography variant="body2" sx={{ fontWeight: 700 }}>Value plays (★)</Typography>
+        {ex.value.map((v) => <Typography key={v.id} variant="body2"><b>{v.name}</b> ({v.pos}, {money(v.salary)}): {v.upside}. Risk: {v.risk}.</Typography>)}</Box>}
+      {children}
+    </Box>
+  );
+}
+
+function Results({ res, rl, pool, contest, slate, onSave, download, re, saved }) {
+  const L = res.lineups, expo = DFS.exposure(L), ov = DFS.overlap(L), teams = DFS.teamExposure(L);
+  const avg = (t, f) => { const a = L.filter((l) => l.type === t); return a.length ? a.reduce((s, l) => s + f(l), 0) / a.length : null; };
+  const A = { proj: avg("aggressive", (l) => l.proj), ceil: avg("aggressive", (l) => l.sim.p85), cash: avg("aggressive", (l) => l.sim.cash), top: avg("aggressive", (l) => l.sim.top1) }, B = { proj: avg("balanced", (l) => l.proj), ceil: avg("balanced", (l) => l.sim.p85), cash: avg("balanced", (l) => l.sim.cash), top: avg("balanced", (l) => l.sim.top1) };
+  const ef = U.entries && U.entries.site === slate.site && U.entries.slots.length === rl.slots.length ? U.entries : null;
+  const targets = ef ? ef.entries.filter((e) => !contest.siteId || e.contestId === String(contest.siteId)) : [];
+  const exportNew = () => download(`${slate.site === "dk" ? "DraftKings" : "FanDuel"}-lineups-${new Date().toISOString().slice(0, 10)}.csv`, DFS.exportUpload(L, rl, ef ? ef.slots : null));
+  const exportEntries = () => { const empty = targets.filter((e) => e.cells.every((c) => !c)), order = empty.concat(targets.filter((e) => !empty.includes(e))), assign = {}; L.forEach((l, i) => { if (order[i]) assign[order[i].entryId] = l; });
+    const out = DFS.exportEntries(ef, assign, rl); download(`${slate.site === "dk" ? "DKEntries" : "FanDuel-entries"}-updated.csv`, out.text); toast(`${out.changed} entr${out.changed === 1 ? "y" : "ies"} filled in the file. Upload it on ${SITE[slate.site]} to make the change real.`); };
+  const warn = res.warnings || [];
+  return (
+    <Sec id="results" title="4. Lineups" sub={`${L.length} of ${U.n} built from ${res.candidates} candidates on ${res.sims} simulated slates in ${(res.ms / 1000).toFixed(1)} s.`}>
+      {L.length < U.n && <Alert severity="warning" sx={{ borderRadius: 2 }}>Only {L.length} of the {U.n} lineups you asked for could be built.</Alert>}
+      {warn.map((w, i) => <Alert key={i} severity="warning" sx={{ borderRadius: 2 }}>{w}</Alert>)}
+      <Est>{res.fieldNote}</Est>
+      {L.map((l, i) => <LineupCard key={l.key} lu={l} i={i} rl={rl} />)}
+      <Box data-testid="dfs-set"><Typography variant="subtitle1" sx={{ fontWeight: 700 }}>The set as a whole</Typography>
+        <Typography variant="body2">Entry cost: {money((+contest.fee || 0) * L.length)} ({L.length} × {money(contest.fee)}){contest.name ? ` in ${contest.name}` : ""}.</Typography>
+        {A.proj != null && B.proj != null && <Typography variant="body2">Aggressive vs balanced (averages): projection {f1(A.proj)} vs {f1(B.proj)}; ceiling {f1(A.ceil)} vs {f1(B.ceil)}; beat the assumed cash line {pc(A.cash)} vs {pc(B.cash)}; reached the top slice {pc(A.top)} vs {pc(B.top)}.</Typography>}
+        <Typography variant="body2" sx={{ mt: 0.5 }}><b>Player exposure:</b> {expo.filter((e) => e.count > 1).map((e) => `${e.name} ${e.count}/${L.length}`).join(", ") || "no player appears twice"}. {expo.filter((e) => e.count === 1).length} players appear once.</Typography>
+        <Typography variant="body2"><b>Stacks:</b> {L.map((l, i) => `L${i + 1}: ${rl.single ? `${l.slots[0].player.name} ${rl.slots[0][0]}` : l.stack.label}`).join(" | ")}</Typography>
+        <Typography variant="body2"><b>Teams:</b> {teams.slice(0, 8).map((t) => `${t.team} ${t.players} spots in ${t.lineups} lineup${t.lineups > 1 ? "s" : ""}`).join(", ")}</Typography>
+        {L.length > 1 && <Box component="table" aria-label="Players shared between each pair of lineups" sx={{ mt: 0.5, borderCollapse: "collapse", "& td, & th": { px: 1, py: 0.25, textAlign: "center", fontSize: 14, border: 1, borderColor: "divider" } }}>
+          <thead><tr><th scope="col">Shared</th>{L.map((_, i) => <th key={i} scope="col">L{i + 1}</th>)}</tr></thead>
+          <tbody>{ov.map((row, i) => <tr key={i}><th scope="row">L{i + 1}</th>{row.map((v, j) => <td key={j} style={{ opacity: i === j ? 0.4 : 1 }}>{i === j ? "–" : v}</td>)}</tr>)}</tbody></Box>}
+        <Est>Data used: salaries {slate.source} {stamp(slate.at)}; built {stamp(res.at)}. Ownership and duplication estimates: {pool.hasOwnership ? "ownership from your file steers aggressive lineups; duplication is not estimated" : "not shown (no ownership data)"}.</Est>
+      </Box>
+      <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
+        <Button variant="contained" onClick={() => onSave(L)} disabled={L.every((l) => saved.has(l.key))} sx={{ minHeight: 44 }} data-testid="dfs-save">Save in the app</Button>
+        <Button variant="outlined" onClick={exportNew} sx={{ minHeight: 44 }} data-testid="dfs-export">Download upload file</Button>
+        {ef && targets.length > 0 && <Button variant="outlined" onClick={exportEntries} sx={{ minHeight: 44 }} data-testid="dfs-export-entries">Fill my entries file ({Math.min(L.length, targets.length)} of {targets.length})</Button>}
+      </Stack>
+      <Est>{slate.site === "dk" ? "DraftKings: on a computer, open Lineups → Upload Lineups and choose the downloaded file (the upload page does not work on a phone); to change entries you already made, use Edit Entries → upload the filled entries file. " : "FanDuel: open Upcoming → Upload / CSV Edit and choose the downloaded file. "}
+        On a phone, type the lineups in by hand from the tables above. The app cannot see your {SITE[slate.site]} account: an entry exists only after {SITE[slate.site]} confirms it.</Est>
+    </Sec>
+  );
+}
+
+function Saved({ doc, persist, slate, pool, dk, setSlate, download, re }) {
+  const [swap, setSwap] = useState({});
+  const groups = Object.values(doc.contests).map((c) => ({ c, ls: doc.lineups.filter((l) => l.cid === c.id) })).filter((g) => g.ls.length);
+  if (!groups.length) return null;
+  const now = Date.now();
+  const upd = (id, o) => persist({ ...doc, lineups: doc.lineups.map((l) => (l.id === id ? { ...l, ...o } : l)) });
+  const del = (id) => persist({ ...doc, lineups: doc.lineups.filter((l) => l.id !== id) });
+  return (
+    <Sec id="saved" title="5. Saved lineups, news and late swap" sub="Saved in the app is not the same as entered on the site. Tick a lineup as entered after the site confirms it.">
+      {groups.map(({ c, ls }) => { const here = slate && pool && slate.key === c.slateKey && ls[0].saved.slots.some((x) => pool.players.some((p) => p.id === x.id)); const rl = DFS.rules(c.slateKey, { ...(U.over[c.slateKey] || {}) });
+        const again = !here && c.slateId && dk && (dk.slates || []).find((s) => s.id === c.slateId);
+        return (<Box key={c.id} sx={{ display: "grid", gap: 1 }} data-testid="dfs-saved-contest">
+          <Typography sx={{ fontWeight: 700 }}>{c.name || "Contest"} <Typography component="span" variant="body2" color="text.secondary">· {c.slateLabel} · {money(c.fee)} × {ls.length} = {money((+c.fee || 0) * ls.length)} · {ls.filter((l) => l.entered).length} marked entered</Typography></Typography>
+          {!here && <Alert severity="info" sx={{ borderRadius: 2 }} action={again ? <Button color="inherit" onClick={() => setSlate(slateFromDk(again, dk.fetched_at))}>Load it</Button> : null}>Load this slate again (step 1) to check these lineups for injury news and late swaps.</Alert>}
+          {ls.map((l, i) => { const lu = here ? DFS.unpack(l.saved, pool, rl) : null, al = here ? DFS.alerts(l.saved, pool) : [], sw = swap[l.id];
+            const locked = l.saved.slots.filter((x) => x.startMs && x.startMs <= now).length;
+            return (<Box key={l.id} sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25, display: "grid", gap: 0.75 }} data-testid="dfs-saved-lineup">
+              <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
+                <Typography sx={{ fontWeight: 700 }}>Lineup {i + 1}</Typography>{l.saved.type && <Chip size="small" label={l.saved.type === "aggressive" ? "Aggressive" : "Balanced"} color={l.saved.type === "aggressive" ? "secondary" : "primary"} />}
+                <Chip size="small" variant={l.entered ? "filled" : "outlined"} color={l.entered ? "success" : "default"} label={l.entered ? `Marked entered ${stamp(l.enteredAt)}` : "Saved in the app only"} />
+                {l.changedAt && <Chip size="small" color="warning" label={`Changed here ${stamp(l.changedAt)}: update it on the site`} />}
+              </Stack>
+              <Typography variant="body2">{l.saved.slots.map((x) => `${x.slot} ${x.name}`).join(" · ")} · {money(l.saved.salary)} · projected {f1(l.saved.proj)}{locked ? ` · ${locked} spot${locked > 1 ? "s" : ""} locked (game started)` : ""}</Typography>
+              {al.filter((a) => a.level !== "low").map((a, k) => <Alert key={k} severity={a.level === "high" ? "error" : "warning"} sx={{ borderRadius: 2 }}>{a.text}</Alert>)}
+              {here && !al.some((a) => a.level !== "low") && <Est>No injury or status change found in the loaded salary file ({stamp(slate.at)}).{al.length ? " " + al.map((a) => a.text).join(" ") : ""}</Est>}
+              <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
+                <FormControlLabel control={<Checkbox checked={!!l.entered} onChange={(e) => upd(l.id, { entered: e.target.checked, enteredAt: e.target.checked ? new Date().toISOString() : null, changedAt: e.target.checked ? null : l.changedAt })} />} label="I entered this on the site" />
+                {here && <Button onClick={() => setSwap({ ...swap, [l.id]: DFS.lateSwap(lu, pool, rl, { now: Date.now(), lateSwap: !!c.lateSwap, mode: "fix" }) })} sx={{ minHeight: 44 }} data-testid="dfs-swap-fix">Check swaps for news</Button>}
+                {here && <Button onClick={() => setSwap({ ...swap, [l.id]: DFS.lateSwap(lu, pool, rl, { now: Date.now(), lateSwap: !!c.lateSwap, mode: "reoptimize" }) })} sx={{ minHeight: 44 }}>Re-optimize open spots</Button>}
+                <Button color="error" onClick={() => del(l.id)} sx={{ minHeight: 44 }}>Remove</Button>
+              </Stack>
+              {sw && <Box sx={{ bgcolor: "action.hover", borderRadius: 2, p: 1 }} data-testid="dfs-swap">
+                {sw.reason && <Typography variant="body2">{sw.reason}</Typography>}
+                {sw.changes.map((ch, k) => <Typography key={k} variant="body2">{ch.slot}: <b>{ch.out.name}</b> → <b>{ch.in.name}</b> ({ch.in.pos} {ch.in.team}, {money(ch.in.salary)}, proj {f1(ch.in.proj)}): {ch.why}.</Typography>)}
+                {sw.changes.length > 0 && <Stack direction="row" sx={{ gap: 1, mt: 1, flexWrap: "wrap" }}>
+                  <Button variant="contained" onClick={async () => { await upd(l.id, { saved: { ...DFS.pack(sw.lineup), type: l.saved.type, sim: null }, changedAt: new Date().toISOString() }); setSwap({ ...swap, [l.id]: null }); toast(`Updated here. Make the same change on ${SITE[slate.site]}: it is not sent for you.`); }} sx={{ minHeight: 44 }}>Apply to the saved lineup</Button>
+                  <Button onClick={() => download(`${slate.site === "dk" ? "DraftKings" : "FanDuel"}-swap-lineup-${i + 1}.csv`, DFS.exportUpload([sw.lineup], rl))} sx={{ minHeight: 44 }}>Download this lineup</Button>
+                  <Est>New total {money(sw.lineup.salary)} of {money(rl.cap)}.</Est></Stack>}
+              </Box>}
+            </Box>); })}
+        </Box>); })}
+    </Sec>
+  );
+}

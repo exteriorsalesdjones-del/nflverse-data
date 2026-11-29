@@ -2,6 +2,7 @@ import { SvgIcon } from "@mui/material";
 
 // Material Design icon paths (Apache 2.0), inlined to keep the bundle small.
 export const P = {
+  dfs: "M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4zm13.5-1.5 1.4 2.9 3.1.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.1-.4z",
   week: "M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z",
   tds: "M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z",
   picks: "M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",

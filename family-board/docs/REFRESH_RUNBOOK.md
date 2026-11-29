@@ -22,6 +22,10 @@ Artifact: https://claude.ai/artifact/6vni4HxfKfykT45J3F5SoD
    `results_changed_at` only moves when touchdowns, scorers or final scores actually change. `reconciliation.json` also carries
    `scorers_verified` (each scorer's TD count checked against nflverse weekly player stats, which are built from the same play-by-play feed, so this catches a mismatch between the two files but not a scorer the feed itself has wrong; picks settle only when it is true).
    `meta.json` is written last, so a crash leaves the old data and old timestamp in place.
+   DFS tab: `build_data.py` also runs `refresh/dfs.py` when that file and `refresh/dfs_model.json` are present
+   (this week's projections → `data/dfs.json`; DraftKings slates, salaries and contests → `data/dfs_dk.json`).
+   Publish both with the other data files. Either step failing keeps the previous file; missing files skip the step.
+   See docs/DFS.md.
 2b. Sportsbook feed (FanDuel / DraftKings prices from OddsPapi; `refresh/odds_feed.py`, after `build_data.py`):
    - The API key is entered by the app owner on the Admin page and kept in the owner's private database path. Save it
      straight to a file, **never into the conversation**: `ArtifactData get collection=data/users/me doc_id=oddspapi out_dir=<keydir>`

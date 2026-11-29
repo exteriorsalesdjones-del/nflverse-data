@@ -1002,7 +1002,12 @@ def main() -> int:
     # DFS tab: this week's fantasy-point projections (dfs.json) and the DraftKings slates and salaries (dfs_dk.json).
     # Both are optional extras: a failure is noted and never blocks the refresh.
     try:
-        import dfs
+        try:
+            import dfs
+        except ImportError:      # a refresh that was not given dfs.py simply has no DFS step (not a problem to report)
+            dfs = None
+        if dfs is None or not Path(dfs.MODEL_FILE).exists():
+            raise FileNotFoundError("dfs.py or dfs_model.json was not fetched for this refresh")
         dd = dfs.project(CACHE, OUT)
         print("dfs:", len(dd["players"]), "players,", len(dd["dst"]), "defenses,", len(dd["k"]), "kickers projected for week", dd["week"])
         try:
@@ -1010,6 +1015,8 @@ def main() -> int:
             print("dfs_dk:", len(dk["slates"]), "DraftKings slates,", len(dk["contests"]), "contests", ("| failed: " + "; ".join(dk["failed"][:3])) if dk["failed"] else "")
         except Exception as e:
             print("dfs_dk FAILED (previous DraftKings file kept; salary files can still be uploaded in the app):", type(e).__name__, str(e)[:160], file=sys.stderr)
+    except FileNotFoundError as e:
+        print("dfs skipped:", e, file=sys.stderr)
     except Exception as e:
         print("dfs FAILED, the DFS tab keeps its previous projections:", type(e).__name__, str(e)[:160], file=sys.stderr)
         HEALTH["problems"].append(f"DFS projections failed ({type(e).__name__}); the DFS tab shows the previous ones.")
