@@ -211,4 +211,54 @@ flexed = dict(FIX[0], startTime="2026-11-22T21:25:00.000Z")
 check("a flexed game (kickoff moved by hours) is still matched to its fixture", OF.match_fixture(flexed, games)["game_id"] == "2026_11_BUF_NYJ")
 check("the feed's kickoff time is recorded per game, in Eastern time", doc["kickoffs"].get("2026_11_BUF_NYJ") == "2026-11-22T13:00" and doc5["kickoffs"] == doc2["kickoffs"], str(doc["kickoffs"]))
 check("two teams sharing a city are told apart (Jets/Giants, Rams/Chargers)", OF.match_fixture(FIX[3], games) is None and OF.match_fixture(FIX[0], games)["game_id"] == "2026_11_BUF_NYJ")
+# ---- player-prop line archive (research): main Over/Under lines at FanDuel and DraftKings, with the sharp fair chance
+PCAT = {"market": {"9001": "Over Under Player Receiving Yards (incl. overtime)", "9002": "Over Under Player Receiving Yards (incl. overtime)",
+                   "9003": "Over Under Player Receiving Yards (incl. overtime)", "9010": "Over Under Player Receiving Yards First Half", "9020": "Over Under Player Rush Attempts (incl. overtime)"},
+        "handicap": {"9001": 49.5, "9002": 59.5, "9003": 52.5, "9010": 24.5, "9020": 14.5},
+        "outcome": {(mid, o): n for mid in ("9001", "9002", "9003", "9010", "9020") for o, n in (("1", "Over"), ("2", "Under"))}}
+def _ou(over, under=None, name="Cook, James", pid="77"):
+    d = {"1": {"players": {pid: P(name, over)}}}
+    if under:
+        d["2"] = {"players": {pid: P(name, under)}}
+    return {"outcomes": d}
+pboard = {"bookmakerOdds": {
+    "fanduel": {"markets": {"9001": _ou(1.87, 1.95), "9002": _ou(2.6), "9010": _ou(1.9, 1.9), "9020": _ou(1.8, 2.0, "Nobody, Joe", "79")}},
+    "draftkings": {"markets": {"9001": _ou(1.5, 2.6), "9003": _ou(1.91, 1.91)}},
+    "pinnacle": {"markets": {"9001": _ou(1.9, 2.0), "9003": _ou(2.05, 1.85)}},
+    "novig.us": {"markets": {"9001": _ou(1.95, 1.95)}},
+    "betfirst.be": {"markets": {"9001": _ou(3.0, 1.3)}}}}
+pl_rows = OF.prop_lines(pboard, PCAT, games[0], OF.Players(slate["games"][0]), "2026-11-22T17:00:00+00:00")
+pl = {(r["p"], r["s"], r["b"]): r for r in pl_rows}
+fd = pl[("James Cook", "rec_yds", "FD")]; dk = pl[("James Cook", "rec_yds", "DK")]
+check("prop archive: a book's main line is the number it prices on both sides (one-sided alternates and half-game props are dropped)",
+      fd["l"] == 49.5 and fd["o"] == -115 and fd["u"] == -105 and len(pl_rows) == 3, json.dumps(fd))
+check("prop archive: with several two-sided numbers, the most even one is the main line", dk["l"] == 52.5 and dk["o"] == -110 and dk["u"] == -110, json.dumps(dk))
+check("prop archive: the fair chance is the mean of the sharp references that price that same number on both sides (other books ignored)",
+      fd["fn"] == 2 and abs(fd["f"] - (OF.devig([1 / 1.9, 1 / 2.0])[0] + 0.5) / 2) < 1e-3 and dk["fn"] == 1, f"{fd['f']} from {fd['fn']}; DK {dk['f']} from {dk['fn']}")
+check("prop archive: the sharpest book's own main line is kept beside it", fd["rb"] == "Pinnacle" and fd["rl"] == 49.5 and dk["rl"] == 49.5 and 0.5 < fd["rf"] < 0.53, f"{fd['rb']} {fd['rl']} {fd['rf']}")
+check("prop archive: a matched player gets the app's id; an unmatched one is still saved by the feed's name and id",
+      fd["id"] == "00-1" and fd["fid"] == "77" and pl[("Joe Nobody", "rush_att", "FD")]["id"] is None and pl[("Joe Nobody", "rush_att", "FD")]["f"] is None)
+import tempfile as _tf
+_keep = OF.OUT; OF.OUT = Path(_tf.mkdtemp()); (OF.OUT / "odds_feed_history.json").write_text(json.dumps({"rows": [{"week": 10}], "games": [{"week": 10}]}))
+OF.save_prop_lines(pl_rows, 11)
+later = [dict(r, l=51.5, o=-120, u=100, at="2026-11-22T17:30:00+00:00") if (r["b"], r["s"]) == ("FD", "rec_yds") else dict(r, at="2026-11-22T17:30:00+00:00") for r in pl_rows]
+OF.save_prop_lines(later, 11); OF.save_prop_lines([dict(pl_rows[0], g="2026_12_BUF_MIA")], 12)
+_h = json.loads((OF.OUT / "odds_feed_history.json").read_text()); _p = {(r["w"], r["p"], r["s"], r["b"]): r for r in _h["props"]}; _r = _p[(11, "James Cook", "rec_yds", "FD")]
+check("prop archive: saved in the history file beside the other history, one row per week, game, player, stat and book",
+      len(_h["props"]) == 4 and _h["rows"] == [{"week": 10}] and _h["games"] == [{"week": 10}], str(len(_h["props"])))
+check("prop archive: the first pull is kept as the open, the last pull before kickoff is the close",
+      (_r["l0"], _r["o0"], _r["u0"], _r["at0"]) == (49.5, -115, -105, "2026-11-22T17:00:00+00:00") and (_r["l"], _r["o"], _r["u"], _r["at"]) == (51.5, -120, 100, "2026-11-22T17:30:00+00:00"), json.dumps(_r))
+# end to end through main(): the same pull that saves the touchdown prices saves the prop lines, in the history file only
+CAT.append({"marketId": 9001, "marketName": "Over Under Player Receiving Yards (incl. overtime)", "handicap": 49.5, "outcomes": [{"outcomeId": 1, "outcomeName": "Over"}, {"outcomeId": 2, "outcomeName": "Under"}]})
+_b = board(); _b["bookmakerOdds"]["fanduel"]["markets"]["9001"] = _ou(1.87, 1.95); _b["bookmakerOdds"]["pinnacle"]["markets"]["9001"] = _ou(1.9, 2.0)
+OF.OUT = Path(_tf.mkdtemp()); (OF.OUT / "games.json").write_text(json.dumps(games)); (OF.OUT / "slate.json").write_text(json.dumps(slate))
+os.environ["ODDSPAPI_KEY_FILE"] = str(kf); OF.http_get = make_get({"fxA": _b}); OF.Api.__init__.__defaults__ = (OF.http_get, lambda s: None)
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    rc = OF.main(["pull", "--force"])
+_s2 = json.loads((OF.OUT / "odds_feed.json").read_text()); _h2 = json.loads((OF.OUT / "odds_feed_history.json").read_text())
+check("prop archive: a pull saves the main prop lines in the history file, counts them, uses no extra request and keeps them out of the app's price file",
+      rc == 0 and _s2["ok"] and _s2["coverage"]["prop_lines"] == 1 and _s2["requests"] == 4 and "_prop_lines" not in _s2 and "props" not in _s2 and len(_h2["props"]) == 1
+      and _h2["props"][0]["w"] == 11 and _h2["props"][0]["id"] == "00-1" and len(_s2["rows"]) == 4 and KEY not in json.dumps(_h2), buf.getvalue()[:200])
+del os.environ["ODDSPAPI_KEY_FILE"]; CAT.pop(); OF.OUT = _keep
 print(f"\n{sum(res)} passed, {len(res) - sum(res)} failed"); sys.exit(0 if all(res) else 1)

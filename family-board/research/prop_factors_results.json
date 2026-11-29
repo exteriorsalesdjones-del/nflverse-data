@@ -1,0 +1,3188 @@
+{
+ "note": "Stat prediction only: no sportsbook lines or prices. Not a betting backtest.",
+ "train_from": 2022,
+ "dev": [
+  2023,
+  2024,
+  2025
+ ],
+ "holdout": 2026,
+ "holdout_through_week": 12,
+ "markets": {
+  "receptions": {
+   "definition": "(ew4_tgt >= 3) & (n_prev >= 3)",
+   "positions": [
+    "WR",
+    "TE",
+    "RB"
+   ],
+   "metric": "squared error",
+   "dev 2023-2025": {
+    "player_games": 6752,
+    "games": 816,
+    "players": 314,
+    "baseline_rmse": 2.1649,
+    "mean_actual": 3.544,
+    "baseline_mae": 1.698,
+    "median_actual": 3.0,
+    "r2_baseline": 0.246,
+    "share_over_baseline_mean": 0.446,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -1.07,
+      -1.51,
+      -0.61
+     ],
+     "+ raw defense vs position": [
+      0.11,
+      -0.09,
+      0.32
+     ],
+     "+ adjusted defense vs position": [
+      0.24,
+      -0.05,
+      0.52
+     ],
+     "+ role-level defense": [
+      -0.09,
+      -0.43,
+      0.22
+     ],
+     "+ game line (alone)": [
+      0.19,
+      -0.08,
+      0.45
+     ],
+     "+ who is out (alone)": [
+      0.28,
+      0.06,
+      0.5
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.01,
+      -0.4,
+      0.4
+     ],
+     "+ role level only (alone)": [
+      -0.02,
+      -0.29,
+      0.25
+     ],
+     "full matchup (everything)": [
+      0.18,
+      -0.34,
+      0.66
+     ],
+     "position level + game line + who is out": [
+      0.59,
+      0.17,
+      0.99
+     ],
+     "his own 10-game average, no model (reference)": [
+      -4.44,
+      -5.3,
+      -3.61
+     ]
+    },
+    "typical_miss_removed_vs_baseline_pct": {
+     "usage only": [
+      -0.69,
+      -0.95,
+      -0.43
+     ],
+     "+ raw defense vs position": [
+      0.09,
+      -0.04,
+      0.22
+     ],
+     "+ adjusted defense vs position": [
+      0.2,
+      0.02,
+      0.36
+     ],
+     "+ role-level defense": [
+      -0.01,
+      -0.2,
+      0.19
+     ],
+     "+ game line (alone)": [
+      0.03,
+      -0.13,
+      0.18
+     ],
+     "+ who is out (alone)": [
+      0.18,
+      0.04,
+      0.31
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      -0.09,
+      -0.33,
+      0.15
+     ],
+     "+ role level only (alone)": [
+      -0.01,
+      -0.17,
+      0.15
+     ],
+     "full matchup (everything)": [
+      -0.13,
+      -0.43,
+      0.18
+     ],
+     "position level + game line + who is out": [
+      0.34,
+      0.08,
+      0.59
+     ],
+     "his own 10-game average, no model (reference)": [
+      -3.02,
+      -3.5,
+      -2.56
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      0.2,
+      -0.26,
+      0.63
+     ],
+     "weeks 7+": [
+      0.26,
+      -0.11,
+      0.6
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": -0.193,
+       "avg_actual_vs_baseline": -0.198,
+       "share_above_own_baseline": 0.411,
+       "share_above_all_rows": 0.446,
+       "ci90": [
+        -0.296,
+        -0.095
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": 0.186,
+       "avg_actual_vs_baseline": 0.124,
+       "share_above_own_baseline": 0.484,
+       "share_above_all_rows": 0.446,
+       "ci90": [
+        0.014,
+        0.223
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": -0.181,
+       "avg_actual_vs_baseline": -0.179,
+       "share_above_own_baseline": 0.426,
+       "share_above_all_rows": 0.446,
+       "ci90": [
+        -0.28,
+        -0.076
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": 0.175,
+       "avg_actual_vs_baseline": 0.101,
+       "share_above_own_baseline": 0.469,
+       "share_above_all_rows": 0.446,
+       "ci90": [
+        0.014,
+        0.202
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": -0.167,
+       "avg_actual_vs_baseline": -0.244,
+       "share_above_own_baseline": 0.405,
+       "share_above_all_rows": 0.446,
+       "ci90": [
+        -0.346,
+        -0.142
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": 0.129,
+       "avg_actual_vs_baseline": 0.139,
+       "share_above_own_baseline": 0.477,
+       "share_above_all_rows": 0.446,
+       "ci90": [
+        0.037,
+        0.235
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": -0.353,
+       "avg_actual_vs_baseline": -0.285,
+       "share_above_own_baseline": 0.408,
+       "share_above_all_rows": 0.446,
+       "ci90": [
+        -0.383,
+        -0.191
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": 0.369,
+       "avg_actual_vs_baseline": 0.144,
+       "share_above_own_baseline": 0.472,
+       "share_above_all_rows": 0.446,
+       "ci90": [
+        0.05,
+        0.246
+       ]
+      }
+     }
+    }
+   },
+   "holdout 2026": {
+    "player_games": 1410,
+    "games": 168,
+    "players": 201,
+    "baseline_rmse": 2.1791,
+    "mean_actual": 3.433,
+    "baseline_mae": 1.696,
+    "median_actual": 3.0,
+    "r2_baseline": 0.261,
+    "share_over_baseline_mean": 0.442,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -0.94,
+      -1.99,
+      0.07
+     ],
+     "+ raw defense vs position": [
+      0.33,
+      -0.01,
+      0.68
+     ],
+     "+ adjusted defense vs position": [
+      0.2,
+      -0.3,
+      0.73
+     ],
+     "+ role-level defense": [
+      0.34,
+      -0.27,
+      0.96
+     ],
+     "+ game line (alone)": [
+      0.81,
+      0.21,
+      1.45
+     ],
+     "+ who is out (alone)": [
+      0.22,
+      -0.38,
+      0.79
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.33,
+      -0.27,
+      0.92
+     ],
+     "+ role level only (alone)": [
+      0.34,
+      -0.22,
+      0.89
+     ],
+     "full matchup (everything)": [
+      1.4,
+      0.22,
+      2.5
+     ],
+     "position level + game line + who is out": [
+      1.15,
+      0.18,
+      2.05
+     ],
+     "his own 10-game average, no model (reference)": [
+      -3.02,
+      -4.98,
+      -1.36
+     ]
+    },
+    "typical_miss_removed_vs_baseline_pct": {
+     "usage only": [
+      -0.41,
+      -1.0,
+      0.2
+     ],
+     "+ raw defense vs position": [
+      0.1,
+      -0.13,
+      0.34
+     ],
+     "+ adjusted defense vs position": [
+      -0.06,
+      -0.36,
+      0.26
+     ],
+     "+ role-level defense": [
+      -0.01,
+      -0.37,
+      0.36
+     ],
+     "+ game line (alone)": [
+      0.21,
+      -0.14,
+      0.53
+     ],
+     "+ who is out (alone)": [
+      -0.08,
+      -0.44,
+      0.27
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.31,
+      -0.11,
+      0.74
+     ],
+     "+ role level only (alone)": [
+      0.03,
+      -0.31,
+      0.35
+     ],
+     "full matchup (everything)": [
+      0.17,
+      -0.55,
+      0.87
+     ],
+     "position level + game line + who is out": [
+      0.06,
+      -0.5,
+      0.63
+     ],
+     "his own 10-game average, no model (reference)": [
+      -2.74,
+      -3.8,
+      -1.66
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      0.45,
+      -0.14,
+      1.05
+     ],
+     "weeks 7+": [
+      -0.19,
+      -1.09,
+      0.7
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": -0.161,
+       "avg_actual_vs_baseline": -0.108,
+       "share_above_own_baseline": 0.426,
+       "share_above_all_rows": 0.442,
+       "ci90": [
+        -0.297,
+        0.08
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": 0.176,
+       "avg_actual_vs_baseline": 0.164,
+       "share_above_own_baseline": 0.457,
+       "share_above_all_rows": 0.442,
+       "ci90": [
+        -0.056,
+        0.387
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": -0.146,
+       "avg_actual_vs_baseline": -0.208,
+       "share_above_own_baseline": 0.436,
+       "share_above_all_rows": 0.442,
+       "ci90": [
+        -0.423,
+        0.03
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": 0.24,
+       "avg_actual_vs_baseline": 0.351,
+       "share_above_own_baseline": 0.528,
+       "share_above_all_rows": 0.442,
+       "ci90": [
+        0.117,
+        0.578
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": -0.173,
+       "avg_actual_vs_baseline": -0.177,
+       "share_above_own_baseline": 0.415,
+       "share_above_all_rows": 0.442,
+       "ci90": [
+        -0.378,
+        0.055
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": 0.203,
+       "avg_actual_vs_baseline": 0.218,
+       "share_above_own_baseline": 0.468,
+       "share_above_all_rows": 0.442,
+       "ci90": [
+        -0.011,
+        0.448
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": -0.309,
+       "avg_actual_vs_baseline": -0.402,
+       "share_above_own_baseline": 0.39,
+       "share_above_all_rows": 0.442,
+       "ci90": [
+        -0.633,
+        -0.167
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": 0.41,
+       "avg_actual_vs_baseline": 0.368,
+       "share_above_own_baseline": 0.514,
+       "share_above_all_rows": 0.442,
+       "ci90": [
+        0.123,
+        0.632
+       ]
+      }
+     }
+    }
+   },
+   "participation data 2023-2025": {
+    "player_games": 6745,
+    "games": 816,
+    "error_removed_vs_baseline_pct": {
+     "+ man/zone coverage (alone)": [
+      -0.28,
+      -0.56,
+      -0.0
+     ],
+     "+ route participation (alone)": [
+      0.08,
+      0.01,
+      0.15
+     ]
+    }
+   }
+  },
+  "receiving yards": {
+   "definition": "(ew4_tgt >= 3) & (n_prev >= 3)",
+   "positions": [
+    "WR",
+    "TE",
+    "RB"
+   ],
+   "metric": "squared error",
+   "dev 2023-2025": {
+    "player_games": 6752,
+    "games": 816,
+    "players": 314,
+    "baseline_rmse": 30.9319,
+    "mean_actual": 40.748,
+    "baseline_mae": 23.64,
+    "median_actual": 33.0,
+    "r2_baseline": 0.245,
+    "share_over_baseline_mean": 0.419,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -2.09,
+      -2.61,
+      -1.6
+     ],
+     "+ raw defense vs position": [
+      0.08,
+      -0.11,
+      0.26
+     ],
+     "+ adjusted defense vs position": [
+      0.17,
+      -0.06,
+      0.41
+     ],
+     "+ role-level defense": [
+      0.14,
+      -0.2,
+      0.46
+     ],
+     "+ game line (alone)": [
+      0.58,
+      0.23,
+      0.97
+     ],
+     "+ who is out (alone)": [
+      0.35,
+      0.14,
+      0.57
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.2,
+      -0.13,
+      0.55
+     ],
+     "+ role level only (alone)": [
+      0.21,
+      -0.11,
+      0.52
+     ],
+     "full matchup (everything)": [
+      0.76,
+      0.2,
+      1.32
+     ],
+     "position level + game line + who is out": [
+      0.87,
+      0.43,
+      1.33
+     ],
+     "his own 10-game average, no model (reference)": [
+      -2.79,
+      -3.63,
+      -1.96
+     ]
+    },
+    "typical_miss_removed_vs_baseline_pct": {
+     "usage only": [
+      -1.13,
+      -1.44,
+      -0.85
+     ],
+     "+ raw defense vs position": [
+      0.05,
+      -0.06,
+      0.17
+     ],
+     "+ adjusted defense vs position": [
+      0.12,
+      -0.02,
+      0.27
+     ],
+     "+ role-level defense": [
+      -0.01,
+      -0.19,
+      0.18
+     ],
+     "+ game line (alone)": [
+      0.43,
+      0.23,
+      0.65
+     ],
+     "+ who is out (alone)": [
+      0.22,
+      0.09,
+      0.35
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.13,
+      -0.08,
+      0.33
+     ],
+     "+ role level only (alone)": [
+      -0.0,
+      -0.17,
+      0.17
+     ],
+     "full matchup (everything)": [
+      0.41,
+      0.08,
+      0.73
+     ],
+     "position level + game line + who is out": [
+      0.65,
+      0.37,
+      0.91
+     ],
+     "his own 10-game average, no model (reference)": [
+      -2.34,
+      -2.77,
+      -1.92
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      -0.08,
+      -0.45,
+      0.29
+     ],
+     "weeks 7+": [
+      0.3,
+      0.01,
+      0.59
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": -2.343,
+       "avg_actual_vs_baseline": -2.115,
+       "share_above_own_baseline": 0.392,
+       "share_above_all_rows": 0.419,
+       "ci90": [
+        -3.574,
+        -0.79
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": 2.396,
+       "avg_actual_vs_baseline": 2.295,
+       "share_above_own_baseline": 0.47,
+       "share_above_all_rows": 0.419,
+       "ci90": [
+        0.788,
+        3.785
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": -3.331,
+       "avg_actual_vs_baseline": -3.39,
+       "share_above_own_baseline": 0.367,
+       "share_above_all_rows": 0.419,
+       "ci90": [
+        -4.841,
+        -1.999
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": 3.507,
+       "avg_actual_vs_baseline": 3.363,
+       "share_above_own_baseline": 0.461,
+       "share_above_all_rows": 0.419,
+       "ci90": [
+        1.908,
+        4.949
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": -2.098,
+       "avg_actual_vs_baseline": -2.992,
+       "share_above_own_baseline": 0.383,
+       "share_above_all_rows": 0.419,
+       "ci90": [
+        -4.41,
+        -1.511
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": 1.699,
+       "avg_actual_vs_baseline": 1.529,
+       "share_above_own_baseline": 0.426,
+       "share_above_all_rows": 0.419,
+       "ci90": [
+        -0.021,
+        3.128
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": -4.892,
+       "avg_actual_vs_baseline": -4.266,
+       "share_above_own_baseline": 0.357,
+       "share_above_all_rows": 0.419,
+       "ci90": [
+        -5.616,
+        -2.839
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 1351,
+       "avg_shift_predicted": 5.494,
+       "avg_actual_vs_baseline": 4.222,
+       "share_above_own_baseline": 0.482,
+       "share_above_all_rows": 0.419,
+       "ci90": [
+        2.717,
+        5.781
+       ]
+      }
+     }
+    }
+   },
+   "holdout 2026": {
+    "player_games": 1410,
+    "games": 168,
+    "players": 201,
+    "baseline_rmse": 31.139,
+    "mean_actual": 39.938,
+    "baseline_mae": 23.654,
+    "median_actual": 32.0,
+    "r2_baseline": 0.267,
+    "share_over_baseline_mean": 0.406,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -1.35,
+      -2.64,
+      -0.1
+     ],
+     "+ raw defense vs position": [
+      0.48,
+      0.16,
+      0.8
+     ],
+     "+ adjusted defense vs position": [
+      0.42,
+      -0.01,
+      0.82
+     ],
+     "+ role-level defense": [
+      0.55,
+      0.04,
+      1.04
+     ],
+     "+ game line (alone)": [
+      1.5,
+      0.55,
+      2.45
+     ],
+     "+ who is out (alone)": [
+      0.39,
+      -0.3,
+      1.0
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.01,
+      -0.63,
+      0.58
+     ],
+     "+ role level only (alone)": [
+      0.51,
+      0.0,
+      1.0
+     ],
+     "full matchup (everything)": [
+      1.43,
+      0.24,
+      2.6
+     ],
+     "position level + game line + who is out": [
+      1.5,
+      0.39,
+      2.54
+     ],
+     "his own 10-game average, no model (reference)": [
+      -3.07,
+      -4.84,
+      -1.34
+     ]
+    },
+    "typical_miss_removed_vs_baseline_pct": {
+     "usage only": [
+      -0.75,
+      -1.45,
+      -0.04
+     ],
+     "+ raw defense vs position": [
+      0.3,
+      0.08,
+      0.52
+     ],
+     "+ adjusted defense vs position": [
+      0.12,
+      -0.17,
+      0.41
+     ],
+     "+ role-level defense": [
+      0.23,
+      -0.15,
+      0.6
+     ],
+     "+ game line (alone)": [
+      0.34,
+      -0.18,
+      0.85
+     ],
+     "+ who is out (alone)": [
+      0.05,
+      -0.33,
+      0.41
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.25,
+      -0.11,
+      0.62
+     ],
+     "+ role level only (alone)": [
+      0.24,
+      -0.13,
+      0.61
+     ],
+     "full matchup (everything)": [
+      0.2,
+      -0.54,
+      0.9
+     ],
+     "position level + game line + who is out": [
+      -0.04,
+      -0.7,
+      0.58
+     ],
+     "his own 10-game average, no model (reference)": [
+      -3.26,
+      -4.21,
+      -2.34
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      0.54,
+      -0.01,
+      1.08
+     ],
+     "weeks 7+": [
+      0.27,
+      -0.39,
+      0.89
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": -2.155,
+       "avg_actual_vs_baseline": -3.137,
+       "share_above_own_baseline": 0.351,
+       "share_above_all_rows": 0.406,
+       "ci90": [
+        -5.817,
+        -0.648
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": 2.226,
+       "avg_actual_vs_baseline": 2.435,
+       "share_above_own_baseline": 0.404,
+       "share_above_all_rows": 0.406,
+       "ci90": [
+        -1.03,
+        5.7
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": -3.457,
+       "avg_actual_vs_baseline": -4.752,
+       "share_above_own_baseline": 0.372,
+       "share_above_all_rows": 0.406,
+       "ci90": [
+        -8.055,
+        -1.217
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": 4.918,
+       "avg_actual_vs_baseline": 5.999,
+       "share_above_own_baseline": 0.468,
+       "share_above_all_rows": 0.406,
+       "ci90": [
+        2.607,
+        9.262
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": -2.547,
+       "avg_actual_vs_baseline": -2.422,
+       "share_above_own_baseline": 0.39,
+       "share_above_all_rows": 0.406,
+       "ci90": [
+        -5.599,
+        0.732
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": 2.452,
+       "avg_actual_vs_baseline": 2.875,
+       "share_above_own_baseline": 0.44,
+       "share_above_all_rows": 0.406,
+       "ci90": [
+        -0.445,
+        6.25
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": -4.263,
+       "avg_actual_vs_baseline": -3.416,
+       "share_above_own_baseline": 0.362,
+       "share_above_all_rows": 0.406,
+       "ci90": [
+        -6.473,
+        0.02
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 282,
+       "avg_shift_predicted": 5.731,
+       "avg_actual_vs_baseline": 6.649,
+       "share_above_own_baseline": 0.457,
+       "share_above_all_rows": 0.406,
+       "ci90": [
+        3.227,
+        10.196
+       ]
+      }
+     }
+    }
+   },
+   "participation data 2023-2025": {
+    "player_games": 6745,
+    "games": 816,
+    "error_removed_vs_baseline_pct": {
+     "+ man/zone coverage (alone)": [
+      -0.35,
+      -0.58,
+      -0.13
+     ],
+     "+ route participation (alone)": [
+      0.06,
+      -0.0,
+      0.11
+     ]
+    }
+   }
+  },
+  "rushing attempts": {
+   "definition": "(ew4_car >= 6) & (n_prev >= 3)",
+   "positions": [
+    "RB"
+   ],
+   "metric": "squared error",
+   "dev 2023-2025": {
+    "player_games": 2349,
+    "games": 816,
+    "players": 116,
+    "baseline_rmse": 5.2979,
+    "mean_actual": 11.958,
+    "baseline_mae": 4.195,
+    "median_actual": 12.0,
+    "r2_baseline": 0.343,
+    "share_over_baseline_mean": 0.48,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -0.28,
+      -1.27,
+      0.76
+     ],
+     "+ raw defense vs position": [
+      0.75,
+      0.14,
+      1.32
+     ],
+     "+ adjusted defense vs position": [
+      0.49,
+      -0.16,
+      1.13
+     ],
+     "+ role-level defense": [
+      0.55,
+      -0.17,
+      1.23
+     ],
+     "+ game line (alone)": [
+      0.04,
+      -0.66,
+      0.82
+     ],
+     "+ who is out (alone)": [
+      1.24,
+      0.33,
+      2.13
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      -0.96,
+      -1.73,
+      -0.19
+     ],
+     "+ role level only (alone)": [
+      0.15,
+      -0.39,
+      0.67
+     ],
+     "full matchup (everything)": [
+      1.2,
+      -0.1,
+      2.52
+     ],
+     "position level + game line + who is out": [
+      1.4,
+      0.18,
+      2.61
+     ],
+     "his own 10-game average, no model (reference)": [
+      -20.26,
+      -23.69,
+      -16.69
+     ]
+    },
+    "typical_miss_removed_vs_baseline_pct": {
+     "usage only": [
+      -0.63,
+      -1.22,
+      -0.03
+     ],
+     "+ raw defense vs position": [
+      0.35,
+      -0.02,
+      0.72
+     ],
+     "+ adjusted defense vs position": [
+      0.23,
+      -0.13,
+      0.59
+     ],
+     "+ role-level defense": [
+      0.2,
+      -0.19,
+      0.59
+     ],
+     "+ game line (alone)": [
+      0.23,
+      -0.23,
+      0.69
+     ],
+     "+ who is out (alone)": [
+      0.69,
+      0.12,
+      1.26
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      -0.32,
+      -0.77,
+      0.14
+     ],
+     "+ role level only (alone)": [
+      0.05,
+      -0.26,
+      0.35
+     ],
+     "full matchup (everything)": [
+      0.89,
+      0.08,
+      1.74
+     ],
+     "position level + game line + who is out": [
+      1.07,
+      0.33,
+      1.86
+     ],
+     "his own 10-game average, no model (reference)": [
+      -10.61,
+      -12.4,
+      -8.77
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      0.4,
+      -0.67,
+      1.49
+     ],
+     "weeks 7+": [
+      0.53,
+      -0.24,
+      1.27
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": -0.634,
+       "avg_actual_vs_baseline": -0.289,
+       "share_above_own_baseline": 0.447,
+       "share_above_all_rows": 0.48,
+       "ci90": [
+        -0.653,
+        0.111
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": 0.66,
+       "avg_actual_vs_baseline": 0.666,
+       "share_above_own_baseline": 0.534,
+       "share_above_all_rows": 0.48,
+       "ci90": [
+        0.258,
+        1.109
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": -0.745,
+       "avg_actual_vs_baseline": -0.146,
+       "share_above_own_baseline": 0.464,
+       "share_above_all_rows": 0.48,
+       "ci90": [
+        -0.524,
+        0.242
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": 0.797,
+       "avg_actual_vs_baseline": 0.683,
+       "share_above_own_baseline": 0.538,
+       "share_above_all_rows": 0.48,
+       "ci90": [
+        0.271,
+        1.063
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": -0.998,
+       "avg_actual_vs_baseline": -0.706,
+       "share_above_own_baseline": 0.426,
+       "share_above_all_rows": 0.48,
+       "ci90": [
+        -1.08,
+        -0.311
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": 1.013,
+       "avg_actual_vs_baseline": 1.018,
+       "share_above_own_baseline": 0.54,
+       "share_above_all_rows": 0.48,
+       "ci90": [
+        0.625,
+        1.41
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": -1.578,
+       "avg_actual_vs_baseline": -1.324,
+       "share_above_own_baseline": 0.37,
+       "share_above_all_rows": 0.48,
+       "ci90": [
+        -1.719,
+        -0.93
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": 1.424,
+       "avg_actual_vs_baseline": 1.087,
+       "share_above_own_baseline": 0.555,
+       "share_above_all_rows": 0.48,
+       "ci90": [
+        0.702,
+        1.463
+       ]
+      }
+     }
+    }
+   },
+   "holdout 2026": {
+    "player_games": 496,
+    "games": 168,
+    "players": 74,
+    "baseline_rmse": 5.5586,
+    "mean_actual": 12.222,
+    "baseline_mae": 4.312,
+    "median_actual": 11.0,
+    "r2_baseline": 0.363,
+    "share_over_baseline_mean": 0.508,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -2.14,
+      -3.86,
+      -0.43
+     ],
+     "+ raw defense vs position": [
+      1.37,
+      0.23,
+      2.48
+     ],
+     "+ adjusted defense vs position": [
+      0.64,
+      -0.46,
+      1.73
+     ],
+     "+ role-level defense": [
+      0.6,
+      -0.53,
+      1.74
+     ],
+     "+ game line (alone)": [
+      2.03,
+      0.56,
+      3.45
+     ],
+     "+ who is out (alone)": [
+      0.41,
+      -1.74,
+      2.46
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.15,
+      -1.06,
+      1.39
+     ],
+     "+ role level only (alone)": [
+      0.27,
+      -0.58,
+      1.1
+     ],
+     "full matchup (everything)": [
+      2.2,
+      -0.39,
+      4.91
+     ],
+     "position level + game line + who is out": [
+      1.64,
+      -1.08,
+      4.35
+     ],
+     "his own 10-game average, no model (reference)": [
+      -22.59,
+      -30.51,
+      -15.62
+     ]
+    },
+    "typical_miss_removed_vs_baseline_pct": {
+     "usage only": [
+      -1.78,
+      -2.85,
+      -0.73
+     ],
+     "+ raw defense vs position": [
+      0.51,
+      -0.22,
+      1.3
+     ],
+     "+ adjusted defense vs position": [
+      -0.09,
+      -0.79,
+      0.58
+     ],
+     "+ role-level defense": [
+      -0.16,
+      -0.88,
+      0.55
+     ],
+     "+ game line (alone)": [
+      0.92,
+      -0.0,
+      1.84
+     ],
+     "+ who is out (alone)": [
+      0.51,
+      -0.9,
+      1.82
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      -0.53,
+      -1.27,
+      0.2
+     ],
+     "+ role level only (alone)": [
+      -0.14,
+      -0.63,
+      0.34
+     ],
+     "full matchup (everything)": [
+      0.66,
+      -1.04,
+      2.18
+     ],
+     "position level + game line + who is out": [
+      0.64,
+      -1.04,
+      2.24
+     ],
+     "his own 10-game average, no model (reference)": [
+      -12.37,
+      -16.2,
+      -8.95
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      -0.87,
+      -2.32,
+      0.58
+     ],
+     "weeks 7+": [
+      2.25,
+      0.77,
+      3.78
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": -0.42,
+       "avg_actual_vs_baseline": -0.29,
+       "share_above_own_baseline": 0.45,
+       "share_above_all_rows": 0.508,
+       "ci90": [
+        -1.03,
+        0.495
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": 0.632,
+       "avg_actual_vs_baseline": 1.386,
+       "share_above_own_baseline": 0.57,
+       "share_above_all_rows": 0.508,
+       "ci90": [
+        0.371,
+        2.413
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": -0.741,
+       "avg_actual_vs_baseline": -0.831,
+       "share_above_own_baseline": 0.43,
+       "share_above_all_rows": 0.508,
+       "ci90": [
+        -1.662,
+        -0.017
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": 0.671,
+       "avg_actual_vs_baseline": 2.582,
+       "share_above_own_baseline": 0.65,
+       "share_above_all_rows": 0.508,
+       "ci90": [
+        1.674,
+        3.487
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": -0.88,
+       "avg_actual_vs_baseline": -0.04,
+       "share_above_own_baseline": 0.43,
+       "share_above_all_rows": 0.508,
+       "ci90": [
+        -0.962,
+        0.909
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": 1.36,
+       "avg_actual_vs_baseline": 1.195,
+       "share_above_own_baseline": 0.56,
+       "share_above_all_rows": 0.508,
+       "ci90": [
+        0.387,
+        2.074
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": -1.188,
+       "avg_actual_vs_baseline": -0.433,
+       "share_above_own_baseline": 0.42,
+       "share_above_all_rows": 0.508,
+       "ci90": [
+        -1.18,
+        0.376
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": 1.523,
+       "avg_actual_vs_baseline": 1.395,
+       "share_above_own_baseline": 0.55,
+       "share_above_all_rows": 0.508,
+       "ci90": [
+        0.574,
+        2.177
+       ]
+      }
+     }
+    }
+   }
+  },
+  "rushing yards": {
+   "definition": "(ew4_car >= 6) & (n_prev >= 3)",
+   "positions": [
+    "RB"
+   ],
+   "metric": "squared error",
+   "dev 2023-2025": {
+    "player_games": 2349,
+    "games": 816,
+    "players": 116,
+    "baseline_rmse": 33.3019,
+    "mean_actual": 51.344,
+    "baseline_mae": 25.62,
+    "median_actual": 44.0,
+    "r2_baseline": 0.219,
+    "share_over_baseline_mean": 0.425,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -3.02,
+      -4.57,
+      -1.57
+     ],
+     "+ raw defense vs position": [
+      0.64,
+      -0.32,
+      1.57
+     ],
+     "+ adjusted defense vs position": [
+      0.07,
+      -0.93,
+      1.06
+     ],
+     "+ role-level defense": [
+      -0.27,
+      -1.29,
+      0.77
+     ],
+     "+ game line (alone)": [
+      1.27,
+      0.47,
+      2.12
+     ],
+     "+ who is out (alone)": [
+      0.49,
+      -0.33,
+      1.25
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      -0.25,
+      -1.26,
+      0.78
+     ],
+     "+ role level only (alone)": [
+      0.33,
+      -0.38,
+      1.0
+     ],
+     "full matchup (everything)": [
+      1.4,
+      0.02,
+      2.71
+     ],
+     "position level + game line + who is out": [
+      1.9,
+      0.67,
+      3.1
+     ],
+     "his own 10-game average, no model (reference)": [
+      -6.99,
+      -9.39,
+      -4.72
+     ]
+    },
+    "typical_miss_removed_vs_baseline_pct": {
+     "usage only": [
+      -1.47,
+      -2.31,
+      -0.64
+     ],
+     "+ raw defense vs position": [
+      0.66,
+      0.08,
+      1.23
+     ],
+     "+ adjusted defense vs position": [
+      0.5,
+      -0.1,
+      1.06
+     ],
+     "+ role-level defense": [
+      0.29,
+      -0.33,
+      0.91
+     ],
+     "+ game line (alone)": [
+      0.64,
+      0.19,
+      1.05
+     ],
+     "+ who is out (alone)": [
+      0.1,
+      -0.36,
+      0.57
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.04,
+      -0.58,
+      0.65
+     ],
+     "+ role level only (alone)": [
+      0.35,
+      -0.09,
+      0.81
+     ],
+     "full matchup (everything)": [
+      0.98,
+      0.14,
+      1.8
+     ],
+     "position level + game line + who is out": [
+      1.26,
+      0.51,
+      1.97
+     ],
+     "his own 10-game average, no model (reference)": [
+      -5.21,
+      -6.53,
+      -3.95
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      -0.28,
+      -1.9,
+      1.34
+     ],
+     "weeks 7+": [
+      0.26,
+      -1.03,
+      1.53
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": -6.233,
+       "avg_actual_vs_baseline": -4.163,
+       "share_above_own_baseline": 0.364,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        -6.564,
+        -1.728
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": 6.104,
+       "avg_actual_vs_baseline": 3.78,
+       "share_above_own_baseline": 0.487,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        1.173,
+        6.583
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": -4.084,
+       "avg_actual_vs_baseline": -5.518,
+       "share_above_own_baseline": 0.351,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        -7.958,
+        -3.056
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": 4.874,
+       "avg_actual_vs_baseline": 7.11,
+       "share_above_own_baseline": 0.523,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        4.352,
+        9.916
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": -5.527,
+       "avg_actual_vs_baseline": -4.256,
+       "share_above_own_baseline": 0.379,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        -6.774,
+        -1.811
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": 5.156,
+       "avg_actual_vs_baseline": 2.985,
+       "share_above_own_baseline": 0.44,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        0.471,
+        5.441
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": -9.883,
+       "avg_actual_vs_baseline": -6.461,
+       "share_above_own_baseline": 0.36,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        -9.034,
+        -3.968
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 470,
+       "avg_shift_predicted": 8.932,
+       "avg_actual_vs_baseline": 5.433,
+       "share_above_own_baseline": 0.494,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        2.831,
+        7.978
+       ]
+      }
+     }
+    }
+   },
+   "holdout 2026": {
+    "player_games": 496,
+    "games": 168,
+    "players": 74,
+    "baseline_rmse": 33.148,
+    "mean_actual": 51.198,
+    "baseline_mae": 25.619,
+    "median_actual": 44.0,
+    "r2_baseline": 0.273,
+    "share_over_baseline_mean": 0.425,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -4.63,
+      -7.49,
+      -1.8
+     ],
+     "+ raw defense vs position": [
+      1.81,
+      0.18,
+      3.39
+     ],
+     "+ adjusted defense vs position": [
+      0.72,
+      -0.57,
+      2.0
+     ],
+     "+ role-level defense": [
+      0.58,
+      -0.86,
+      1.99
+     ],
+     "+ game line (alone)": [
+      2.08,
+      0.17,
+      4.03
+     ],
+     "+ who is out (alone)": [
+      -1.28,
+      -3.44,
+      0.75
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      -0.86,
+      -2.93,
+      1.06
+     ],
+     "+ role level only (alone)": [
+      0.25,
+      -0.83,
+      1.36
+     ],
+     "full matchup (everything)": [
+      0.61,
+      -2.38,
+      3.66
+     ],
+     "position level + game line + who is out": [
+      0.72,
+      -2.19,
+      3.56
+     ],
+     "his own 10-game average, no model (reference)": [
+      -10.12,
+      -15.74,
+      -4.98
+     ]
+    },
+    "typical_miss_removed_vs_baseline_pct": {
+     "usage only": [
+      -2.59,
+      -4.11,
+      -1.09
+     ],
+     "+ raw defense vs position": [
+      1.04,
+      0.03,
+      2.0
+     ],
+     "+ adjusted defense vs position": [
+      0.62,
+      -0.35,
+      1.54
+     ],
+     "+ role-level defense": [
+      0.48,
+      -0.55,
+      1.43
+     ],
+     "+ game line (alone)": [
+      0.87,
+      -0.26,
+      1.97
+     ],
+     "+ who is out (alone)": [
+      -0.53,
+      -1.8,
+      0.76
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.81,
+      -0.3,
+      1.91
+     ],
+     "+ role level only (alone)": [
+      0.22,
+      -0.51,
+      0.92
+     ],
+     "full matchup (everything)": [
+      0.7,
+      -1.07,
+      2.51
+     ],
+     "position level + game line + who is out": [
+      0.03,
+      -1.76,
+      1.82
+     ],
+     "his own 10-game average, no model (reference)": [
+      -5.75,
+      -8.52,
+      -3.17
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      -0.95,
+      -2.63,
+      0.77
+     ],
+     "weeks 7+": [
+      2.39,
+      0.59,
+      4.33
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": -4.232,
+       "avg_actual_vs_baseline": -6.959,
+       "share_above_own_baseline": 0.3,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        -11.937,
+        -1.805
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": 4.217,
+       "avg_actual_vs_baseline": 3.359,
+       "share_above_own_baseline": 0.5,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        -2.529,
+        9.229
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": -5.255,
+       "avg_actual_vs_baseline": -4.734,
+       "share_above_own_baseline": 0.37,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        -10.198,
+        0.771
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": 6.049,
+       "avg_actual_vs_baseline": 5.41,
+       "share_above_own_baseline": 0.51,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        -0.22,
+        11.417
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": -5.232,
+       "avg_actual_vs_baseline": -2.855,
+       "share_above_own_baseline": 0.36,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        -8.781,
+        3.437
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": 6.988,
+       "avg_actual_vs_baseline": 0.449,
+       "share_above_own_baseline": 0.4,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        -4.46,
+        5.935
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": -8.027,
+       "avg_actual_vs_baseline": -5.893,
+       "share_above_own_baseline": 0.32,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        -10.922,
+        -0.122
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 100,
+       "avg_shift_predicted": 9.704,
+       "avg_actual_vs_baseline": 5.587,
+       "share_above_own_baseline": 0.53,
+       "share_above_all_rows": 0.425,
+       "ci90": [
+        0.231,
+        11.222
+       ]
+      }
+     }
+    }
+   }
+  },
+  "passing attempts": {
+   "definition": "(is_starter == 1) & (ew4_att >= 15) & (n_prev >= 3)",
+   "positions": [
+    "QB"
+   ],
+   "metric": "squared error",
+   "dev 2023-2025": {
+    "player_games": 1519,
+    "games": 812,
+    "players": 80,
+    "baseline_rmse": 8.5263,
+    "mean_actual": 31.565,
+    "baseline_mae": 6.635,
+    "median_actual": 32.0,
+    "r2_baseline": 0.037,
+    "share_over_baseline_mean": 0.479,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -0.25,
+      -0.69,
+      0.19
+     ],
+     "+ raw defense vs position": [
+      0.5,
+      0.04,
+      0.95
+     ],
+     "+ adjusted defense vs position": [
+      0.47,
+      0.1,
+      0.85
+     ],
+     "+ game line (alone)": [
+      0.59,
+      -0.23,
+      1.4
+     ],
+     "+ who is out (alone)": [
+      -0.19,
+      -0.9,
+      0.51
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.17,
+      -1.09,
+      1.33
+     ],
+     "full matchup (everything)": [
+      0.13,
+      -1.26,
+      1.45
+     ],
+     "position level + game line + who is out": [
+      0.77,
+      -0.28,
+      1.82
+     ],
+     "his own 10-game average, no model (reference)": [
+      -18.73,
+      -23.46,
+      -14.75
+     ]
+    },
+    "typical_miss_removed_vs_baseline_pct": {
+     "usage only": [
+      -0.0,
+      -0.29,
+      0.28
+     ],
+     "+ raw defense vs position": [
+      0.35,
+      0.04,
+      0.66
+     ],
+     "+ adjusted defense vs position": [
+      0.26,
+      0.02,
+      0.51
+     ],
+     "+ game line (alone)": [
+      0.23,
+      -0.28,
+      0.75
+     ],
+     "+ who is out (alone)": [
+      -0.15,
+      -0.6,
+      0.28
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      -0.0,
+      -0.75,
+      0.69
+     ],
+     "full matchup (everything)": [
+      0.04,
+      -0.85,
+      0.85
+     ],
+     "position level + game line + who is out": [
+      0.34,
+      -0.36,
+      1.03
+     ],
+     "his own 10-game average, no model (reference)": [
+      -8.9,
+      -10.94,
+      -6.95
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      0.77,
+      0.16,
+      1.38
+     ],
+     "weeks 7+": [
+      0.33,
+      -0.14,
+      0.82
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": -0.532,
+       "avg_actual_vs_baseline": -1.299,
+       "share_above_own_baseline": 0.414,
+       "share_above_all_rows": 0.479,
+       "ci90": [
+        -2.042,
+        -0.583
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": 0.567,
+       "avg_actual_vs_baseline": 0.187,
+       "share_above_own_baseline": 0.497,
+       "share_above_all_rows": 0.479,
+       "ci90": [
+        -0.686,
+        1.03
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": -1.101,
+       "avg_actual_vs_baseline": -1.076,
+       "share_above_own_baseline": 0.451,
+       "share_above_all_rows": 0.479,
+       "ci90": [
+        -1.94,
+        -0.248
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": 1.183,
+       "avg_actual_vs_baseline": 0.443,
+       "share_above_own_baseline": 0.516,
+       "share_above_all_rows": 0.479,
+       "ci90": [
+        -0.361,
+        1.179
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": -1.124,
+       "avg_actual_vs_baseline": -1.005,
+       "share_above_own_baseline": 0.451,
+       "share_above_all_rows": 0.479,
+       "ci90": [
+        -1.823,
+        -0.239
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": 0.829,
+       "avg_actual_vs_baseline": -0.405,
+       "share_above_own_baseline": 0.487,
+       "share_above_all_rows": 0.479,
+       "ci90": [
+        -1.193,
+        0.391
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": -1.976,
+       "avg_actual_vs_baseline": -1.407,
+       "share_above_own_baseline": 0.421,
+       "share_above_all_rows": 0.479,
+       "ci90": [
+        -2.169,
+        -0.597
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": 2.002,
+       "avg_actual_vs_baseline": 1.358,
+       "share_above_own_baseline": 0.539,
+       "share_above_all_rows": 0.479,
+       "ci90": [
+        0.529,
+        2.205
+       ]
+      }
+     }
+    }
+   },
+   "holdout 2026": {
+    "player_games": 318,
+    "games": 168,
+    "players": 44,
+    "baseline_rmse": 8.9292,
+    "mean_actual": 31.991,
+    "baseline_mae": 6.814,
+    "median_actual": 31.0,
+    "r2_baseline": 0.066,
+    "share_over_baseline_mean": 0.525,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -0.18,
+      -0.51,
+      0.16
+     ],
+     "+ raw defense vs position": [
+      0.98,
+      -0.54,
+      2.56
+     ],
+     "+ adjusted defense vs position": [
+      0.99,
+      -0.58,
+      2.58
+     ],
+     "+ game line (alone)": [
+      0.25,
+      -2.04,
+      2.49
+     ],
+     "+ who is out (alone)": [
+      -0.02,
+      -1.11,
+      1.11
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      -0.08,
+      -2.41,
+      2.2
+     ],
+     "full matchup (everything)": [
+      1.05,
+      -1.72,
+      3.77
+     ],
+     "position level + game line + who is out": [
+      1.13,
+      -1.5,
+      3.79
+     ],
+     "his own 10-game average, no model (reference)": [
+      -12.52,
+      -20.02,
+      -5.78
+     ]
+    },
+    "typical_miss_removed_vs_baseline_pct": {
+     "usage only": [
+      0.13,
+      -0.11,
+      0.37
+     ],
+     "+ raw defense vs position": [
+      0.86,
+      -0.05,
+      1.74
+     ],
+     "+ adjusted defense vs position": [
+      0.71,
+      -0.21,
+      1.62
+     ],
+     "+ game line (alone)": [
+      0.51,
+      -1.01,
+      2.09
+     ],
+     "+ who is out (alone)": [
+      0.22,
+      -0.51,
+      1.02
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      -0.03,
+      -1.46,
+      1.35
+     ],
+     "full matchup (everything)": [
+      0.87,
+      -0.9,
+      2.69
+     ],
+     "position level + game line + who is out": [
+      1.19,
+      -0.47,
+      2.96
+     ],
+     "his own 10-game average, no model (reference)": [
+      -7.06,
+      -10.78,
+      -3.45
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      0.95,
+      -0.83,
+      2.62
+     ],
+     "weeks 7+": [
+      1.06,
+      -1.95,
+      4.34
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": -1.113,
+       "avg_actual_vs_baseline": -0.804,
+       "share_above_own_baseline": 0.406,
+       "share_above_all_rows": 0.525,
+       "ci90": [
+        -2.447,
+        0.75
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": 1.043,
+       "avg_actual_vs_baseline": 1.94,
+       "share_above_own_baseline": 0.562,
+       "share_above_all_rows": 0.525,
+       "ci90": [
+        -0.173,
+        4.174
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": -1.153,
+       "avg_actual_vs_baseline": 0.913,
+       "share_above_own_baseline": 0.547,
+       "share_above_all_rows": 0.525,
+       "ci90": [
+        -0.632,
+        2.43
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": 1.845,
+       "avg_actual_vs_baseline": 2.049,
+       "share_above_own_baseline": 0.625,
+       "share_above_all_rows": 0.525,
+       "ci90": [
+        0.301,
+        3.919
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": -0.896,
+       "avg_actual_vs_baseline": -0.105,
+       "share_above_own_baseline": 0.469,
+       "share_above_all_rows": 0.525,
+       "ci90": [
+        -1.893,
+        1.623
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": 0.673,
+       "avg_actual_vs_baseline": 0.927,
+       "share_above_own_baseline": 0.531,
+       "share_above_all_rows": 0.525,
+       "ci90": [
+        -0.857,
+        2.632
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": -1.349,
+       "avg_actual_vs_baseline": -0.672,
+       "share_above_own_baseline": 0.5,
+       "share_above_all_rows": 0.525,
+       "ci90": [
+        -2.242,
+        0.743
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": 2.142,
+       "avg_actual_vs_baseline": 1.495,
+       "share_above_own_baseline": 0.609,
+       "share_above_all_rows": 0.525,
+       "ci90": [
+        -0.404,
+        3.603
+       ]
+      }
+     }
+    }
+   }
+  },
+  "passing yards": {
+   "definition": "(is_starter == 1) & (ew4_att >= 15) & (n_prev >= 3)",
+   "positions": [
+    "QB"
+   ],
+   "metric": "squared error",
+   "dev 2023-2025": {
+    "player_games": 1519,
+    "games": 812,
+    "players": 80,
+    "baseline_rmse": 75.4672,
+    "mean_actual": 226.298,
+    "baseline_mae": 59.47,
+    "median_actual": 226.0,
+    "r2_baseline": 0.043,
+    "share_over_baseline_mean": 0.496,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -2.08,
+      -3.03,
+      -1.1
+     ],
+     "+ raw defense vs position": [
+      1.12,
+      0.37,
+      1.89
+     ],
+     "+ adjusted defense vs position": [
+      0.9,
+      0.2,
+      1.62
+     ],
+     "+ game line (alone)": [
+      2.96,
+      1.45,
+      4.45
+     ],
+     "+ who is out (alone)": [
+      0.15,
+      -0.58,
+      0.85
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      1.93,
+      0.82,
+      3.01
+     ],
+     "full matchup (everything)": [
+      3.5,
+      1.93,
+      5.16
+     ],
+     "position level + game line + who is out": [
+      3.54,
+      2.14,
+      4.94
+     ],
+     "his own 10-game average, no model (reference)": [
+      -12.91,
+      -16.53,
+      -9.44
+     ]
+    },
+    "typical_miss_removed_vs_baseline_pct": {
+     "usage only": [
+      -0.9,
+      -1.47,
+      -0.29
+     ],
+     "+ raw defense vs position": [
+      0.63,
+      0.09,
+      1.12
+     ],
+     "+ adjusted defense vs position": [
+      0.56,
+      0.09,
+      1.0
+     ],
+     "+ game line (alone)": [
+      1.34,
+      0.45,
+      2.18
+     ],
+     "+ who is out (alone)": [
+      -0.07,
+      -0.52,
+      0.35
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.91,
+      0.27,
+      1.57
+     ],
+     "full matchup (everything)": [
+      1.6,
+      0.53,
+      2.56
+     ],
+     "position level + game line + who is out": [
+      1.59,
+      0.69,
+      2.42
+     ],
+     "his own 10-game average, no model (reference)": [
+      -7.19,
+      -9.05,
+      -5.46
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      0.95,
+      -0.37,
+      2.26
+     ],
+     "weeks 7+": [
+      0.88,
+      0.04,
+      1.71
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": -8.705,
+       "avg_actual_vs_baseline": -14.444,
+       "share_above_own_baseline": 0.411,
+       "share_above_all_rows": 0.496,
+       "ci90": [
+        -21.541,
+        -7.99
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": 9.463,
+       "avg_actual_vs_baseline": 11.883,
+       "share_above_own_baseline": 0.556,
+       "share_above_all_rows": 0.496,
+       "ci90": [
+        4.668,
+        18.4
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": -17.022,
+       "avg_actual_vs_baseline": -20.101,
+       "share_above_own_baseline": 0.401,
+       "share_above_all_rows": 0.496,
+       "ci90": [
+        -27.287,
+        -12.823
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": 18.094,
+       "avg_actual_vs_baseline": 16.074,
+       "share_above_own_baseline": 0.586,
+       "share_above_all_rows": 0.496,
+       "ci90": [
+        9.563,
+        22.921
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": -9.741,
+       "avg_actual_vs_baseline": -8.923,
+       "share_above_own_baseline": 0.464,
+       "share_above_all_rows": 0.496,
+       "ci90": [
+        -16.057,
+        -1.851
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": 7.249,
+       "avg_actual_vs_baseline": 2.218,
+       "share_above_own_baseline": 0.503,
+       "share_above_all_rows": 0.496,
+       "ci90": [
+        -4.791,
+        9.023
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": -20.173,
+       "avg_actual_vs_baseline": -19.774,
+       "share_above_own_baseline": 0.408,
+       "share_above_all_rows": 0.496,
+       "ci90": [
+        -27.502,
+        -12.425
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 304,
+       "avg_shift_predicted": 20.96,
+       "avg_actual_vs_baseline": 16.728,
+       "share_above_own_baseline": 0.595,
+       "share_above_all_rows": 0.496,
+       "ci90": [
+        9.83,
+        23.221
+       ]
+      }
+     }
+    }
+   },
+   "holdout 2026": {
+    "player_games": 318,
+    "games": 168,
+    "players": 44,
+    "baseline_rmse": 75.7013,
+    "mean_actual": 229.846,
+    "baseline_mae": 60.211,
+    "median_actual": 226.5,
+    "r2_baseline": 0.075,
+    "share_over_baseline_mean": 0.531,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -2.25,
+      -4.38,
+      0.01
+     ],
+     "+ raw defense vs position": [
+      1.06,
+      -0.9,
+      3.07
+     ],
+     "+ adjusted defense vs position": [
+      1.25,
+      -0.48,
+      2.98
+     ],
+     "+ game line (alone)": [
+      4.04,
+      0.4,
+      7.42
+     ],
+     "+ who is out (alone)": [
+      0.54,
+      -0.64,
+      1.83
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.33,
+      -1.68,
+      2.31
+     ],
+     "full matchup (everything)": [
+      3.78,
+      0.36,
+      7.08
+     ],
+     "position level + game line + who is out": [
+      4.28,
+      0.7,
+      7.78
+     ],
+     "his own 10-game average, no model (reference)": [
+      -5.53,
+      -11.74,
+      0.23
+     ]
+    },
+    "typical_miss_removed_vs_baseline_pct": {
+     "usage only": [
+      -1.59,
+      -2.82,
+      -0.37
+     ],
+     "+ raw defense vs position": [
+      0.58,
+      -0.74,
+      1.91
+     ],
+     "+ adjusted defense vs position": [
+      0.73,
+      -0.4,
+      1.84
+     ],
+     "+ game line (alone)": [
+      2.91,
+      0.74,
+      5.12
+     ],
+     "+ who is out (alone)": [
+      0.28,
+      -0.49,
+      1.09
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      0.3,
+      -1.07,
+      1.58
+     ],
+     "full matchup (everything)": [
+      2.7,
+      0.41,
+      5.06
+     ],
+     "position level + game line + who is out": [
+      2.89,
+      0.55,
+      5.23
+     ],
+     "his own 10-game average, no model (reference)": [
+      -2.74,
+      -6.01,
+      0.39
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      1.07,
+      -1.27,
+      3.43
+     ],
+     "weeks 7+": [
+      1.47,
+      -1.32,
+      4.16
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": -11.322,
+       "avg_actual_vs_baseline": -4.499,
+       "share_above_own_baseline": 0.484,
+       "share_above_all_rows": 0.531,
+       "ci90": [
+        -19.278,
+        9.807
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": 9.336,
+       "avg_actual_vs_baseline": 21.579,
+       "share_above_own_baseline": 0.656,
+       "share_above_all_rows": 0.531,
+       "ci90": [
+        6.031,
+        37.188
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": -16.527,
+       "avg_actual_vs_baseline": -10.36,
+       "share_above_own_baseline": 0.438,
+       "share_above_all_rows": 0.531,
+       "ci90": [
+        -26.179,
+        3.624
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": 24.553,
+       "avg_actual_vs_baseline": 33.13,
+       "share_above_own_baseline": 0.703,
+       "share_above_all_rows": 0.531,
+       "ci90": [
+        17.851,
+        48.771
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": -9.205,
+       "avg_actual_vs_baseline": -6.914,
+       "share_above_own_baseline": 0.5,
+       "share_above_all_rows": 0.531,
+       "ci90": [
+        -21.599,
+        7.399
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": 4.618,
+       "avg_actual_vs_baseline": 7.31,
+       "share_above_own_baseline": 0.578,
+       "share_above_all_rows": 0.531,
+       "ci90": [
+        -8.746,
+        23.362
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": -19.739,
+       "avg_actual_vs_baseline": -7.905,
+       "share_above_own_baseline": 0.453,
+       "share_above_all_rows": 0.531,
+       "ci90": [
+        -22.362,
+        6.197
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 64,
+       "avg_shift_predicted": 23.702,
+       "avg_actual_vs_baseline": 31.294,
+       "share_above_own_baseline": 0.703,
+       "share_above_all_rows": 0.531,
+       "ci90": [
+        15.154,
+        46.745
+       ]
+      }
+     }
+    }
+   }
+  },
+  "anytime touchdown": {
+   "definition": "(ew4_touch >= 4) & (n_prev >= 3)",
+   "positions": [
+    "WR",
+    "TE",
+    "RB"
+   ],
+   "metric": "log loss",
+   "dev 2023-2025": {
+    "player_games": 7954,
+    "games": 816,
+    "players": 375,
+    "baseline_logloss": 0.5669,
+    "mean_actual": 0.285,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -0.31,
+      -0.59,
+      -0.02
+     ],
+     "+ raw defense vs position": [
+      0.01,
+      -0.1,
+      0.12
+     ],
+     "+ adjusted defense vs position": [
+      0.05,
+      -0.06,
+      0.17
+     ],
+     "+ role-level defense": [
+      -0.01,
+      -0.14,
+      0.13
+     ],
+     "+ game line (alone)": [
+      1.05,
+      0.77,
+      1.35
+     ],
+     "+ who is out (alone)": [
+      0.23,
+      0.0,
+      0.44
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      -0.07,
+      -0.29,
+      0.15
+     ],
+     "+ role level only (alone)": [
+      -0.01,
+      -0.14,
+      0.12
+     ],
+     "full matchup (everything)": [
+      0.86,
+      0.49,
+      1.2
+     ],
+     "position level + game line + who is out": [
+      0.83,
+      0.52,
+      1.14
+     ],
+     "his own 10-game average, no model (reference)": [
+      -4.32,
+      -5.24,
+      -3.42
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      0.16,
+      -0.06,
+      0.38
+     ],
+     "weeks 7+": [
+      0.0,
+      -0.13,
+      0.13
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 1591,
+       "avg_shift_predicted": -0.02,
+       "avg_actual_vs_baseline": 0.009,
+       "share_above_own_baseline": 0.322,
+       "share_above_all_rows": 0.285,
+       "ci90": [
+        -0.009,
+        0.029
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 1591,
+       "avg_shift_predicted": 0.021,
+       "avg_actual_vs_baseline": 0.028,
+       "share_above_own_baseline": 0.313,
+       "share_above_all_rows": 0.285,
+       "ci90": [
+        0.009,
+        0.047
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 1591,
+       "avg_shift_predicted": -0.055,
+       "avg_actual_vs_baseline": -0.054,
+       "share_above_own_baseline": 0.265,
+       "share_above_all_rows": 0.285,
+       "ci90": [
+        -0.072,
+        -0.036
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 1591,
+       "avg_shift_predicted": 0.058,
+       "avg_actual_vs_baseline": 0.077,
+       "share_above_own_baseline": 0.363,
+       "share_above_all_rows": 0.285,
+       "ci90": [
+        0.059,
+        0.095
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 1591,
+       "avg_shift_predicted": -0.045,
+       "avg_actual_vs_baseline": -0.025,
+       "share_above_own_baseline": 0.32,
+       "share_above_all_rows": 0.285,
+       "ci90": [
+        -0.043,
+        -0.007
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 1591,
+       "avg_shift_predicted": 0.041,
+       "avg_actual_vs_baseline": 0.038,
+       "share_above_own_baseline": 0.305,
+       "share_above_all_rows": 0.285,
+       "ci90": [
+        0.02,
+        0.057
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 1591,
+       "avg_shift_predicted": -0.063,
+       "avg_actual_vs_baseline": -0.032,
+       "share_above_own_baseline": 0.302,
+       "share_above_all_rows": 0.285,
+       "ci90": [
+        -0.05,
+        -0.015
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 1591,
+       "avg_shift_predicted": 0.072,
+       "avg_actual_vs_baseline": 0.096,
+       "share_above_own_baseline": 0.377,
+       "share_above_all_rows": 0.285,
+       "ci90": [
+        0.078,
+        0.115
+       ]
+      }
+     }
+    }
+   },
+   "holdout 2026": {
+    "player_games": 1616,
+    "games": 168,
+    "players": 230,
+    "baseline_logloss": 0.5633,
+    "mean_actual": 0.291,
+    "error_removed_vs_baseline_pct": {
+     "usage only": [
+      -0.7,
+      -1.28,
+      -0.14
+     ],
+     "+ raw defense vs position": [
+      0.27,
+      0.09,
+      0.46
+     ],
+     "+ adjusted defense vs position": [
+      0.33,
+      0.08,
+      0.57
+     ],
+     "+ role-level defense": [
+      0.26,
+      -0.02,
+      0.52
+     ],
+     "+ game line (alone)": [
+      1.11,
+      0.47,
+      1.77
+     ],
+     "+ who is out (alone)": [
+      0.04,
+      -0.44,
+      0.5
+     ],
+     "+ pass rush, pace, weather, rest (alone)": [
+      -0.12,
+      -0.5,
+      0.31
+     ],
+     "+ role level only (alone)": [
+      0.09,
+      -0.15,
+      0.32
+     ],
+     "full matchup (everything)": [
+      0.86,
+      0.15,
+      1.58
+     ],
+     "position level + game line + who is out": [
+      1.12,
+      0.47,
+      1.79
+     ],
+     "his own 10-game average, no model (reference)": [
+      -4.42,
+      -6.39,
+      -2.5
+     ]
+    },
+    "adjusted_defense_by_part_of_season": {
+     "weeks 1-6": [
+      0.23,
+      -0.11,
+      0.55
+     ],
+     "weeks 7+": [
+      0.45,
+      0.1,
+      0.81
+     ]
+    },
+    "direction": {
+     "+ adjusted defense vs position": {
+      "says less (lowest fifth)": {
+       "n": 324,
+       "avg_shift_predicted": -0.02,
+       "avg_actual_vs_baseline": -0.024,
+       "share_above_own_baseline": 0.259,
+       "share_above_all_rows": 0.291,
+       "ci90": [
+        -0.063,
+        0.015
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 324,
+       "avg_shift_predicted": 0.019,
+       "avg_actual_vs_baseline": 0.032,
+       "share_above_own_baseline": 0.33,
+       "share_above_all_rows": 0.291,
+       "ci90": [
+        -0.012,
+        0.073
+       ]
+      }
+     },
+     "+ game line (alone)": {
+      "says less (lowest fifth)": {
+       "n": 324,
+       "avg_shift_predicted": -0.058,
+       "avg_actual_vs_baseline": -0.071,
+       "share_above_own_baseline": 0.259,
+       "share_above_all_rows": 0.291,
+       "ci90": [
+        -0.109,
+        -0.033
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 324,
+       "avg_shift_predicted": 0.068,
+       "avg_actual_vs_baseline": 0.073,
+       "share_above_own_baseline": 0.401,
+       "share_above_all_rows": 0.291,
+       "ci90": [
+        0.035,
+        0.11
+       ]
+      }
+     },
+     "+ who is out (alone)": {
+      "says less (lowest fifth)": {
+       "n": 324,
+       "avg_shift_predicted": -0.044,
+       "avg_actual_vs_baseline": -0.013,
+       "share_above_own_baseline": 0.324,
+       "share_above_all_rows": 0.291,
+       "ci90": [
+        -0.055,
+        0.027
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 324,
+       "avg_shift_predicted": 0.041,
+       "avg_actual_vs_baseline": 0.034,
+       "share_above_own_baseline": 0.34,
+       "share_above_all_rows": 0.291,
+       "ci90": [
+        -0.003,
+        0.071
+       ]
+      }
+     },
+     "full matchup (everything)": {
+      "says less (lowest fifth)": {
+       "n": 324,
+       "avg_shift_predicted": -0.071,
+       "avg_actual_vs_baseline": -0.048,
+       "share_above_own_baseline": 0.299,
+       "share_above_all_rows": 0.291,
+       "ci90": [
+        -0.081,
+        -0.014
+       ]
+      },
+      "says more (highest fifth)": {
+       "n": 324,
+       "avg_shift_predicted": 0.069,
+       "avg_actual_vs_baseline": 0.089,
+       "share_above_own_baseline": 0.398,
+       "share_above_all_rows": 0.291,
+       "ci90": [
+        0.05,
+        0.125
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

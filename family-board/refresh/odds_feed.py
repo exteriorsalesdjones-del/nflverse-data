@@ -26,6 +26,8 @@ Rules
 * captured_at = the time of this pull (the price was posted at the book then). The book's own last-change time is
   kept as changed_at. The first price seen from a book this week is kept as open_american for line moves.
 * A failed pull keeps the previous prices and records the error; it never writes an empty file over good prices.
+* Player props: each pull also saves the main Over/Under line and both prices at FanDuel and DraftKings, with the
+  sharp books' fair chance, into odds_feed_history.json ("props"), for research. No extra requests. See PROP_MARKETS.
 """
 from __future__ import annotations
 
@@ -468,6 +470,119 @@ def load_catalog(api: Api) -> dict:
             "outcome": {(str(m.get("marketId")), str(o.get("outcomeId"))): o.get("outcomeName") for m in cat for o in (m.get("outcomes") or [])}}
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Player-prop line archive (research only: nothing in the app shows it). The per-game reply already carries every
+# book's player props, so this costs no extra request. For each player and stat it keeps the MAIN line at FanDuel and
+# DraftKings (the number a book prices on both sides; the one-sided "alternate" ladders are dropped), both prices, the
+# fair chance of the Over from the sharp books and exchanges at that same number, and the sharpest book's own main line.
+# It goes to odds_feed_history.json under "props": one row per week, game, player, stat and book, holding the first
+# pull ("open": l0, o0, u0, at0) and the last pull before kickoff ("close": l, o, u, at). Only games that have not
+# kicked off are pulled, so every saved price is a pregame price. With real lines, prices and times on file, a prop idea
+# can later be tested honestly (research/prop_factors.py tests the stats only, because no lines had been saved).
+PROP_MARKETS = {  # the feed's full-game market name -> short stat key (quarter and half props have other names)
+    "over under player receptions (incl. overtime)": "rec", "over under player receiving yards (incl. overtime)": "rec_yds",
+    "over under player rush yards (incl. overtime)": "rush_yds", "over under player rush attempts (incl. overtime)": "rush_att",
+    "over under player pass yards (incl. overtime)": "pass_yds", "over under player pass attempts (incl. overtime)": "pass_att",
+    "over under player pass completions (incl. overtime)": "pass_cmp", "over under player td passes (incl. overtime)": "pass_td"}
+PROP_REFS = {**SHARP, **TD_REFS}                  # two-sided quotes used for the fair chance, sharpest first
+PROP_CODE = {"fanduel": "FD", "draftkings": "DK"}
+
+
+def _am(dec: float) -> int:
+    return round((dec - 1) * 100) if dec >= 2 else round(-100 / (dec - 1))
+
+
+def prop_quotes(odds: dict, catalog: dict) -> dict:
+    """{(stat, feed player id): {"name": feed name, "lines": {number: {book slug: {"over": decimal, "under": decimal}}}}}
+    for the full-game Over/Under player props of every book in the reply."""
+    q = {}
+    for slug, book in (odds.get("bookmakerOdds") or {}).items():
+        slug = str(slug).lower()
+        if not isinstance(book, dict) or book.get("suspended"):
+            continue
+        for mid, market in (book.get("markets") or {}).items():
+            mid = str(mid); stat = PROP_MARKETS.get(str(catalog["market"].get(mid, "")).strip().lower())
+            if not stat:
+                continue
+            try:
+                line = float(catalog["handicap"].get(mid))
+            except (TypeError, ValueError):
+                continue
+            for oid, outcome in (market.get("outcomes") or {}).items():
+                side = str(catalog["outcome"].get((mid, str(oid)), "")).strip().lower()
+                if side not in ("over", "under"):
+                    continue
+                for pid, price in (outcome.get("players") or {}).items():
+                    if str(pid) == "0" or not isinstance(price, dict) or not price.get("active"):
+                        continue
+                    try:
+                        dec = float(price.get("price"))
+                    except (TypeError, ValueError):
+                        continue
+                    if not 1.0 < dec < 1000:
+                        continue
+                    e = q.setdefault((stat, str(pid)), {"name": price.get("playerName"), "lines": {}})
+                    e["name"] = e["name"] or price.get("playerName")
+                    e["lines"].setdefault(line, {}).setdefault(slug, {})[side] = dec
+    return q
+
+
+def _main_prop(lines: dict, slug: str):
+    """A book's main line for one player and stat: the number it prices on both sides; with several, the most even one."""
+    two = [(ln, v[slug]) for ln, v in lines.items() if len(v.get(slug) or {}) == 2]
+    return min(two, key=lambda t: (abs(1 / t[1]["over"] - 1 / t[1]["under"]), t[0])) if two else None
+
+
+def prop_lines(odds: dict, catalog: dict, game: dict, players, pulled_at: str) -> list[dict]:
+    """One game's main prop lines at FanDuel and DraftKings, as compact rows:
+    g game, p player, fid the feed's player id, id the app's player id (when the name matches a slate player), s stat,
+    b book (FD / DK), l line, o / u American prices of Over / Under, f fair chance of the Over at this number
+    (margin removed, mean of the fn references that price this same number on both sides), rb / rl / rf the sharpest
+    reference's own main line and its fair chance of the Over there, at the time of the pull."""
+    rows = []
+    for (stat, pid), e in sorted(prop_quotes(odds, catalog).items()):
+        ref = {}
+        for bk in PROP_REFS:
+            m = _main_prop(e["lines"], bk)
+            if m:
+                ref = {"rb": PROP_REFS[bk], "rl": m[0], "rf": round(devig([1 / m[1]["over"], 1 / m[1]["under"]])[0], 4)}; break
+        c = players.find(e["name"]) if players is not None else None
+        for bk, code in PROP_CODE.items():
+            m = _main_prop(e["lines"], bk)
+            if not m:
+                continue
+            ln, q = m
+            fair = [devig([1 / v[b]["over"], 1 / v[b]["under"]])[0] for b in PROP_REFS for v in [e["lines"][ln]] if len(v.get(b) or {}) == 2]
+            row = {"g": game["game_id"], "p": flip(e["name"]), "fid": pid, "id": (c or {}).get("gsis_id"), "s": stat, "b": code, "l": ln,
+                   "o": _am(q["over"]), "u": _am(q["under"]), "f": round(sum(fair) / len(fair), 4) if fair else None, "fn": len(fair), **ref, "at": pulled_at}
+            rows.append(row)
+    return rows
+
+
+def save_prop_lines(rows: list[dict], week) -> int:
+    """Merge one pull's main prop lines into odds_feed_history.json ("props"). The first pull of a row is kept as its
+    open; later pulls replace the current values, so the last pull before kickoff is the close."""
+    if not rows:
+        return 0
+    f = OUT / "odds_feed_history.json"
+    try:
+        hist = json.loads(f.read_text()) if f.exists() else {"rows": []}
+    except ValueError:
+        hist = {"rows": []}
+    props = hist.setdefault("props", []); by = {(r.get("w"), r["g"], r["fid"], r["s"], r["b"]): r for r in props}
+    for r in rows:
+        o = by.get((week, r["g"], r["fid"], r["s"], r["b"]))
+        if o is None:
+            o = {"w": week, **r}; props.append(o); by[(week, r["g"], r["fid"], r["s"], r["b"])] = o; continue
+        if "at0" not in o:
+            o.update(l0=o["l"], o0=o["o"], u0=o["u"], at0=o["at"])
+        for k in ("rb", "rl", "rf"):
+            o.pop(k, None)
+        o.update({k: v for k, v in r.items() if k not in ("g", "fid", "s", "b")})
+    tmp = OUT / "odds_feed_history.json.tmp"; tmp.write_text(json.dumps(hist, separators=(",", ":"))); tmp.replace(f)
+    return len(rows)
+
+
 def key_of(r: dict) -> str:
     return f"{r['gsis_id']}|{r['book']}|{r['market']}"
 
@@ -496,7 +611,7 @@ def pull(api: Api, games: list[dict], slate: dict, prev: dict | None, now: datet
     if TD_MARKET not in {str(v).strip().lower() for v in catalog["market"].values()}:
         raise FeedError("the market list has no 'Player To Score TD (incl. overtime)' market")
     fresh, unmatched, no_fixture, no_board, per_game, books_seen, failed = {}, [], [], [], {}, set(), []
-    fresh_ml = {}; fresh_gl = {}; fairs = {}; sharp_lines = dict((prev or {}).get("sharp_lines", {}))
+    fresh_ml = {}; fresh_gl = {}; fairs = {}; sharp_lines = dict((prev or {}).get("sharp_lines", {})); prop_rows = []
     for g in open_games:
         fx = next((f for f in fixtures if (match_fixture(f, [g]) or {}).get("game_id") == g["game_id"]), None)
         if not fx:
@@ -554,6 +669,10 @@ def pull(api: Api, games: list[dict], slate: dict, prev: dict | None, now: datet
                 hist.append(snap)
             m["history"] = hist[-40:]
             fresh_gl[(m["game_id"], m["book"])] = m
+        try:   # main player-prop lines for the research archive: same reply, no extra request
+            prop_rows += prop_lines(odds, catalog, g, Players(slate_by[g["game_id"]]), pulled_at)
+        except Exception:
+            pass
         rows, um, seen = td_rows(odds, catalog, g, Players(slate_by[g["game_id"]]), pulled_at, fair_td(odds, catalog))
         per_game[g["game_id"]] = len(rows); unmatched += [f"{g['game_id']}: {x}" for x in um]; books_seen |= seen
         for r in rows:
@@ -572,11 +691,11 @@ def pull(api: Api, games: list[dict], slate: dict, prev: dict | None, now: datet
         merged[k] = r
     ml = {k: m for k, m in old_ml.items() if m["game_id"] not in pulled_games}; ml.update(fresh_ml)
     out.update(rows=sorted(merged.values(), key=lambda r: (r["game_id"], r["player"], r["book"], r["market"])), unmatched=unmatched[:200],
-               kickoffs=kickoffs, sharp_lines=sharp_lines, _fair=fairs, _pulled=sorted(pulled_games), moneylines=sorted(ml.values(), key=lambda m: (m["game_id"], m["book"])),
+               kickoffs=kickoffs, sharp_lines=sharp_lines, _fair=fairs, _pulled=sorted(pulled_games), _prop_lines=prop_rows, moneylines=sorted(ml.values(), key=lambda m: (m["game_id"], m["book"])),
                game_lines=sorted(({k: m for k, m in old_gl.items() if m["game_id"] not in pulled_games} | fresh_gl).values(), key=lambda m: (m["game_id"], m["book"])),
                coverage={"games_open": len(open_games), "games_with_prices": sum(1 for n in per_game.values() if n), "prices": len(fresh),
                          "players": len({r["gsis_id"] for r in fresh.values()}), "moneylines": len(fresh_ml), "game_lines": len(fresh_gl), "books": sorted(books_seen),
-                         "no_fixture": no_fixture, "no_board": no_board, "failed": failed}, requests=api.calls)
+                         "no_fixture": no_fixture, "no_board": no_board, "failed": failed, "prop_lines": len(prop_rows)}, requests=api.calls)
     missing = sorted(set(BOOKS.values()) - books_seen)
     if failed and not per_game:   # every game's request failed: a failed pull (the caller keeps the previous prices)
         raise FeedError(failed[0])
@@ -833,6 +952,10 @@ def main(argv=None) -> int:
     doc["schedule"] = state
     doc["value_log"] = update_value_log(log, doc, games, datetime.now(timezone.utc))
     doc.pop("_fair", None); doc.pop("_pulled", None)
+    try:
+        save_prop_lines(doc.pop("_prop_lines", None) or [], doc.get("week"))
+    except Exception as e:   # the archive is for research: a problem with it never costs the prices
+        doc["coverage"]["prop_lines"] = 0; doc["prop_lines_error"] = type(e).__name__
     doc["coverage"]["with_fair_price"] = sum(1 for r in doc["rows"] if r.get("fair_p")) + sum(1 for m in doc["game_lines"] if (m.get("fair") or {}).get("spread"))
     write(doc)
     print("odds_feed:", json.dumps({"prices": len(doc["rows"]), "value_flags": len(doc["value_log"]), **doc["coverage"], "unmatched": len(doc["unmatched"]), "requests": doc["requests"], "note": doc.get("note")}))
