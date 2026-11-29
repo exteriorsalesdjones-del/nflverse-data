@@ -1051,7 +1051,7 @@ function FeedAdmin() {
             {S.feedKey && <Button size="large" variant="outlined" disabled={!!(S.refresh && S.refresh.busy)} onClick={manualRefresh}>{S.refresh && S.refresh.busy ? "Checking…" : "Pull prices now"}</Button>}
           </Stack>
           {S.refresh && S.refresh.msg && <Typography variant="body2" role="status">{S.refresh.msg}</Typography>}
-          <Typography variant="caption" color="text.secondary">Prices are pulled by the scheduled refresh (hourly at most), only for games that haven't kicked off, and count as fresh for {FB.PRICE_FRESH_MIN / 60} hours. Family uploads keep working alongside.</Typography>
+          <Typography variant="caption" color="text.secondary">Prices are pulled by the scheduled refresh once per kickoff slot, about an hour before it (3 times on a normal Sunday, once on Monday and Thursday), only for games that haven't kicked off, and count as fresh for {FB.PRICE_FRESH_MIN / 60} hours. Family uploads keep working alongside.</Typography>
         </>
       )}
     </Fold>

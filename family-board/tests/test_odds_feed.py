@@ -178,21 +178,34 @@ tmp = Path(tempfile.mkdtemp()); OF.OUT = tmp
 (tmp / "games.json").write_text(json.dumps(games)); (tmp / "slate.json").write_text(json.dumps(slate)); OF.write(doc2)
 kf = tmp / "key.json"; kf.write_text(json.dumps({"id": "oddspapi", "data": {"key": KEY, "saved_at": "x"}})); os.environ["ODDSPAPI_KEY_FILE"] = str(kf)
 check("the key is read from the document the admin page saves", OF.read_key() == KEY)
+# main() uses the real clock; pin the pull to the test's Saturday so these checks do not depend on today's date
+_real_pull = OF.pull; OF.pull = lambda api, games, slate, prev, now=None: _real_pull(api, games, slate, prev, NOW)
 real = OF.http_get; OF.http_get = make_get({}, fail=("fixtures", 500)); OF.Api.__init__.__defaults__ = (OF.http_get, OF.time.sleep)
 buf = io.StringIO()
 with contextlib.redirect_stdout(buf):
-    rc = OF.main(["pull"])
+    rc = OF.main(["pull", "--force"])   # a manual pull always runs; the scheduled one only near a kickoff slot
 saved = json.loads((tmp / "odds_feed.json").read_text())
 check("a failed pull keeps the previous prices, records the error and does not fail the refresh", rc == 0 and len(saved["rows"]) == 4 and saved["ok"] is False and saved["error"], saved.get("error", "")[:80])
 check("the key is in neither the saved file nor the printed output", KEY not in (tmp / "odds_feed.json").read_text() and KEY not in buf.getvalue())
 del os.environ["ODDSPAPI_KEY_FILE"]; buf = io.StringIO()
 with contextlib.redirect_stdout(buf):
-    rc = OF.main(["pull"])
+    rc = OF.main(["pull", "--force"])   # a manual pull always runs; the scheduled one only near a kickoff slot
 check("no key: nothing is pulled, nothing is changed, the refresh carries on", rc == 0 and "no key" in buf.getvalue() and json.loads((tmp / "odds_feed.json").read_text()) == saved)
 OF.archive({**doc2, "week": 10}, 11); OF.archive({**doc2, "week": 10}, 11); OF.archive({**doc2, "week": 11}, 11)
 hist = json.loads((tmp / "odds_feed_history.json").read_text())["rows"]
 check("when the week moves on, last week's final prices are archived once for grading", len(hist) == 4 and all(r["week"] == 10 for r in hist))
 check("the week's last game lines are archived too, once, with the moneyline", len(json.loads((tmp / "odds_feed_history.json").read_text())["games"]) == len(doc2["game_lines"]) and json.loads((tmp / "odds_feed_history.json").read_text())["games"][0]["week"] == 10, str(len(json.loads((tmp / "odds_feed_history.json").read_text())["games"])))
+# pull schedule: one pull per kickoff slot, about an hour before it (kickoffs within 45 minutes share a slot)
+from datetime import datetime as _dt
+_g = [{"game_id": "a", "week": 11, "kickoff_et": "2026-11-22T13:00"}, {"game_id": "b", "week": 11, "kickoff_et": "2026-11-22T13:00"},
+      {"game_id": "c", "week": 11, "kickoff_et": "2026-11-22T16:05"}, {"game_id": "d", "week": 11, "kickoff_et": "2026-11-22T16:25"},
+      {"game_id": "e", "week": 11, "kickoff_et": "2026-11-22T20:20"}, {"game_id": "x", "week": 12, "kickoff_et": "2026-11-26T12:30"}]
+_now = _dt.fromisoformat("2026-11-22T12:05").replace(tzinfo=OF.ET)
+_slots = OF.kickoff_slots(_g, {"week": 11}, None, _now)
+check("kickoff slots: 1:00, 4:05 (with 4:25) and 8:20 are three slots; another week's games are ignored", [x[0] for x in _slots] == ["2026-11-22T13:00", "2026-11-22T16:05", "2026-11-22T20:20"], str(_slots))
+check("the run about an hour before the first kickoff is the one that pulls", OF.due_slot(_slots, {})[0] == "2026-11-22T13:00")
+check("a slot already pulled is not pulled again, and the next slot is not due yet", OF.due_slot(_slots, {"2026-11-22T13:00": {"attempts": 1, "ok": True}}) is None)
+check("a failed slot gets one retry and then no more", OF.due_slot(_slots, {"2026-11-22T13:00": {"attempts": 1, "ok": False}})[0] == "2026-11-22T13:00" and OF.due_slot(_slots, {"2026-11-22T13:00": {"attempts": 2, "ok": False}}) is None)
 # a flexed game: the feed's kickoff is 3 h 25 min from the schedule's, still matched, and its time is recorded
 flexed = dict(FIX[0], startTime="2026-11-22T21:25:00.000Z")
 check("a flexed game (kickoff moved by hours) is still matched to its fixture", OF.match_fixture(flexed, games)["game_id"] == "2026_11_BUF_NYJ")

@@ -30,8 +30,19 @@ Artifact: https://claude.ai/artifact/6vni4HxfKfykT45J3F5SoD
    - Fetch the published `data/odds_feed.json` and, if it exists, `data/odds_feed_history.json` into `artifact/data/`
      first (opening prices for line moves, and last week's prices for grading, come from them).
    - `ODDSPAPI_KEY_FILE=$(find <keydir> -name oddspapi.json) python3 refresh/odds_feed.py pull`, then delete `<keydir>`.
-     It prints one line (`odds_feed: {...}` or `odds_feed FAILED (previous prices kept): ...`) and always exits 0: a
-     failed pull keeps the last prices and records the error for the Admin page. Needs api.oddspapi.io reachable.
+     It prints one line (`odds_feed: {...}`, `odds_feed: skipped ...` or `odds_feed FAILED (previous prices kept): ...`)
+     and always exits 0: a failed pull keeps the last prices and records the error for the Admin page. Needs
+     api.oddspapi.io reachable. Allow it up to 10 minutes: a failed pull close to kickoff waits 5 minutes and retries once.
+   - **Pull schedule (owner's rule): one pull per kickoff slot, about an hour before it.** The script decides, not the
+     job: run `pull` on every scheduled run exactly as before, and it contacts the feed only on the hourly run closest
+     to one hour before a slot's first kickoff (30-90 minutes before). Kickoffs within 45 minutes of each other share a
+     slot, so a normal week is 3 pulls on Sunday, 1 on Monday and 1 on Thursday; other game days get one per slot.
+     Every other run prints `odds_feed: skipped ...` and leaves the files unchanged: that is normal, not a failure, and
+     needs no notification. Never add `--force` on a scheduled run and never run the script twice to get prices.
+   - **Manual refresh requested from the app:** run `python3 refresh/odds_feed.py pull --force` instead (always pulls).
+   - A failed scheduled pull is retried once by the script (next hourly run, or inside the same run when the next one
+     would be after kickoff). When the printed line ends with `no more attempts, this slot has no fresh prices`,
+     notify the owner. A line ending `one retry on the next hourly run` needs no notification yet.
    - Publish `data/odds_feed.json` (and `data/odds_feed_history.json` when present) with the other data files.
    - Odds-only run (hourly job, outside a game window, when a slate game kicks off later the same day in Eastern
      time and a key is saved): fetch only `src/refresh/odds_feed.py.txt`, `data/games.json`, `data/slate.json`,
@@ -41,6 +52,7 @@ Artifact: https://claude.ai/artifact/6vni4HxfKfykT45J3F5SoD
      touchdown rows) and never shown as prices to bet. A price that beats fair by 1%+ with two references is logged in
      `value_log` inside `odds_feed.json`, followed to kickoff (closing line value) and graded from the final score.
    - ~2 requests plus one per game still to kick off, per pull. Only games that haven't kicked off are requested.
+     The slots tried are kept in `odds_feed.json` under `schedule`, so always fetch the published file before running.
 3. `python3 -m pytest -q tests` is not needed; run `node --test tests/lib.test.js`
    only when `artifact/lib.js` changed.
 4. Republish the data files to the artifact (same URL), with `files` mapping every

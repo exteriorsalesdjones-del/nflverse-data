@@ -5,8 +5,19 @@ Run by the scheduled refresh. The API key never goes into the page, a published 
   ODDSPAPI_KEY=<key>        an environment variable.
 With no key this exits 0 and leaves the previous odds_feed.json alone ("no key" is a normal state).
 
-  python3 refresh/odds_feed.py pull            # the scheduled step
+  python3 refresh/odds_feed.py pull            # the scheduled step: pulls only when a kickoff slot is due (see Schedule)
+  python3 refresh/odds_feed.py pull --force    # a manual refresh requested from the app: always pulls
   python3 refresh/odds_feed.py probe           # prints the SHAPE of real responses (no key, no prices) for checking
+
+Schedule (one pull per kickoff slot, to stay inside the feed's request allowance)
+* A slot is a group of this week's kickoffs that start within 45 minutes of the slot's first kickoff (4:05 and 4:25
+  share one). A normal week is 3 slots on Sunday, 1 on Monday, 1 on Thursday; any other game day gets its own slots.
+* `pull` runs from the hourly job. It contacts the feed only on the run closest to one hour before a slot's first
+  kickoff (30-90 minutes before; later, up to kickoff, if no run happened in that window). Every other run prints
+  "odds_feed: skipped ..." and changes nothing.
+* A failed pull is tried once more: on the next hourly run when that run is still before kickoff, otherwise after a
+  short wait inside the same run. After two failures the slot is given up ("no more attempts" in the printed line).
+* What was tried is kept in odds_feed.json under "schedule" (slot -> attempts, ok, at). `--force` ignores the schedule.
 
 Rules
 * Only the books in BOOKS (the ones the family can bet). Other books on the feed are ignored.
@@ -713,8 +724,49 @@ def shape(x, depth=0):
     return type(x).__name__
 
 
+SLOT_SPAN_MIN = 45        # kickoffs within this many minutes of a slot's first kickoff share its one pull
+PULL_EARLIEST_MIN = 90    # the hourly run that lands 30-90 minutes before the first kickoff is the one closest to an hour before
+RETRY_WAIT_S = float(os.environ.get("ODDS_RETRY_WAIT", "300"))
+
+
+def kickoff_slots(games: list[dict], slate: dict, prev: dict | None, now: datetime) -> list[tuple[str, float]]:
+    """This week's kickoff slots still ahead: (first kickoff "YYYY-MM-DDTHH:MM" Eastern, minutes until it), soonest first."""
+    feed_kick = (prev or {}).get("kickoffs") or {}
+    kicks = set()
+    for g in games:
+        if g.get("week") != slate.get("week"):
+            continue
+        try:
+            kicks.add(datetime.fromisoformat(feed_kick.get(g["game_id"]) or g["kickoff_et"]).replace(tzinfo=ET))
+        except (KeyError, TypeError, ValueError):
+            continue
+    slots: list[datetime] = []
+    for k in sorted(kicks):
+        if not slots or (k - slots[-1]).total_seconds() / 60 > SLOT_SPAN_MIN:
+            slots.append(k)
+    return [(k.strftime("%Y-%m-%dT%H:%M"), (k - now).total_seconds() / 60) for k in slots if k > now]
+
+
+def due_slot(slots: list[tuple[str, float]], state: dict) -> tuple[str, float] | None:
+    """The slot this run should pull for, or None. One pull per slot, plus one retry after a failure."""
+    for slot, mins in slots:
+        st = state.get(slot) or {}
+        if st.get("ok") or int(st.get("attempts") or 0) >= 2:
+            continue
+        if mins <= PULL_EARLIEST_MIN:
+            return slot, mins
+    return None
+
+
+def _clock(slot: str) -> str:
+    return datetime.fromisoformat(slot).strftime("%a %-I:%M %p ET")
+
+
 def main(argv=None) -> int:
-    cmd = (argv or sys.argv[1:] or ["pull"])[0]
+    args = list(argv or sys.argv[1:] or ["pull"])
+    force = "--force" in args or os.environ.get("ODDS_FORCE") == "1"
+    args = [a for a in args if a != "--force"] or ["pull"]
+    cmd = args[0]
     key = read_key()
     prev_f = OUT / "odds_feed.json"
     prev = json.loads(prev_f.read_text()) if prev_f.exists() else None
@@ -723,6 +775,19 @@ def main(argv=None) -> int:
     games = json.loads((OUT / "games.json").read_text()); slate = json.loads((OUT / "slate.json").read_text())
     api = Api(key)
     log = list((prev or {}).get("value_log") or [])     # the value tracker carries across weeks
+    now = datetime.now(timezone.utc)
+    if os.environ.get("ODDS_NOW"):                      # tests only
+        now = datetime.fromisoformat(os.environ["ODDS_NOW"]).astimezone(timezone.utc)
+    state = dict((prev or {}).get("schedule") or {})
+    state = {k: v for k, v in state.items() if k >= (now.astimezone(ET) - timedelta(days=8)).strftime("%Y-%m-%dT%H:%M")}
+    slot = None
+    if cmd == "pull":
+        slots = kickoff_slots(games, slate, prev, now.astimezone(ET))
+        slot = due_slot(slots, state)       # with --force: only so a forced pull inside the window counts as the slot's pull
+        if not slot and not force:
+            nxt = next(((s, m) for s, m in slots if not (state.get(s) or {}).get("ok") and int((state.get(s) or {}).get("attempts") or 0) < 2), None)
+            print("odds_feed: skipped (not a pull time; " + (f"next pull about an hour before the {_clock(nxt[0])} kickoff" if nxt else "no kickoff left to pull for this week") + ")")
+            return 0
     if cmd == "pull":
         archive(prev, slate.get("week"))
     try:
@@ -742,13 +807,30 @@ def main(argv=None) -> int:
                     if b in bo:
                         print(b, json.dumps(shape(bo[b]))[:1200])
             print("requests:", api.calls); return 0
-        doc = pull(api, games, slate, prev)
+        try:
+            doc = pull(api, games, slate, prev)
+        except FeedError:
+            # the one retry: the next hourly run does it when that run is still before kickoff; otherwise wait and retry now
+            st = (state.get(slot[0]) or {}) if slot else {}
+            if not slot or force or int(st.get("attempts") or 0) >= 1 or slot[1] - 60 >= 5:
+                raise
+            state[slot[0]] = {"attempts": 1, "ok": False, "at": now_iso()}
+            time.sleep(RETRY_WAIT_S)
+            doc = pull(api, games, slate, prev)
     except FeedError as e:
         msg = scrub(str(e), key)
         # keep the last good prices; record the failure so the Admin page can show it
         keep = prev if prev and prev.get("week") == slate.get("week") else {"source": "OddsPapi v4", "week": slate.get("week"), "rows": [], "pulled_at": None, "coverage": {}}
-        keep.update(ok=False, error=msg, failed_at=now_iso(), value_log=update_value_log(log, {}, games, datetime.now(timezone.utc))); write(keep)
-        print("odds_feed FAILED (previous prices kept):", msg); return 0
+        tail = ""
+        if slot and not force:
+            n = int((state.get(slot[0]) or {}).get("attempts") or 0) + 1
+            state[slot[0]] = {"attempts": n, "ok": False, "at": now_iso()}
+            tail = f" | {_clock(slot[0])} kickoff: " + ("no more attempts, this slot has no fresh prices" if n >= 2 else "one retry on the next hourly run")
+        keep.update(ok=False, error=msg, failed_at=now_iso(), schedule=state, value_log=update_value_log(log, {}, games, datetime.now(timezone.utc))); write(keep)
+        print("odds_feed FAILED (previous prices kept):", msg + tail); return 0
+    if slot:
+        state[slot[0]] = {"attempts": int((state.get(slot[0]) or {}).get("attempts") or 0) + 1, "ok": True, "at": now_iso()}
+    doc["schedule"] = state
     doc["value_log"] = update_value_log(log, doc, games, datetime.now(timezone.utc))
     doc.pop("_fair", None); doc.pop("_pulled", None)
     doc["coverage"]["with_fair_price"] = sum(1 for r in doc["rows"] if r.get("fair_p")) + sum(1 for m in doc["game_lines"] if (m.get("fair") or {}).get("spread"))
