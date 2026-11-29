@@ -15,7 +15,8 @@ const kick = (ms) => (ms ? FB.fmtEt(ms, {}) + " ET" : "time not in file");
 const stamp = (iso) => (iso ? FB.fmtEt(Date.parse(iso), { month: "short", day: "numeric" }) + " ET" : "—");
 const SITE = { dk: "DraftKings", fd: "FanDuel" };
 const KINDS = [["tournament", "Tournament (top-heavy prizes)"], ["double_up", "Double-up"], ["fifty_fifty", "50/50"], ["h2h", "Head-to-head"], ["winner_take_all", "Winner takes all"]];
-const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, result: null, entries: null, doc: null, over: {} };   // kept while you move between tabs
+const TYPE = { aggressive: ["Aggressive", "secondary"], balanced: ["Balanced", "primary"], ceiling: ["Highest ceiling", "warning"] };
+const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, goal: "mix", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, result: null, entries: null, doc: null, over: {} };   // kept while you move between tabs
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const readFile = (f) => f.text();
 
@@ -59,7 +60,7 @@ export function DfsView() {
 
   if (proj === undefined) return <Box sx={{ p: 2, color: "text.secondary" }}>Loading DFS data…</Box>;
   const model = (proj && proj.model) || {}; const noProj = !proj || !Object.keys(proj.players || {}).length;
-  const plan = Array.from({ length: U.n }, (_, i) => (i < Math.min(U.aggr, U.n) ? "aggressive" : "balanced"));
+  const plan = Array.from({ length: U.n }, (_, i) => (U.goal === "ceiling" ? "ceiling" : i < Math.min(U.aggr, U.n) ? "aggressive" : "balanced"));
   const myForContest = contest ? doc.lineups.filter((l) => l.cid === contest.id) : [];
   const room = contest ? DFS.entryRoom(contest, (+contest.have || 0), U.n) : null;
 
@@ -93,11 +94,12 @@ export function DfsView() {
       {slate && contest && rl && <ContestStep slate={slate} contest={contest} rl={rl} dk={dk} pool={pool} re={re} mine={myForContest.length} />}
 
       {slate && contest && rl && (
-        <Sec id="build" title="3. Build lineups" sub="Aggressive lineups chase a first-place score; balanced lineups aim to finish in the paid places more often. These are goals for the optimizer, not chances.">
+        <Sec id="build" title="3. Build lineups" sub="Aggressive lineups chase a first-place score; balanced lineups aim to finish in the paid places more often; highest-ceiling lineups are simply the ones with the best 85th-percentile total on simulated slates. These are goals for the optimizer, not chances.">
           <Stack direction="row" sx={{ gap: 2, flexWrap: "wrap", alignItems: "center" }}>
             <TextField select label="Lineups" value={U.n} onChange={(e) => { U.n = +e.target.value; U.aggr = U.n === 5 ? 3 : Math.min(U.aggr, U.n); if (U.n < 5 && U.aggr === 0) U.aggr = Math.ceil(U.n * 0.6); re(); }} sx={{ width: 110 }} slotProps={{ htmlInput: { "data-testid": "dfs-n" } }}>
               {[1, 2, 3, 4, 5].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}</TextField>
-            <TextField select label="Aggressive / balanced" value={Math.min(U.aggr, U.n)} onChange={(e) => { U.aggr = +e.target.value; re(); }} sx={{ minWidth: 210 }}>
+            <TextField select label="Goal" value={U.goal === "ceiling" ? "ceiling" : Math.min(U.aggr, U.n)} onChange={(e) => { if (e.target.value === "ceiling") U.goal = "ceiling"; else { U.goal = "mix"; U.aggr = +e.target.value; } U.result = null; re(); }} sx={{ minWidth: 230 }} slotProps={{ htmlInput: { "data-testid": "dfs-goal" } }}>
+              <MenuItem value="ceiling">Highest ceilings (all {U.n})</MenuItem>
               {Array.from({ length: U.n + 1 }, (_, a) => <MenuItem key={a} value={a}>{a} aggressive, {U.n - a} balanced</MenuItem>)}</TextField>
           </Stack>
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
@@ -277,7 +279,7 @@ function LineupCard({ lu, i, rl, children }) {
   return (
     <Box sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25, display: "grid", gap: 0.75 }} data-testid="dfs-lineup">
       <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
-        <Typography sx={{ fontWeight: 700 }}>Lineup {i + 1}</Typography>{lu.type && <Chip size="small" color={lu.type === "aggressive" ? "secondary" : "primary"} label={lu.type === "aggressive" ? "Aggressive" : "Balanced"} />}
+        <Typography sx={{ fontWeight: 700 }}>Lineup {i + 1}</Typography>{lu.type && TYPE[lu.type] && <Chip size="small" color={TYPE[lu.type][1]} label={TYPE[lu.type][0]} />}
         <Typography variant="body2" color="text.secondary">{money(lu.salary)} used · {money(unused)} left · projected {f1(lu.proj)}{lu.sim ? ` · floor ${f1(lu.sim.p15)} · ceiling ${f1(lu.sim.p85)}` : ""}</Typography>
       </Stack>
       <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", "& td, & th": { py: 0.5, pr: 1, textAlign: "left", verticalAlign: "top", fontSize: 14 }, "& th": { color: "text.secondary", fontWeight: 500 } }}>
@@ -314,6 +316,7 @@ function Results({ res, rl, pool, contest, slate, onSave, download, re, saved })
       {L.map((l, i) => <LineupCard key={l.key} lu={l} i={i} rl={rl} />)}
       <Box data-testid="dfs-set"><Typography variant="subtitle1" sx={{ fontWeight: 700 }}>The set as a whole</Typography>
         <Typography variant="body2">Entry cost: {money((+contest.fee || 0) * L.length)} ({L.length} × {money(contest.fee)}){contest.name ? ` in ${contest.name}` : ""}.</Typography>
+        {L.some((l) => l.type === "ceiling") && <Typography variant="body2">Ceilings (85th-percentile total on simulated slates): {L.map((l, i) => `L${i + 1} ${f1(l.sim.p85)}`).join(", ")}. For comparison, the highest-projection lineup's ceiling is {f1(res.reference.sim.p85)} (projection {f1(res.reference.proj)}).</Typography>}
         {A.proj != null && B.proj != null && <Typography variant="body2">Aggressive vs balanced (averages): projection {f1(A.proj)} vs {f1(B.proj)}; ceiling {f1(A.ceil)} vs {f1(B.ceil)}; beat the assumed cash line {pc(A.cash)} vs {pc(B.cash)}; reached the top slice {pc(A.top)} vs {pc(B.top)}.</Typography>}
         <Typography variant="body2" sx={{ mt: 0.5 }}><b>Player exposure:</b> {expo.filter((e) => e.count > 1).map((e) => `${e.name} ${e.count}/${L.length}`).join(", ") || "no player appears twice"}. {expo.filter((e) => e.count === 1).length} players appear once.</Typography>
         <Typography variant="body2"><b>Stacks:</b> {L.map((l, i) => `L${i + 1}: ${rl.single ? `${l.slots[0].player.name} ${rl.slots[0][0]}` : l.stack.label}`).join(" | ")}</Typography>
@@ -352,7 +355,7 @@ function Saved({ doc, persist, slate, pool, dk, setSlate, download, re }) {
             const locked = l.saved.slots.filter((x) => x.startMs && x.startMs <= now).length;
             return (<Box key={l.id} sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25, display: "grid", gap: 0.75 }} data-testid="dfs-saved-lineup">
               <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
-                <Typography sx={{ fontWeight: 700 }}>Lineup {i + 1}</Typography>{l.saved.type && <Chip size="small" label={l.saved.type === "aggressive" ? "Aggressive" : "Balanced"} color={l.saved.type === "aggressive" ? "secondary" : "primary"} />}
+                <Typography sx={{ fontWeight: 700 }}>Lineup {i + 1}</Typography>{l.saved.type && TYPE[l.saved.type] && <Chip size="small" label={TYPE[l.saved.type][0]} color={TYPE[l.saved.type][1]} />}
                 <Chip size="small" variant={l.entered ? "filled" : "outlined"} color={l.entered ? "success" : "default"} label={l.entered ? `Marked entered ${stamp(l.enteredAt)}` : "Saved in the app only"} />
                 {l.changedAt && <Chip size="small" color="warning" label={`Changed here ${stamp(l.changedAt)}: update it on the site`} />}
               </Stack>

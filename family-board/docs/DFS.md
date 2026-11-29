@@ -12,8 +12,11 @@ Built Nov 29 2026. Status: working locally and tested; **not pushed or published
 3. **Contest.** Pick an imported DraftKings contest or type the details: fee, field size, entries per person, prize
    structure, late swap, how many entries you already have. Uploading your entries file (DraftKings "DKEntries.csv" or
    FanDuel's entries template) counts your existing entries and lets the app fill new lineups into it.
-4. **Build.** Choose one to five lineups and the aggressive / balanced split (five defaults to 3 and 2), the value
-   emphasis, the risk, and the overlap and exposure limits.
+4. **Build.** Choose one to five lineups and the goal: an aggressive / balanced split (five defaults to 3 and 2) or
+   **Highest ceilings**, which picks the lineups whose own ceiling (the 85th percentile of the lineup's total on the
+   simulated slates, so players who score together count) is highest. Then the value emphasis, the risk, and the
+   overlap and exposure limits. The limits still apply to a highest-ceiling set, so it is five different lineups;
+   raise "most players two lineups share" to 8 and "most lineups one player is in" to 5 for the literal top five.
 5. **Lineups.** Each lineup shows spots, players, games, salaries, salary left, projection, floor, ceiling, its stack,
    why it was built that way, and its value plays with their upside and risk. The set shows cost, exposure, overlap,
    stacks, team spread and the difference between the aggressive and balanced lineups.

@@ -267,3 +267,19 @@ test("quarterbacks: the site's salaries decide who starts; a cheaper teammate th
   const up = D.buildPool(sl, stale, { source: "upload", uploaded: { rows: [{ id: "2", name: "Kyler Murray", team: "MIN", pos: "QB", proj: 15, floor: null, ceil: null, own: null }] } });
   assert.strictEqual(P(up, "Kyler Murray").proj, 15);
 });
+
+test("highest-ceiling option: five different valid lineups picked on the lineup's simulated ceiling alone", async () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), base = { rules: rl, contest: { kind: "tournament", field: 100000, fee: 20 }, sims: 500, candidates: 220, seed: 9 };
+  const hi = await D.generate(pool, M, { ...base, plan: ["ceiling", "ceiling", "ceiling", "ceiling", "ceiling"] }), mix = await D.generate(pool, M, { ...base, plan: ["aggressive", "aggressive", "aggressive", "balanced", "balanced"] });
+  assert.strictEqual(hi.lineups.length, 5); assert.ok(hi.lineups.every((l) => l.type === "ceiling")); assert.strictEqual(new Set(hi.lineups.map((l) => l.key)).size, 5);
+  hi.lineups.forEach((l) => { assert.deepStrictEqual(D.validateLineup(l, rl), []); assert.ok(l.salary <= 50000); assert.ok(Math.abs(l.ceil - l.sim.p85) < 1e-9, "the ceiling shown is the lineup's simulated 85th percentile"); });
+  const avg = (r) => r.lineups.reduce((s, l) => s + l.sim.p85, 0) / r.lineups.length;
+  assert.ok(avg(hi) > avg(mix), `the ceiling set's average ceiling (${avg(hi).toFixed(1)}) beats the aggressive/balanced set's (${avg(mix).toFixed(1)})`);
+  assert.ok(hi.lineups[0].sim.p85 >= hi.reference.sim.p85, "its best lineup has a ceiling at least as high as the highest-projection lineup's");
+  assert.ok(hi.lineups[0].sim.p85 >= Math.max(...hi.lineups.map((l) => l.sim.p85)) - 1e-9, "the first pick, made before any overlap limit applies, has the highest ceiling of the set");
+  const ov = D.overlap(hi.lineups); for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if (i !== j) assert.ok(ov[i][j] <= 6, "still five genuinely different lineups");
+  assert.match(D.explain(hi.lineups[0], rl).notes[0], /highest ceiling/);
+  // with the overlap and exposure limits opened right up, it is the literal top five by ceiling
+  const open = await D.generate(pool, M, { ...base, plan: ["ceiling", "ceiling", "ceiling", "ceiling", "ceiling"], maxShared: 8, maxExposure: 5 });
+  const c = open.lineups.map((l) => l.sim.p85); assert.ok(avg(open) >= avg(hi) - 1e-9); assert.strictEqual(new Set(open.lineups.map((l) => l.key)).size, 5); assert.ok(c[0] >= c[4]);
+});
