@@ -19,9 +19,9 @@ Rules for every run
 | 2 | Projections from sportsbook player props: method, and a test design using the feed's free history of finished games | |
 | 3 | Grade Week 12: projections vs results by position, floor/ceiling coverage, starters (when nflverse posts Week 12 stats) | |
 | 4 | Ownership: what drives it, free ways to estimate it, and whether any free realized-ownership data exists | |
-| 5 | Lineup-to-lineup diversity: shared players vs correlation of simulated scores (Hunter, Vielma, Zaman) | |
+| 5 | Lineup-to-lineup diversity: shared players vs correlation of simulated scores (Hunter, Vielma, Zaman) | partly done Nov 29 (run 1b): set-aware picking tested |
 | 6 | Stacking rules: QB + 1 or 2 teammates, bring-backs; effect on our simulated ceilings and on real past weeks | |
-| 7 | The assumed field: opponent-lineup models (Haugh and Singal's Dirichlet model) without real ownership | |
+| 7 | The assumed field: opponent-lineup models (Haugh and Singal's Dirichlet model) without real ownership | partly done Nov 29 (run 1b): field rebuilt to a realistic spread |
 | 8 | Historical salaries for a real backtest: free archives, what this environment can reach, and archiving our own each week | |
 | 9 | Small sets (1-5 lineups): single-entry, 3-max and 5-max strategy vs mass multi-entry | |
 | 10 | Showdown / single game: captain choice, duplication, kickers and defenses | |
@@ -39,7 +39,14 @@ Rules for every run
 |---|---|---|
 | Quarterback starter fix (traded players dropped; starters from DraftKings salaries) | Bug reproduced and fixed; regression tests | built, committed locally, **not published** |
 | "Highest ceilings" goal | Tests pass; ceilings 164 vs 157 for the default set on the Week 12 slate | built, committed locally, **not published** |
-| Use correlation of simulated lineup scores (not only shared players) to keep a set diverse | Method from Hunter, Vielma, Zaman; untested here | to test (#5) |
+| Report every number on simulated slates not used to build or choose the lineups | Numbers judged on the choosing slates were overstated (top-slice rate by about 0.6-0.7 points of roughly 3; ceilings by 0.1-1.9 points) | **built Nov 29**, local |
+| Realistic assumed field (own opinions and short lists; ignores your locks) | Old field had one player in 100% of its lineups and used 38 players; new one 37% and 105 | **built Nov 29**, local |
+| Keep the overlap and exposure limits by building strong lineups for each later spot | Limits were being loosened in 10 of 10 runs; now 0 of 10 | **built Nov 29**, local |
+| Default limits: share up to 6 of 9 and a player in up to 4 of 5 (single game: 4 of 6, 5 of 5) | Grid test on fresh slates, run 1b | **built Nov 29**, local |
+| Judge aggressive picks on what they add to the set | +0.2 to +0.8 points for "at least one in the top slice", not reliably above noise | kept (does no harm), not claimed as a gain |
+| Aggressive rule based on overshoot above the field's 95th percentile | No better than the current rule on fresh slates | **dropped** |
+| Spread exposure sit-outs evenly across the set | No reliable change in the weakest lineup | **dropped** |
+| Swap-search that climbs toward a higher lineup ceiling | Fresh-slate ceiling unchanged (161.4 vs 161.6); only the overstatement grew | **dropped** |
 | Optional stack rule for aggressive and ceiling builds | Top-10 Milly Maker lineups stack more than the field (one analysis); untested here | to test (#6) |
 | Blend sportsbook prop lines into projections | Widely claimed, not measured in what we found; testable with the feed's free history | to test (#2) |
 | Archive each week's salaries and our builds, and grade them after the games | No free salary + ownership history found; our own archive is the reliable route | to design (#8, #3) |
@@ -100,3 +107,64 @@ Read through search summaries only (this environment cannot open most sites dire
 - The cheapest real validation available to us is our own: archive each week's salaries and builds, then grade them.
 
 **Decision:** test more (items 2, 5, 6, 8 in the agenda carry the specific tests). Nothing adopted from this run.
+
+---
+
+## Run 1b — Sun Nov 29 2026, evening — testing our own lineup builder on fresh simulated slates
+Question: are the numbers the tool shows honest, and do its choices hold up on simulated slates that were not used to
+make them? Data: the real Week 12 DraftKings main slate and one Showdown slate with the app's Week 12 projections.
+Every comparison below is measured on 4,000 fresh slates, averaged over 8-12 random seeds. No web research this run.
+
+**1. The numbers were overstated.** A lineup chosen because it scored well on a set of simulated slates looks better
+on that set than it is. Measured: top-slice rate overstated by 0.6-0.7 points (of about 3), cash rate by 0.2-0.5
+points, ceiling by 0.1-1.9 points. *Adopted:* three separate sets of slates (build, choose, report).
+
+**2. The assumed field was not believable.** It was 80 near-copies of the best-projection lineup: one player was in
+100% of them and only 38 players were used. Real large contests top out around a quarter to a third (chalk is usually
+defined as over 20%; an example week had the top player at 25.7%:
+[NBC Sports](https://www.nbcsports.com/fantasy/football/news/week-4-dfs-draftkings-milly-maker-breakdown),
+[SI](https://www.si.com/onsi/fantasy/dfs/highest-projected-ownership-players-on-draftkings-in-week-4), read through
+search). *Adopted:* each field lineup now has its own opinion of every player (plus or minus 30%) and its own short
+list (ignores a random 60% of players; 25% on a single game). Result: most popular player in 37% of field lineups,
+105 players used. It also no longer copies your locks.
+Effect on the picks: aggressive lineups stopped fading the app's own best plays to "beat" a clone field: projection
+131 instead of 125 (best possible 132.8), ceiling 164 instead of 156.
+
+**3. The overlap and exposure limits were not really being kept.** A "too weak, loosen it" rule fired in 10 of 10 runs
+once the field was fixed. *Adopted:* after the first pick, extra candidates are built for each later spot under the
+limits; limits are now kept in 10 of 10 runs. Honest cost of the limits (main slate, 3 aggressive + 2 balanced):
+
+| Limits (shared / exposure of 5) | Any lineup in top slice | Any lineup cashes | Avg projection | Avg ceiling |
+|---|---|---|---|---|
+| 5 / 3 | 13.3% | 85.3% | 128.2 | 159.4 |
+| 6 / 4 (new default) | 13.8% | 84.9% | 129.9 | 161.3 |
+| 7 / 5 | 14.4% | 83.4% | 131.2 | 162.9 |
+
+Single game: 4 of 6 shared with no exposure cap was best on both measures (15.8% / 87.6%), now the default there.
+
+**4. The three goals differ much less than their names suggest (multi-game slate, five lineups of one kind):**
+
+| Goal | Projection | Floor | Ceiling | 95th pct | Cash rate | Top slice | Any in top slice |
+|---|---|---|---|---|---|---|---|
+| Aggressive | 128.9 | 104.1 | 160.3 | 179.0 | 38.3% | 3.38% | 14.3% |
+| Balanced | 130.3 | 105.6 | 161.7 | 180.3 | 40.0% | 3.33% | 13.9% |
+| Highest ceilings | 130.3 | 105.1 | 161.9 | 180.9 | 40.0% | 3.45% | 13.4% |
+
+On the single-game slate the aggressive goal does separate: top slice 3.65% vs 2.97% for balanced, any-in-top-slice
+17.1% vs 14.1%, at a cost of 3.4 points of cash rate.
+Reading: with no ownership data, the model's best tournament lineup is close to its best projection lineup with a
+stack. Aggressive lineups do stack more (0.95 quarterback teammates vs 0.57; a bring-back in 78% vs 60%). The honest
+conclusion is that **projection quality, not the goal setting, drives these lineups**, which points the rest of the
+week at projections and at grading real weeks (agenda 2, 3, 8).
+
+**5. Tried and dropped** (no gain on fresh slates): an aggressive rule based on overshoot above the field's 95th
+percentile; four times as many choosing slates (main slate 14.2% vs 14.3%; single game 17.8% vs 17.1%, about 1.6
+standard errors: not enough to pay for the extra wait); spreading exposure sit-outs evenly; a swap-search that climbs
+toward a higher lineup ceiling (ceiling on fresh slates 161.4 vs 161.6 without it; it only overfitted).
+
+**6. Bug found and fixed:** a locked player who is listed out was silently dropped from the simulation.
+
+**Decision:** adopt items 1-3 and the new defaults; keep set-aware aggressive picking as harmless; drop the rest.
+All of this is built and committed locally, not published. Limits of this run: one main slate and one single-game
+slate, one week; everything is inside our own simulation, so it shows the tool is more honest and more consistent,
+not that it wins more.

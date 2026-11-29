@@ -44,11 +44,18 @@ Built Nov 29 2026. Status: working locally and tested; **not pushed or published
   FanDuel points with that site's scoring.
 - **Floor and ceiling** are the 15th and 85th percentile of what past players projected in the same range actually
   scored (2023-2025), per position and site.
-- **Simulation.** 1,500 simulated slates; players in one game move together the way they did in past seasons
-  (quarterback with his receivers, a defense against the offense it faces).
-- **Aggressive** lineups are the ones that most often reach the top slice of an assumed field on those slates;
-  **balanced** lineups are the ones that most often beat that field's cash line. The assumed field is built from the
-  app's own projections, so these rates rank lineups against each other. They are not real odds and are labelled so.
+- **Simulation.** Three separate sets of simulated slates: 600 to build candidate lineups, 1,000 to choose among
+  them, 1,500 fresh ones to report on, so no number shown was used to make the choice. Players in one game move
+  together the way they did in past seasons (quarterback with his receivers, a defense against the offense it faces).
+- **The assumed field** is 150 other lineups built from the same projections, each with its own opinion of every
+  player and its own short list, so its most popular player is in about a third of lineups (as in real large
+  contests) and not in all of them. It ignores your locks. It is still an assumption: there is no ownership data.
+- **Aggressive** lineups are the ones that most often reach the top slice of that field, judged on what each adds to
+  the set; **balanced** lineups most often beat its cash line; **highest ceiling** lineups have the best
+  85th-percentile total. Tested on fresh slates (docs/DFS_RESEARCH_LOG.md, run 1b), the three differ only a little on
+  a multi-game slate and clearly on a single game. The rates rank lineups against each other; they are not real odds.
+- **Overlap and exposure limits** are kept by building strong lineups for each later spot (defaults: two lineups
+  share at most 6 of 9 players and a player is in at most 4 of 5; single game 4 of 6 with no exposure cap).
 - **Value play** = cheaper than most at the position AND a real projected role AND a ceiling that is high for the
   price. A low salary alone never qualifies.
 

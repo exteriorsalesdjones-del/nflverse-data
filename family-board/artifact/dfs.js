@@ -216,7 +216,7 @@
     for (i = 0; i < n; i++) for (j = 0; j <= i; j++) { s = C[i * n + j]; for (k = 0; k < j; k++) s -= L[i * n + k] * L[j * n + k];
       if (i === j) { if (s <= 1e-9) return null; L[i * n + i] = Math.sqrt(s); } else L[i * n + j] = s / L[j * n + j]; }
     return L; }
-  function simulate(pool, model, nSims, seed) { var P = pool.filter(function (p) { return p.proj !== null && p.curve && !p.out; }), n = P.length, sims = new Float32Array(n * nSims), r = rng(seed || 1), corr = (model && model.corr) || { same: {}, opp: {} }, games = {}, top = {};
+  function simulate(pool, model, nSims, seed, keep) { var P = pool.filter(function (p) { return p.proj !== null && p.curve && (!p.out || (keep && keep[p.id])); }), n = P.length, sims = new Float32Array(n * nSims), r = rng(seed || 1), corr = (model && model.corr) || { same: {}, opp: {} }, games = {}, top = {};
     P.forEach(function (p, i) { p._i = i; (games[p.game || p.team] = games[p.game || p.team] || []).push(p); if (p.pos === "WR" && (!top[p.team] || p.proj > top[p.team].proj)) top[p.team] = p; });
     var role = function (p) { return p.pos === "WR" && top[p.team] === p ? "WR1" : p.pos; }, look = function (a, b, same) { var x = role(a), y = role(b), t = same ? corr.same : corr.opp, v = t[x + "|" + y]; if (v === undefined) v = t[y + "|" + x]; return v || 0; };
     Object.keys(games).forEach(function (g) { var a = games[g], m = a.length, C = new Float64Array(m * m), L = null, f = 1, i, j, k, s, z = new Float64Array(m), tries = 0;
@@ -349,6 +349,19 @@
     return { qb: qb, mates: mates, pass: passM, back: back, label: !qb ? "No quarterback" : (qb.name + (passM.length ? " + " + passM.map(function (p) { return p.name; }).join(", ") : " (no stack)") + (back.length ? "; bring-back " + back.map(function (p) { return p.name; }).join(", ") : "")),
       key: qb ? qb.team + ":" + passM.length + ":" + (back.length ? 1 : 0) : "none", teamMax: Math.max.apply(null, Object.keys(byTeam).map(function (t) { return byTeam[t]; })) }; }
 
+  /* Each lineup against the assumed field on one set of simulated slates: its own score spread, how often it beats the
+     field's cash line and reaches its top slice, and on which slates (for judging lineups as a set). */
+  function evaluate(lineups, field, sim, paid, tail, cache) { var n = sim.n, F = field.length, fsort = cache && cache.fsort, s, i, out = [], hits = [], cashes = [];
+    if (!fsort) { var fs = field.map(function (l) { return scoreVec(l, sim); }); fsort = new Array(n);
+      for (s = 0; s < n; s++) { var col = new Float32Array(F); for (i = 0; i < F; i++) col[i] = fs[i][s]; fsort[s] = col.sort(); } if (cache) cache.fsort = fsort; }
+    lineups.forEach(function (lu) { var v = scoreVec(lu, sim), cash = 0, top1 = 0, top10 = 0, sum = 0, hit = new Uint8Array(n), ch = new Uint8Array(n);
+      for (s = 0; s < n; s++) { var c2 = fsort[s], lo = 0, hi = F, x = v[s]; while (lo < hi) { var md = (lo + hi) >> 1; if (c2[md] <= x) lo = md + 1; else hi = md; }
+        var pct = (F - lo) / F; if (pct < paid) { cash++; ch[s] = 1; } if (pct < tail) { top1++; hit[s] = 1; } if (pct < 0.1) top10++; sum += x; }
+      var sorted = Array.prototype.slice.call(v).sort(function (a, b) { return a - b; });
+      out.push({ mean: sum / n, p15: sorted[Math.floor(n * 0.15)], p50: sorted[Math.floor(n * 0.5)], p85: sorted[Math.floor(n * 0.85)], p95: sorted[Math.floor(n * 0.95)], cash: cash / n, top1: top1 / n, top10: top10 / n, tail: tail, paid: paid });
+      hits.push(hit); cashes.push(ch); });
+    return { metrics: out, hits: hits, cashes: cashes }; }
+
   /* Builds the candidate lineups, scores them on simulated slates against an ASSUMED field, and picks the set.
      settings: { rules, contest, plan: ["aggressive"|"balanced", ...], risk 0-1, valueEmphasis 0-1, maxShared, maxExposure (lineups),
                  locks: [id], cptLock: id, exclude: {id:1}, existing: [lineup keys], sims, candidates, seed, useOwnership }
@@ -358,7 +371,11 @@
     var locks = (settings.locks || []).map(function (id) { return byId[id]; }).filter(Boolean), cptLock = settings.cptLock ? byId[settings.cptLock] : null, exclude = Object.assign({}, settings.exclude || {});
     locks.concat(cptLock ? [cptLock] : []).forEach(function (p) { if (p.proj === null) { p.proj = 0; p.curve = p.curve || PROBS.map(function () { return 0; }); p.floor = 0; p.ceil = 0; warn.push(p.name + " is locked but has no projection: counted as 0 points."); } if (p.out) warn.push(p.name + " is locked but listed " + p.status + "."); });
     poolObj.players.forEach(function (p) { if (p.out && locks.indexOf(p) < 0 && p !== cptLock) exclude[p.id] = 1; });
-    var nS = settings.sims || 1500, sim = simulate(poolObj.players.filter(function (p) { return !p.out || locks.indexOf(p) >= 0 || p === cptLock; }), model, nS, settings.seed || 20261129), P = sim.players;
+    // Three separate sets of simulated slates, so no number is judged on the slates that produced it: one set to build
+    // candidates, one to choose among them, and a fresh one to report on. (A lineup picked because it scored well on
+    // some slates always looks better on those slates than it really is.)
+    var keep = {}; locks.forEach(function (p) { keep[p.id] = 1; }); if (cptLock) keep[cptLock.id] = 1;
+    var seed = settings.seed || 20261129, nG = settings.genSims || 600, nS = settings.sims || 1000, nR = settings.reportSims || 1500, simG = simulate(poolObj.players, model, nG, seed, keep), P = simG.players;
     if (P.length < rl.slots.length) return { error: "Only " + P.length + " players have a projection; the roster needs " + rl.slots.length + ".", warnings: warn };
     P.forEach(function (p, i) { p._v = i; });
     var st = { locked: locks.filter(function (p) { return p !== cptLock; }), lockedCpt: cptLock, exclude: exclude }, n = P.length, mean = new Float64Array(n), val = new Float64Array(n), r = rng((settings.seed || 7) + 99), cands = {}, order = [], i, s;
@@ -370,35 +387,42 @@
     var want = settings.candidates || (rl.single ? 260 : 420), tries = 0, maxTries = want * 3, blends = [0.25, 0.45, 0.65, 0.85], lastTick = Date.now();
     var wantCeil = (settings.plan || []).indexOf("ceiling") >= 0, cl = function (p) { return p.ceil === null || p.ceil === undefined ? p.proj : p.ceil; };
     if (wantCeil) { for (i = 0; i < n; i++) val[i] = cl(P[i]); add(solve(P, val, rl, st), "sim"); }
-    while (order.length < want && tries < maxTries) { s = Math.floor(r() * nS); var a = Math.min(0.95, Math.max(0.1, blends[tries % 4] * (0.5 + risk))), fieldLike = tries % 5 === 4;
-      for (i = 0; i < n; i++) { var x = (1 - a) * mean[i] + a * sim.sims[i * nS + s]; if (useOwn && !fieldLike && P[i].own !== null) x -= risk * 4 * P[i].own * (P[i].proj > 0 ? 1 : 0); val[i] = x; }
+    while (order.length < want && tries < maxTries) { s = Math.floor(r() * nG); var a = Math.min(0.95, Math.max(0.1, blends[tries % 4] * (0.5 + risk))), fieldLike = tries % 5 === 4;
+      for (i = 0; i < n; i++) { var x = (1 - a) * mean[i] + a * simG.sims[i * nG + s]; if (useOwn && !fieldLike && P[i].own !== null) x -= risk * 4 * P[i].own * (P[i].proj > 0 ? 1 : 0); val[i] = x; }
       if (fieldLike) for (i = 0; i < n; i++) val[i] = P[i].proj * (0.9 + 0.2 * r());
       else if (wantCeil && tries % 5 === 2) for (i = 0; i < n; i++) val[i] = cl(P[i]) * (0.8 + 0.4 * r());
-      else if (wantCeil && tries % 5 === 0) for (i = 0; i < n; i++) val[i] = 0.5 * cl(P[i]) + 0.5 * sim.sims[i * nS + s];
-      add(solve(P, val, rl, st), fieldLike ? "field" : "sim"); tries++;
+      else if (wantCeil && tries % 5 === 0) for (i = 0; i < n; i++) val[i] = 0.5 * cl(P[i]) + 0.5 * simG.sims[i * nG + s];
+      add(solve(P, val, rl, st), fieldLike ? "proj" : "sim"); tries++;
       if (Date.now() - lastTick > 40) { progress(0.1 + 0.6 * Math.min(1, order.length / want), "Building candidate lineups (" + order.length + ")"); await tick(); lastTick = Date.now(); } }
-    // ---- score every candidate on every simulated slate
-    progress(0.72, "Simulating " + nS + " slates"); await tick();
-    var C = order.length, sc = new Array(C), field = order.filter(function (l) { return l.tag !== "sim"; });
-    if (field.length < 40) field = order.slice(0, Math.max(40, Math.floor(C / 2)));
-    for (i = 0; i < C; i++) sc[i] = scoreVec(order[i], sim);
-    var fIdx = field.map(function (l) { return order.indexOf(l); }), F = fIdx.length, fsort = new Array(nS);
-    for (s = 0; s < nS; s++) { var col = new Float32Array(F); for (i = 0; i < F; i++) col[i] = sc[fIdx[i]][s]; fsort[s] = col.sort(); }
+    // ---- score every candidate on slates it was not built from
+    progress(0.72, "Simulating " + (nS + nR) + " more slates"); await tick();
+    // The assumed field: other people's lineups. Each one is built from the projections as seen by a different
+    // entrant: his own opinion of every player (noise) and his own short list (he simply does not consider a random
+    // share of the players). The share is set so the most popular player lands in roughly a third of lineups on a
+    // multi-game slate, as in real large contests, instead of in every lineup. It ignores your locks and exclusions.
+    var C = order.length, field = [], fKeys = {}, nF = settings.fieldSize || (rl.single ? 120 : 150), fNoise = settings.fieldNoise === undefined ? 0.3 : settings.fieldNoise,
+      fSkip = settings.fieldSkip === undefined ? (rl.single ? 0.25 : 0.6) : settings.fieldSkip, outEx = {}, ft = 0;
+    poolObj.players.forEach(function (p) { if (p.out) outEx[p.id] = 1; });
+    while (field.length < nF && ft++ < nF * 4) { var ex = Object.assign({}, outEx); for (i = 0; i < n; i++) { if (r() < fSkip) ex[P[i].id] = 1; val[i] = P[i].proj * (1 - fNoise + 2 * fNoise * r()); }
+      var fr = solve(P, val, rl, { locked: [], exclude: ex }); if (fr.error) continue; var fl = mkLineup(fr, rl); if (validateLineup(fl, rl).length || fKeys[fl.key]) continue; fKeys[fl.key] = 1; field.push(fl);
+      if (Date.now() - lastTick > 40) { await tick(); lastTick = Date.now(); } }
+    if (field.length < 30) field = field.concat(order.filter(function (l) { return l.tag !== "sim"; }).slice(0, 60));
     var contest = settings.contest || { kind: "tournament", field: 10000 }, paid = paidShare(contest), tail = Math.min(0.15, Math.max(0.01, 1 / Math.sqrt(Math.max(+contest.field || 1000, 2))));
-    for (i = 0; i < C; i++) { var lu = order[i], v2 = sc[i], cash = 0, top1 = 0, top10 = 0, sum = 0, sorted;
-      for (s = 0; s < nS; s++) { var col2 = fsort[s], lo2 = 0, hi2 = F, x2 = v2[s]; while (lo2 < hi2) { var md = (lo2 + hi2) >> 1; if (col2[md] <= x2) lo2 = md + 1; else hi2 = md; }
-        var pct = (F - lo2) / F; if (pct < paid) cash++; if (pct < tail) top1++; if (pct < 0.1) top10++; sum += x2; }
-      sorted = Array.prototype.slice.call(v2).sort(function (x, y) { return x - y; });
-      lu.sim = { mean: sum / nS, p15: sorted[Math.floor(nS * 0.15)], p50: sorted[Math.floor(nS * 0.5)], p85: sorted[Math.floor(nS * 0.85)], p95: sorted[Math.floor(nS * 0.95)], cash: cash / nS, top1: top1 / nS, top10: top10 / nS, tail: tail, paid: paid };
-      lu.floor = lu.sim.p15; lu.ceil = lu.sim.p85; lu.stack = stackOf(lu);
-      if (i % 60 === 59) { progress(0.75 + 0.2 * i / C, "Scoring lineups"); await tick(); } }
+    var simS = simulate(poolObj.players, model, nS, seed + 1, keep), fcS = {}, evS = evaluate(order, field, simS, paid, tail, fcS);
+    for (i = 0; i < C; i++) { order[i]._k = i; order[i].sim = evS.metrics[i]; order[i].floor = order[i].sim.p15; order[i].ceil = order[i].sim.p85; order[i].stack = stackOf(order[i]); }
+    progress(0.9, "Choosing the set"); await tick();
     // ---- choose the set jointly: best lineup for its job that still differs enough from the ones already chosen
-    var plan = settings.plan || ["aggressive"], nL = plan.length, maxShared = settings.maxShared || (rl.single ? 4 : 5), maxExp = settings.maxExposure || Math.max(1, Math.ceil(nL * (rl.single ? 0.8 : 0.6))), chosen = [], expo = {}, stackUse = {}, existing = {};
+    var plan = settings.plan || ["aggressive"], nL = plan.length, maxShared = settings.maxShared || (rl.single ? 4 : 6), maxExp = settings.maxExposure || Math.max(1, Math.ceil(nL * (rl.single ? 1 : 0.8))), chosen = [], expo = {}, stackUse = {}, existing = {};
     (settings.existing || []).forEach(function (k) { existing[k] = 1; });
     var lockIds = {}; locks.forEach(function (p) { lockIds[p.id] = 1; }); if (cptLock) lockIds[cptLock.id] = 1;
     var nLock = Object.keys(lockIds).length; if (maxShared < nLock) { warn.push("You locked " + nLock + " players, so lineups must share at least that many; the overlap limit was raised to " + Math.min(rl.slots.length - 1, nLock + 2) + "."); maxShared = Math.min(rl.slots.length - 1, nLock + 2); }
     var norm = function (key) { var lo = Infinity, hi = -Infinity; order.forEach(function (l) { lo = Math.min(lo, l.sim[key]); hi = Math.max(hi, l.sim[key]); }); return function (l) { return hi > lo ? (l.sim[key] - lo) / (hi - lo) : 0; }; };
-    var nTop = norm("top1"), nCash = norm("cash"), nT10 = norm("top10"), nMean = norm("mean"), nP95 = norm("p95"), nP85 = norm("p85"), top = contest.kind === "tournament" || contest.kind === "winner_take_all" || !contest.kind;
+    var tLo = Infinity, tHi = -Infinity; order.forEach(function (l) { tLo = Math.min(tLo, l.sim.top1); tHi = Math.max(tHi, l.sim.top1); });
+    var coverage = settings.coverage !== false, covered = new Uint8Array(nS), nCov = 0;
+    var added = function (l) { if (!nCov) return l.sim.top1; var h = evS.hits[l._k], c = 0; for (var q = 0; q < nS; q++) if (h[q] && !covered[q]) c++; return c / nS; };
+    var nTop, nCash, nT10, nMean, nP95, nP85, renorm = function () { tLo = Infinity; tHi = -Infinity; order.forEach(function (l) { tLo = Math.min(tLo, l.sim.top1); tHi = Math.max(tHi, l.sim.top1); });
+      nTop = norm("top1"); nCash = norm("cash"); nT10 = norm("top10"); nMean = norm("mean"); nP95 = norm("p95"); nP85 = norm("p85"); }; renorm();
+    var top = contest.kind === "tournament" || contest.kind === "winner_take_all" || !contest.kind;
     var tgtShared = settings.targetShared === undefined ? (rl.single ? 2.5 : 3.5) : settings.targetShared;
     // aggressive: how often it lands in the top slice of the assumed field (the slice that holds most of a top-heavy
     // prize pool), with the 95th-percentile score and the projection as tie-breakers. balanced: how often it beats the
@@ -406,34 +430,54 @@
     // ceiling: the lineup's own ceiling, i.e. the 85th percentile of its total on the simulated slates (players who
     // score together count; simply adding up nine player ceilings would overstate it). Nothing else is weighed.
     var score = function (l, type) { return type === "ceiling" ? 0.9 * nP85(l) + 0.1 * nP95(l) : type === "aggressive" ? (top ? 0.5 * nTop(l) + 0.2 * nT10(l) : 0.3 * nTop(l) + 0.4 * nT10(l)) + 0.15 * nP95(l) + 0.15 * nMean(l) : 0.55 * nCash(l) + 0.3 * nMean(l) + 0.15 * nT10(l); };
+    // An aggressive pick is judged on what it adds: the share of slates where it reaches the top slice and no lineup
+    // already chosen does. Five lineups that all need the same game to go off add little to each other.
+    var scoreIn = function (l, type) { if (type !== "aggressive" || !coverage || !nCov) return score(l, type); var m = tHi > tLo ? (added(l) - tLo) / (tHi - tLo) : 0;
+      return (top ? 0.5 * m + 0.2 * nT10(l) : 0.3 * m + 0.4 * nT10(l)) + 0.15 * nP95(l) + 0.15 * nMean(l); };
     var shared = function (a, b) { var ids = {}, c = 0; a.slots.forEach(function (x) { ids[x.player.id] = 1; }); b.slots.forEach(function (x) { if (ids[x.player.id]) c++; }); return c; };
     // pick in turns (aggressive, balanced, aggressive, ...) so neither kind is left with the scraps; shown in plan order
     var turn = [], ai = [], bi2 = []; plan.forEach(function (t, k) { (t === "balanced" ? bi2 : ai).push(k); }); while (ai.length || bi2.length) { if (ai.length) turn.push(ai.shift()); if (bi2.length) turn.push(bi2.shift()); }
     var slotOf = [], loosened = false;
-    for (var k = 0; k < nL; k++) { var type = plan[turn[k]], relax = 0, pick = null, bestFree = -Infinity;
-      order.forEach(function (l) { if (!l.picked && !existing[l.key]) bestFree = Math.max(bestFree, score(l, type)); });
+    // After the first pick, more candidates are built FOR the next spot: the best lineups that respect your overlap
+    // and exposure limits against what is already chosen (players at their exposure limit are left out, and a random
+    // part of each chosen lineup is left out). The limits are then met by strong lineups, not by whatever is left over.
+    var grow = function (type) { var ex0 = Object.assign({}, exclude), made = [], t2 = 0, wantN = settings.extra === undefined ? 36 : settings.extra, pDrop = Math.min(0.9, 1 - maxShared / rl.slots.length + 0.12);
+      Object.keys(expo).forEach(function (id) { if (expo[id] >= maxExp && !lockIds[id]) ex0[id] = 1; });
+      while (made.length < wantN && t2++ < wantN * 3) { var ex = Object.assign({}, ex0), sG = Math.floor(r() * nG), q3;
+        chosen.forEach(function (c) { c.slots.forEach(function (x) { if (!lockIds[x.player.id] && r() < pDrop) ex[x.player.id] = 1; }); });
+        for (q3 = 0; q3 < n; q3++) val[q3] = type === "ceiling" ? cl(P[q3]) * (0.85 + 0.3 * r()) : type === "balanced" ? mean[q3] * (0.93 + 0.14 * r()) : 0.5 * mean[q3] + 0.5 * simG.sims[q3 * nG + sG];
+        var r2 = solve(P, val, rl, { locked: st.locked, lockedCpt: st.lockedCpt, exclude: ex }); if (r2.error) continue; var l2 = mkLineup(r2, rl); if (validateLineup(l2, rl).length || cands[l2.key]) continue; l2.tag = "sim"; cands[l2.key] = l2; made.push(l2); }
+      if (!made.length) return; var e2 = evaluate(made, field, simS, paid, tail, fcS);
+      made.forEach(function (l, j) { l._k = order.length; order.push(l); evS.metrics.push(e2.metrics[j]); evS.hits.push(e2.hits[j]); evS.cashes.push(e2.cashes[j]); l.sim = e2.metrics[j]; l.floor = l.sim.p15; l.ceil = l.sim.p85; l.stack = stackOf(l); }); renorm(); };
+    for (var k = 0; k < nL; k++) { var type = plan[turn[k]], relax = 0, pick = null;
+      if (chosen.length && settings.extra !== 0) { grow(type); if (Date.now() - lastTick > 40) { await tick(); lastTick = Date.now(); } }
       while (relax <= rl.slots.length) { var bestS = -Infinity; pick = null;
         order.forEach(function (l) { if (l.picked || existing[l.key]) return; var ok = true, j;
           for (j = 0; j < chosen.length && ok; j++) if (shared(l, chosen[j]) > maxShared + relax) ok = false;
           if (ok) l.slots.forEach(function (x) { if (!lockIds[x.player.id] && (expo[x.player.id] || 0) >= maxExp + relax) ok = false; });
           if (ok && !rl.single && l.stack.qb && (stackUse[l.stack.qb.id] || 0) >= Math.max(1, Math.ceil(nL / 2)) + relax && !lockIds[l.stack.qb.id]) ok = false;
           if (ok && rl.single && (stackUse["C" + l.slots[0].player.id] || 0) >= Math.max(1, Math.ceil(nL / 2)) + relax && !(cptLock)) ok = false;
-          if (!ok) return; var sc2 = score(l, type);
-          if (chosen.length && type !== "ceiling") { var avg = 0; for (j = 0; j < chosen.length; j++) avg += shared(l, chosen[j]); sc2 -= 0.07 * Math.abs(avg / chosen.length - tgtShared); }   // share the strong plays, vary the rest
+          if (!ok) return; var sc2 = scoreIn(l, type);
+          if (chosen.length && type !== "ceiling" && !(coverage && type === "aggressive")) { var avg = 0; for (j = 0; j < chosen.length; j++) avg += shared(l, chosen[j]); sc2 -= 0.07 * Math.abs(avg / chosen.length - tgtShared); }   // share the strong plays, vary the rest
           if (sc2 > bestS) { bestS = sc2; pick = l; } });
-        // a pick far worse than the best lineup still available means the limits, not the slate, are choosing: loosen them
-        if (pick && (relax >= rl.slots.length || score(pick, type) >= 0.8 * bestFree - 0.02)) break;
-        relax++; }
+        if (pick) break;
+        relax++; }   // only when nothing at all fits the limits are they loosened, one step at a time
       if (!pick) { warn.push("Only " + chosen.length + " different lineup" + (chosen.length === 1 ? "" : "s") + " could be built from this slate with these locks and exclusions."); break; }
       if (relax > 0) loosened = true;
-      pick.picked = true; pick.type = type; chosen.push(pick); slotOf.push(turn[k]); pick.slots.forEach(function (x) { expo[x.player.id] = (expo[x.player.id] || 0) + 1; });
+      pick.picked = true; pick.type = type; chosen.push(pick); slotOf.push(turn[k]); var hk = evS.hits[pick._k]; for (var q2 = 0; q2 < nS; q2++) if (hk[q2]) covered[q2] = 1; nCov++; pick.slots.forEach(function (x) { expo[x.player.id] = (expo[x.player.id] || 0) + 1; });
       if (pick.stack.qb) stackUse[pick.stack.qb.id] = (stackUse[pick.stack.qb.id] || 0) + 1; if (rl.single) stackUse["C" + pick.slots[0].player.id] = (stackUse["C" + pick.slots[0].player.id] || 0) + 1; }
     order.forEach(function (l) { delete l.picked; });
-    if (loosened) warn.push("The overlap or exposure limits were loosened for at least one lineup: with this slate" + (nLock ? " and your locks" : "") + " the strict limits would have forced clearly weaker lineups.");
+    if (loosened) warn.push("The overlap or exposure limits were loosened for at least one lineup: with this slate" + (nLock ? " and your locks" : "") + " no lineup fits them as set.");
     chosen = chosen.map(function (l, i) { return [slotOf[i], l]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
+    // ---- report on fresh slates: the numbers shown were not used to build or choose anything
+    var rp = evaluate(chosen.concat([order[0]]), field, simulate(poolObj.players, model, nR, seed + 2, keep), paid, tail), anyTop = 0, anyCash = 0;
+    chosen.forEach(function (l, j) { l.simChosenOn = l.sim; l.sim = rp.metrics[j]; l.floor = l.sim.p15; l.ceil = l.sim.p85; });
+    for (s = 0; s < nR; s++) { var t1 = 0, c1 = 0; for (i = 0; i < chosen.length; i++) { if (rp.hits[i][s]) t1 = 1; if (rp.cashes[i][s]) c1 = 1; } anyTop += t1; anyCash += c1; }
+    var reference = Object.assign({}, order[0], { sim: rp.metrics[chosen.length] }); reference.ceil = reference.sim.p85; reference.floor = reference.sim.p15;
     progress(1, "Done");
-    return { lineups: chosen, warnings: warn, candidates: C, sims: nS, ms: Date.now() - t0, fieldNote: "Finish chances compare each lineup with " + field.length + " projection-built lineups on " + nS + " simulated slates. That field is an assumption" + (useOwn ? " (your ownership file steers lineups away from popular players but does not build the field)" : " (no ownership data)") + ", so treat them as a way to rank lineups, not as real odds.",
-      reference: order[0] }; }
+    return { lineups: chosen, warnings: warn, candidates: order.length, sims: nG + nS + nR, reportSims: nR, ms: Date.now() - t0, set: { anyTop: anyTop / nR, anyCash: anyCash / nR, tail: tail, paid: paid },
+      fieldNote: "Finish rates, floors and ceilings are measured on " + nR + " simulated slates that were NOT used to build or choose the lineups, against an assumed field of " + field.length + " other lineups built from the same projections with their own opinions and short lists. That field is an assumption" + (useOwn ? " (your ownership file steers lineups away from popular players but does not build the field)" : " (no ownership data)") + ", so treat them as a way to rank lineups, not as real odds.",
+      reference: reference, fieldLineups: settings.debugField ? field : undefined }; }
 
   /* ------------------------------------------------------------------------------------------ the set as a whole */
   function exposure(lineups) { var m = {}, n = lineups.length; lineups.forEach(function (l, i) { l.slots.forEach(function (x) { var p = x.player, e = m[p.id] = m[p.id] || { id: p.id, name: p.name, pos: p.pos, team: p.team, count: 0, captain: 0, lineups: [] }; e.count++; if (x.captain) e.captain++; e.lineups.push(i + 1); }); });

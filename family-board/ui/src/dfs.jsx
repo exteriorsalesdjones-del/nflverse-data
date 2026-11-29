@@ -109,9 +109,9 @@ export function DfsView() {
               <Slider aria-labelledby="dfs-risk-l" value={U.risk} min={0} max={1} step={0.1} onChange={(e, v) => { U.risk = v; re(); }} /><Est>Higher risk builds more lineups around boom outcomes and stacks instead of the steady projection.</Est></Box>
           </Box>
           <Stack direction="row" sx={{ gap: 2, flexWrap: "wrap" }}>
-            <TextField select label="Most players two lineups share" value={U.maxShared || (rl.single ? 4 : 5)} onChange={(e) => { U.maxShared = +e.target.value; re(); }} sx={{ minWidth: 230 }}>
+            <TextField select label="Most players two lineups share" value={U.maxShared || (rl.single ? 4 : 6)} onChange={(e) => { U.maxShared = +e.target.value; re(); }} sx={{ minWidth: 230 }}>
               {Array.from({ length: rl.slots.length - 1 }, (_, i) => i + 1).map((n) => <MenuItem key={n} value={n}>{n} of {rl.slots.length}</MenuItem>)}</TextField>
-            <TextField select label="Most lineups one player is in" value={U.maxExp || Math.max(1, Math.ceil(U.n * (rl.single ? 0.8 : 0.6)))} onChange={(e) => { U.maxExp = +e.target.value; re(); }} sx={{ minWidth: 230 }}>
+            <TextField select label="Most lineups one player is in" value={U.maxExp || Math.max(1, Math.ceil(U.n * (rl.single ? 1 : 0.8)))} onChange={(e) => { U.maxExp = +e.target.value; re(); }} sx={{ minWidth: 230 }}>
               {Array.from({ length: U.n }, (_, i) => i + 1).map((n) => <MenuItem key={n} value={n}>{n} of {U.n}</MenuItem>)}</TextField>
           </Stack>
           {room && room.message && <Alert severity={room.ok ? "info" : "error"} sx={{ borderRadius: 2 }} data-testid="dfs-room">{room.message}</Alert>}
@@ -309,7 +309,7 @@ function Results({ res, rl, pool, contest, slate, onSave, download, re, saved })
     const out = DFS.exportEntries(ef, assign, rl); download(`${slate.site === "dk" ? "DKEntries" : "FanDuel-entries"}-updated.csv`, out.text); toast(`${out.changed} entr${out.changed === 1 ? "y" : "ies"} filled in the file. Upload it on ${SITE[slate.site]} to make the change real.`); };
   const warn = res.warnings || [];
   return (
-    <Sec id="results" title="4. Lineups" sub={`${L.length} of ${U.n} built from ${res.candidates} candidates on ${res.sims} simulated slates in ${(res.ms / 1000).toFixed(1)} s.`}>
+    <Sec id="results" title="4. Lineups" sub={`${L.length} of ${U.n} built from ${res.candidates} candidates in ${(res.ms / 1000).toFixed(1)} s. The numbers shown come from ${res.reportSims} simulated slates that were not used to build or choose the lineups.`}>
       {L.length < U.n && <Alert severity="warning" sx={{ borderRadius: 2 }}>Only {L.length} of the {U.n} lineups you asked for could be built.</Alert>}
       {warn.map((w, i) => <Alert key={i} severity="warning" sx={{ borderRadius: 2 }}>{w}</Alert>)}
       <Est>{res.fieldNote}</Est>
@@ -318,6 +318,7 @@ function Results({ res, rl, pool, contest, slate, onSave, download, re, saved })
         <Typography variant="body2">Entry cost: {money((+contest.fee || 0) * L.length)} ({L.length} × {money(contest.fee)}){contest.name ? ` in ${contest.name}` : ""}.</Typography>
         {L.some((l) => l.type === "ceiling") && <Typography variant="body2">Ceilings (85th-percentile total on simulated slates): {L.map((l, i) => `L${i + 1} ${f1(l.sim.p85)}`).join(", ")}. For comparison, the highest-projection lineup's ceiling is {f1(res.reference.sim.p85)} (projection {f1(res.reference.proj)}).</Typography>}
         {A.proj != null && B.proj != null && <Typography variant="body2">Aggressive vs balanced (averages): projection {f1(A.proj)} vs {f1(B.proj)}; ceiling {f1(A.ceil)} vs {f1(B.ceil)}; beat the assumed cash line {pc(A.cash)} vs {pc(B.cash)}; reached the top slice {pc(A.top)} vs {pc(B.top)}.</Typography>}
+        {res.set && L.length > 1 && <Typography variant="body2">As a set, on the simulated slates: at least one lineup beat the assumed cash line on {pc(res.set.anyCash)} of them, and at least one reached the top {pc(res.set.tail)} on {pc(res.set.anyTop)}. Unvalidated, like the single-lineup rates.</Typography>}
         <Typography variant="body2" sx={{ mt: 0.5 }}><b>Player exposure:</b> {expo.filter((e) => e.count > 1).map((e) => `${e.name} ${e.count}/${L.length}`).join(", ") || "no player appears twice"}. {expo.filter((e) => e.count === 1).length} players appear once.</Typography>
         <Typography variant="body2"><b>Stacks:</b> {L.map((l, i) => `L${i + 1}: ${rl.single ? `${l.slots[0].player.name} ${rl.slots[0][0]}` : l.stack.label}`).join(" | ")}</Typography>
         <Typography variant="body2"><b>Teams:</b> {teams.slice(0, 8).map((t) => `${t.team} ${t.players} spots in ${t.lineups} lineup${t.lineups > 1 ? "s" : ""}`).join(", ")}</Typography>

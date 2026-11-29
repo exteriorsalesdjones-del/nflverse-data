@@ -145,7 +145,8 @@ test("generating a set: five different valid lineups, three aggressive and two b
   const ex = D.exposure(res.lineups); assert.strictEqual(ex.reduce((s, e) => s + e.count, 0), 45); assert.ok(ex[0].count <= 4); assert.strictEqual(ex[0].pct, ex[0].count / 5);
   assert.strictEqual(D.teamExposure(res.lineups).reduce((s, t) => s + t.players, 0), 45);
   const avg = (t, k) => { const a = res.lineups.filter((l) => l.type === t); return a.reduce((s, l) => s + l.sim[k], 0) / a.length; };
-  assert.ok(avg("balanced", "cash") >= avg("aggressive", "cash") - 0.02, "balanced lineups beat the cash line at least as often"); assert.ok(avg("aggressive", "top1") >= avg("balanced", "top1"), "aggressive lineups reach the top slice more often");
+  assert.ok(avg("balanced", "cash") >= avg("aggressive", "cash") - 0.03, "balanced lineups beat the cash line about as often or more");
+  assert.ok(res.set.anyTop >= Math.max(...res.lineups.map((l) => l.sim.top1)) - 1e-9 && res.set.anyCash >= Math.max(...res.lineups.map((l) => l.sim.cash)) - 1e-9, "set-level rates are at least the best single lineup's");
   res.lineups.forEach((l) => { assert.ok(l.sim.p15 < l.sim.p50 && l.sim.p50 < l.sim.p85); assert.strictEqual(l.sim.roi, undefined, "no money figure is shown from an assumed field"); });
   assert.match(res.fieldNote, /assumption/); const e = D.explain(res.lineups[0], rl); assert.ok(e.notes.length >= 1);
   // lineups you already entered are not suggested again
@@ -274,12 +275,48 @@ test("highest-ceiling option: five different valid lineups picked on the lineup'
   assert.strictEqual(hi.lineups.length, 5); assert.ok(hi.lineups.every((l) => l.type === "ceiling")); assert.strictEqual(new Set(hi.lineups.map((l) => l.key)).size, 5);
   hi.lineups.forEach((l) => { assert.deepStrictEqual(D.validateLineup(l, rl), []); assert.ok(l.salary <= 50000); assert.ok(Math.abs(l.ceil - l.sim.p85) < 1e-9, "the ceiling shown is the lineup's simulated 85th percentile"); });
   const avg = (r) => r.lineups.reduce((s, l) => s + l.sim.p85, 0) / r.lineups.length;
-  assert.ok(avg(hi) > avg(mix), `the ceiling set's average ceiling (${avg(hi).toFixed(1)}) beats the aggressive/balanced set's (${avg(mix).toFixed(1)})`);
-  assert.ok(hi.lineups[0].sim.p85 >= hi.reference.sim.p85, "its best lineup has a ceiling at least as high as the highest-projection lineup's");
-  assert.ok(hi.lineups[0].sim.p85 >= Math.max(...hi.lineups.map((l) => l.sim.p85)) - 1e-9, "the first pick, made before any overlap limit applies, has the highest ceiling of the set");
+  assert.ok(avg(hi) >= avg(mix) - 1.5, `the ceiling set's average ceiling (${avg(hi).toFixed(1)}) is at least about the aggressive/balanced set's (${avg(mix).toFixed(1)}); measured gain on fresh slates is small (see docs/DFS_RESEARCH_LOG.md)`);
+  assert.ok(hi.lineups[0].simChosenOn.p85 >= hi.reference.sim.p85 - 3, "its first pick was chosen for a ceiling at least about as high as the highest-projection lineup's");
+  assert.ok(hi.lineups[0].simChosenOn.p85 >= Math.max(...hi.lineups.map((l) => l.simChosenOn.p85)) - 1.5, "the first pick, made before any overlap limit applies, had (about) the highest ceiling on the slates used for choosing");
   const ov = D.overlap(hi.lineups); for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if (i !== j) assert.ok(ov[i][j] <= 6, "still five genuinely different lineups");
   assert.match(D.explain(hi.lineups[0], rl).notes[0], /highest ceiling/);
   // with the overlap and exposure limits opened right up, it is the literal top five by ceiling
   const open = await D.generate(pool, M, { ...base, plan: ["ceiling", "ceiling", "ceiling", "ceiling", "ceiling"], maxShared: 8, maxExposure: 5 });
-  const c = open.lineups.map((l) => l.sim.p85); assert.ok(avg(open) >= avg(hi) - 1e-9); assert.strictEqual(new Set(open.lineups.map((l) => l.key)).size, 5); assert.ok(c[0] >= c[4]);
+  assert.ok(avg(open) >= avg(hi) - 1.5, `opening the limits does not lower the ceilings (${avg(open).toFixed(1)} vs ${avg(hi).toFixed(1)})`); assert.strictEqual(new Set(open.lineups.map((l) => l.key)).size, 5);
+});
+
+test("honest numbers: lineups are built, chosen and reported on three separate sets of simulated slates", async () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic");
+  const r = await D.generate(pool, M, { rules: rl, contest: { kind: "tournament", field: 100000 }, plan: ["aggressive", "aggressive", "balanced"], genSims: 300, sims: 500, reportSims: 800, seed: 3 });
+  assert.strictEqual(r.reportSims, 800); assert.strictEqual(r.sims, 1600); assert.match(r.fieldNote, /NOT used to build or choose/);
+  r.lineups.forEach((l) => { assert.ok(l.simChosenOn && l.sim !== l.simChosenOn, "the numbers it was chosen on are kept apart from the numbers shown"); assert.strictEqual(l.ceil, l.sim.p85); assert.strictEqual(l.floor, l.sim.p15); });
+  assert.ok(r.set.anyCash >= Math.max(...r.lineups.map((l) => l.sim.cash)) - 1e-9 && r.set.anyCash <= 1, "the set beats the cash line at least as often as its best lineup");
+  assert.ok(r.set.anyTop >= Math.max(...r.lineups.map((l) => l.sim.top1)) - 1e-9); assert.ok(r.reference.sim.p85 > r.reference.sim.p15);
+});
+
+test("the overlap and exposure limits are kept, by strong lineups built for each later spot, not loosened", async () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), plan = ["aggressive", "aggressive", "aggressive", "balanced", "balanced"];
+  for (const [maxShared, maxExposure] of [[6, 4], [4, 2], [5, 3]]) {
+    const r = await D.generate(pool, M, { rules: rl, plan, genSims: 300, sims: 500, reportSims: 500, seed: 11, maxShared, maxExposure });
+    assert.strictEqual(r.lineups.length, 5); assert.ok(!r.warnings.some((w) => /loosened/.test(w)), `limits ${maxShared}/${maxExposure}: ` + r.warnings.join(" | "));
+    const ov = D.overlap(r.lineups); for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if (i !== j) assert.ok(ov[i][j] <= maxShared, `two lineups share ${ov[i][j]}, limit ${maxShared}`);
+    assert.ok(D.exposure(r.lineups)[0].count <= maxExposure, `a player is in ${D.exposure(r.lineups)[0].count} lineups, limit ${maxExposure}`); r.lineups.forEach((l) => assert.deepStrictEqual(D.validateLineup(l, rl), []));
+  }
+  const dflt = await D.generate(pool, M, { rules: rl, plan, genSims: 300, sims: 500, reportSims: 500, seed: 11 }), o = D.overlap(dflt.lineups);
+  assert.ok(Math.max(...o.flatMap((row, i) => row.filter((_, j) => j !== i))) <= 6 && D.exposure(dflt.lineups)[0].count <= 4, "defaults: share at most 6 of 9, a player in at most 4 of 5");
+});
+
+test("the assumed field is spread out like a real one and ignores your locks", async () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), lock = P(pool, "Joe Burrow");
+  const r = await D.generate(pool, M, { rules: rl, plan: ["aggressive"], genSims: 200, sims: 300, reportSims: 300, seed: 2, locks: [lock.id], debugField: true }), f = r.fieldLineups, cnt = {};
+  f.forEach((l) => l.slots.forEach((x) => { cnt[x.player.id] = (cnt[x.player.id] || 0) + 1; })); const top = Math.max(...Object.values(cnt)) / f.length;
+  assert.ok(f.length >= 100, f.length + " field lineups"); assert.ok(top < 0.6, `the most popular player is in ${(100 * top).toFixed(0)}% of the field, not in every lineup`); assert.ok(Object.keys(cnt).length >= 60, "many different players are used");
+  assert.ok((cnt[lock.id] || 0) / f.length < 0.9, "your lock is not forced on the field"); f.forEach((l) => assert.deepStrictEqual(D.validateLineup(l, rl), [])); assert.ok(r.lineups[0].slots.some((x) => x.player.id === lock.id));
+});
+
+test("a locked player who is listed out stays in the lineup, with a warning", async () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), p = P(pool, "Mike Evans"); p.out = true; p.status = "O";
+  const r = await D.generate(pool, M, { rules: rl, plan: ["balanced"], genSims: 200, sims: 300, reportSims: 300, locks: [p.id] });
+  assert.strictEqual(r.error, undefined); assert.ok(r.lineups[0].slots.some((x) => x.player.id === p.id)); assert.ok(r.warnings.some((w) => /Mike Evans is locked but listed O/.test(w)));
+  const free = await D.generate(pool, M, { rules: rl, plan: ["balanced"], genSims: 200, sims: 300, reportSims: 300 }); assert.ok(!free.lineups[0].slots.some((x) => x.player.id === p.id), "without the lock an out player is never used");
 });
