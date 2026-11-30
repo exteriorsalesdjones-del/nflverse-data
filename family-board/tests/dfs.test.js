@@ -332,3 +332,32 @@ test("stack rule: aggressive and highest-ceiling lineups are built around the st
   const lock = P(pool, "C.J. Stroud") || pool.players.filter((p) => p.pos === "QB" && p.proj !== null)[3], lk = await D.generate(pool, M, { ...base, plan: ["aggressive"], stack: { min: 1 }, locks: [lock.id] });
   assert.strictEqual(D.stackOf(lk.lineups[0]).qb.id, lock.id, "a quarterback you lock is the one the stack is built around"); assert.ok(D.stackOf(lk.lineups[0]).pass.length >= 1);
 });
+
+// ---- after the games: what a saved lineup scored (the refresh's graded results, data/dfs_results.json)
+const RES = { generated_at: "2026-12-01T12:00:00+00:00", weeks: [{ season: 2026, week: 12, complete: false,
+  games: { "2026_12_AAA_BBB": { away: "AAA", home: "BBB", kickoff_et: "2026-11-29T13:00", late: false, score: [20, 17] }, "2026_12_CCC_LAR": { away: "CCC", home: "LA", kickoff_et: "2026-11-30T20:15", late: false },
+           "2026_12_DDD_EEE": { away: "DDD", home: "EEE", kickoff_et: "2026-11-26T13:00", late: true, score: [3, 30] } },
+  cols: ["name", "team", "pos", "game", "dk", "fd", "dk_proj", "fd_proj"],
+  players: [["Quinn Back Jr.", "AAA", "QB", "2026_12_AAA_BBB", 24.5, 23.5, 18, 17.5], ["Rex Runner", "BBB", "RB", "2026_12_AAA_BBB", 12.3, 10.8, 14, 12], ["AAA", "AAA", "DST", "2026_12_AAA_BBB", 7, 7, 6, 6],
+            ["Kip Kicker", "BBB", "K", "2026_12_AAA_BBB", 9, 9, 8, 8], ["Wes Wideout", "EEE", "WR", "2026_12_DDD_EEE", 31.4, 27.9, 15, 13]] }] };
+const at = (iso) => Date.parse(iso), slot = (slot, name, pos, team, startMs, extra) => Object.assign({ slot, name, pos, team, startMs, proj: 10, captain: false }, extra || {});
+test("results: a saved lineup is scored from graded games with the site's own points; unfinished games wait", () => {
+  const saved = { slots: [slot("QB", "Quinn Back", "QB", "AAA", at("2026-11-29T18:00:00Z")), slot("RB", "Rex Runner", "RB", "BBB", at("2026-11-29T18:00:00Z")), slot("DST", "Aardvarks", "DST", "AAA", at("2026-11-29T18:00:00Z")),
+    slot("WR", "Late Starter", "WR", "LAR", at("2026-12-01T01:15:00Z")), slot("WR", "Wes Wideout", "WR", "EEE", at("2026-11-26T18:00:00Z"))] };
+  const dk = D.gradeLineup(saved, RES, "dk", 1), fd = D.gradeLineup(saved, RES, "fd", 1);
+  assert.deepStrictEqual(dk.rows.map((r) => [r.state, r.pts]), [["final", 24.5], ["final", 12.3], ["final", 7], ["pending", null], ["final", 31.4]]);   // "Jr." and the site's team code (LAR) still match
+  assert.strictEqual(dk.total, 75.2); assert.strictEqual(dk.counted, 4); assert.strictEqual(dk.pending, 1); assert.strictEqual(dk.complete, false); assert.strictEqual(dk.late, 1);
+  assert.strictEqual(fd.total, 69.2, "FanDuel's points, not DraftKings'");
+});
+test("results: no stat line in a graded game is zero; the captain's points are multiplied; nothing is invented", () => {
+  const t = at("2026-11-29T18:00:00Z"), sd = { slots: [slot("CPT", "Quinn Back Jr.", "QB", "AAA", t, { captain: true }), slot("FLEX", "Rex Runner", "RB", "BBB", t), slot("FLEX", "Kip Kicker", "K", "BBB", t), slot("FLEX", "Inactive Ian", "WR", "BBB", t)] };
+  const g = D.gradeLineup(sd, RES, "dk", 1.5);
+  assert.deepStrictEqual(g.rows.map((r) => [r.state, r.pts]), [["final", 36.75], ["final", 12.3], ["final", 9], ["nostat", 0]]); assert.strictEqual(g.total, 58.05); assert.strictEqual(g.complete, true); assert.strictEqual(g.noStat, 1);
+  // a lineup from another week (same team, kickoff a week later) is not scored with this week's game
+  const other = D.gradeLineup({ slots: [slot("QB", "Quinn Back", "QB", "AAA", at("2026-12-06T18:00:00Z"))] }, RES, "dk", 1);
+  assert.deepStrictEqual([other.counted, other.unknown, other.total, other.complete], [0, 1, 0, false]);
+  // no game time in the salary file: the lineup's save time places it
+  const noTime = D.gradeLineup({ slots: [slot("QB", "Quinn Back", "QB", "AAA", null)] }, RES, "dk", 1, { savedAt: "2026-11-28T15:00:00Z" }); assert.strictEqual(noTime.total, 24.5);
+  assert.strictEqual(D.gradeLineup({ slots: [slot("QB", "Quinn Back", "QB", "AAA", null)] }, RES, "dk", 1).unknown, 1);
+  assert.deepStrictEqual(D.gradeLineup({ slots: [slot("QB", "Quinn Back", "QB", "AAA", t)] }, null, "dk", 1).counted, 0, "no results file: nothing is scored");
+});

@@ -17,12 +17,12 @@ Rules for every run
 |---|---|---|
 | 1 | How lineup tools are built: the published methods (this entry) | done Nov 29 |
 | 2 | Projections from sportsbook player props: method, and a test design using the feed's free history of finished games | method built and compared Nov 29 (run 2); grading waits for results |
-| 3 | Grade Week 12: projections vs results by position, floor/ceiling coverage, starters (when nflverse posts Week 12 stats) | |
+| 3 | Grade Week 12: projections vs results by position, floor/ceiling coverage, starters (when nflverse posts Week 12 stats) | grading built and first 11 games graded Nov 30 (build note below); lineup methods on the real slates still open |
 | 4 | Ownership: what drives it, free ways to estimate it, and whether any free realized-ownership data exists | |
 | 5 | Lineup-to-lineup diversity: shared players vs correlation of simulated scores (Hunter, Vielma, Zaman) | partly done Nov 29 (run 1b): set-aware picking tested |
 | 6 | Stacking rules: QB + 1 or 2 teammates, bring-backs; effect on our simulated ceilings and on real past weeks | simulated part done Nov 29 (run 1c); real past weeks still open |
 | 7 | The assumed field: opponent-lineup models (Haugh and Singal's Dirichlet model) without real ownership | partly done Nov 29 (run 1b): field rebuilt to a realistic spread |
-| 8 | Historical salaries for a real backtest: free archives, what this environment can reach, and archiving our own each week | |
+| 8 | Historical salaries for a real backtest: free archives, what this environment can reach, and archiving our own each week | our own archive built Nov 30 (all 18 Week 12 DraftKings slates kept); free archives still to look for |
 | 9 | Small sets (1-5 lineups): single-entry, 3-max and 5-max strategy vs mass multi-entry | |
 | 10 | Showdown / single game: captain choice, duplication, kickers and defenses | |
 | 11 | Defense and kicker projections: what predicts them (our kicker model has no skill) | |
@@ -37,21 +37,21 @@ Rules for every run
 ## Changes queue
 | Change | Evidence so far | Status |
 |---|---|---|
-| Quarterback starter fix (traded players dropped; starters from DraftKings salaries) | Bug reproduced and fixed; regression tests | built, committed locally, **not published** |
-| "Highest ceilings" goal | Tests pass; ceilings 164 vs 157 for the default set on the Week 12 slate | built, committed locally, **not published** |
-| Report every number on simulated slates not used to build or choose the lineups | Numbers judged on the choosing slates were overstated (top-slice rate by about 0.6-0.7 points of roughly 3; ceilings by 0.1-1.9 points) | **built Nov 29**, local |
-| Realistic assumed field (own opinions and short lists; ignores your locks) | Old field had one player in 100% of its lineups and used 38 players; new one 37% and 105 | **built Nov 29**, local |
-| Keep the overlap and exposure limits by building strong lineups for each later spot | Limits were being loosened in 10 of 10 runs; now 0 of 10 | **built Nov 29**, local |
-| Default limits: share up to 6 of 9 and a player in up to 4 of 5 (single game: 4 of 6, 5 of 5) | Grid test on fresh slates, run 1b | **built Nov 29**, local |
+| Quarterback starter fix (traded players dropped; starters from DraftKings salaries) | Bug reproduced and fixed; regression tests | live since Version 160 |
+| "Highest ceilings" goal | Tests pass; ceilings 164 vs 157 for the default set on the Week 12 slate | live since Version 160 |
+| Report every number on simulated slates not used to build or choose the lineups | Numbers judged on the choosing slates were overstated (top-slice rate by about 0.6-0.7 points of roughly 3; ceilings by 0.1-1.9 points) | live since Version 163 |
+| Realistic assumed field (own opinions and short lists; ignores your locks) | Old field had one player in 100% of its lineups and used 38 players; new one 37% and 105 | live since Version 163 |
+| Keep the overlap and exposure limits by building strong lineups for each later spot | Limits were being loosened in 10 of 10 runs; now 0 of 10 | live since Version 163 |
+| Default limits: share up to 6 of 9 and a player in up to 4 of 5 (single game: 4 of 6, 5 of 5) | Grid test on fresh slates, run 1b | live since Version 163 |
 | Judge aggressive picks on what they add to the set | +0.2 to +0.8 points for "at least one in the top slice", not reliably above noise | kept (does no harm), not claimed as a gain |
 | Aggressive rule based on overshoot above the field's 95th percentile | No better than the current rule on fresh slates | **dropped** |
 | Spread exposure sit-outs evenly across the set | No reliable change in the weakest lineup | **dropped** |
 | Swap-search that climbs toward a higher lineup ceiling | Fresh-slate ceiling unchanged (161.4 vs 161.6); only the overstatement grew | **dropped** |
-| Optional stack rule for aggressive and ceiling builds | Run 1c: QB + 1 changes nothing (the builder already stacks); QB + 2 lowers projection with no clear gain at the top | **built Nov 29** as an option, off by default, local |
-| Projection model v2: defense against the position, and game line x own usage | Run 1c: +0.25% (2023-2025) and +0.82% (2026) of squared error removed, both intervals above zero | **built Nov 29**, local |
+| Optional stack rule for aggressive and ceiling builds | Run 1c: QB + 1 changes nothing (the builder already stacks); QB + 2 lowers projection with no clear gain at the top | live since Version 163, off by default |
+| Projection model v2: defense against the position, and game line x own usage | Run 1c: +0.25% (2023-2025) and +0.82% (2026) of squared error removed, both intervals above zero | live since Version 163 |
 | One model of fantasy points instead of a stat line; starting quarterback's efficiency for his receivers | Run 1c: no gain | **dropped** |
 | Blend sportsbook prop lines into projections | Run 2: conversion built; on 68 Week 12 players the market and the app agree closely (correlation 0.964, typical gap 1.1 points). Not graded yet | test more: grade when results post (#3), then every week from the archive |
-| Archive each week's salaries and our builds, and grade them after the games | No free salary + ownership history found; our own archive is the reliable route | to design (#8, #3) |
+| Archive each week's salaries and pre-kickoff projections, and grade them after the games | No free salary + ownership history found; our own archive is the reliable route. Built Nov 30: archive, grading, scores on saved lineups, report card | **built Nov 30**, local; needs publishing before Tue Dec 1 8:40 AM ET or Week 12's slates are overwritten |
 | Ownership estimate from salary, projection and position | Needs realized ownership to fit and check; none free so far | blocked on data (#4) |
 
 ---
@@ -257,3 +257,41 @@ say which. Results for these five games were not posted yet (the weekly stats ha
 **Decision:** test more. Next run that finds these games' results grades app vs market vs a 50/50 blend (the script
 already does it). One week is about 60 players: enough to catch a large difference, not a small one, so the real test
 is the archive filling up every week from Week 13. Nothing adopted. No feed request was made.
+
+---
+
+## Build note — Sun Nov 29 2026, 9 PM ET — the weekly archive and the first real grade
+Not a scheduled run: the owner asked to keep building.
+
+**Why now.** DraftKings replaces its slates each week and the refresh replaces the projections, so by Tuesday nothing
+of Week 12 would have been left to test against. Every lineup number so far came from simulated slates.
+
+**What was built** (details in docs/DFS.md): `data/dfs_archive.json` keeps each slate's salaries as last seen before
+lock and the projection each player carried into his game; after the games it gets what everyone scored. Saved lineups
+show their real score; a "How the projections did" card shows the week. 14 new tests.
+
+**Week 12, first grade** (11 of 16 games had stats posted; DraftKings scoring):
+
+| | Players | Projected | Scored | Typical miss | Above ceiling | Below floor | Correlation |
+|---|---|---|---|---|---|---|---|
+| QB, RB, WR, TE | 198 | 8.8 | 8.5 | 5.0 | 12.6% | 13.1% | 0.69 |
+| QB | 21 | 17.5 | 16.0 | 6.5 | 14% | 19% | 0.29 |
+| RB | 53 | 9.0 | 10.1 | 5.5 | 15% | 8% | 0.78 |
+| WR | 85 | 7.7 | 7.4 | 4.9 | 13% | 13% | 0.63 |
+| TE | 39 | 6.1 | 4.6 | 3.9 | 8% | 18% | 0.45 |
+| DST | 22 | 6.0 | 6.4 | 4.1 | 23% | 14% | 0.32 |
+| K | 23 | 8.4 | 9.1 | 3.7 | 13% | 17% | 0.30 |
+
+32 projected players did not play. Biggest misses: DeVonta Smith 46.0 (projected 14.7), Jahmyr Gibbs 51.2 (25.1),
+Ja'Marr Chase 2.5 (19.7), Josh Allen 5.5 (20.9).
+
+**How much weight this carries.** Little yet. All 11 games are marked late: their projections were first kept after
+kickoff (the archive did not exist before), built from earlier games' stats but with Sunday night's injury statuses and
+starters, so they are not a record of what the app showed beforehand. Sunday night's and Monday's games were kept
+before kickoff and will be the first clean ones. One week of about 200 players cannot separate 13% from the 15%
+target, and the position rows are too small to act on (the tight-end and quarterback rows are the ones to watch).
+The overall numbers are in line with the test on past seasons (typical miss 4.6 to 4.8, correlation 0.64).
+
+**Decision:** adopt the archive and grading (they are measurement, not a model change). Nothing in the projection or
+lineup code changed. Next: grade the remaining games and the prop-line comparison as stats post, then replay the
+lineup builder on the archived Week 12 slates and score the lineups with the real results (#3).

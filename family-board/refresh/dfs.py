@@ -25,12 +25,14 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 import os
 import sys
 import time
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import pandas as pd
@@ -111,20 +113,48 @@ def read_snaps(cache: Path, seasons, players: pd.DataFrame) -> pd.DataFrame:
     return sn.rename(columns={"offense_pct": "snap", "position": "pos", "player": "name"})[["pid", "season", "week", "snap", "team", "pos", "name"]].drop_duplicates(["pid", "season", "week"])
 
 
-def build(weekly: pd.DataFrame, games: pd.DataFrame, snaps: pd.DataFrame, upcoming: pd.DataFrame | None = None, out: dict | None = None, consts: dict | None = None):
-    """(skill player-games, team defenses, kickers) with every feature taken from EARLIER games only.
-    `upcoming`: rows (pid, name, pos, team, season, week) for games not played yet; they get features and no result.
-    `out`: {team: set of player ids known to be out} for the upcoming week (vacated share of the ball)."""
-    tg = team_games(games)
-    w = weekly.copy(); num = lambda c: pd.to_numeric(w[c], errors="coerce").fillna(0.0) if c in w.columns else 0.0
-    sk = w[w.position.isin(SKILL)]
+def stat_lines(sk: pd.DataFrame) -> pd.DataFrame:
+    """Weekly stat rows of skill players -> one stat line per player-game under the model's short names."""
     st = pd.DataFrame({"pid": sk.player_id, "name": sk.player_display_name, "pos": sk.position, "season": sk.season.astype(int), "week": sk.week.astype(int), "team": sk.team})
     for raw, k in RAW.items():
         st[k] = pd.to_numeric(sk[raw], errors="coerce").fillna(0.0).values if raw in sk.columns else 0.0
     f = lambda c: pd.to_numeric(sk[c], errors="coerce").fillna(0.0).values if c in sk.columns else 0.0
     st["fum"] = f("rushing_fumbles_lost") + f("receiving_fumbles_lost") + f("sack_fumbles_lost")
     st["two"] = f("passing_2pt_conversions") + f("rushing_2pt_conversions") + f("receiving_2pt_conversions")
-    st["played"] = 1.0
+    return st
+
+
+DST_SUMS = {"sacks": "def_sacks", "dint": "def_interceptions", "frec": "fumble_recovery_opp", "dtd": "def_tds", "sttd": "special_teams_tds", "saf": "def_safeties",
+            "b1": "def_punt_blocks", "b2": "def_pat_blocks", "b3": "def_fg_blocks"}
+KICKS = ["fg_made_0_19", "fg_made_20_29", "fg_made_30_39", "fg_made_40_49", "fg_made_50_59", "fg_made_60_", "pat_made"]
+
+
+def dst_lines(w: pd.DataFrame, tg: pd.DataFrame) -> pd.DataFrame:
+    """One row per team and game of `tg` with the defense's fantasy points (none until the game has a final score)."""
+    num = lambda c: pd.to_numeric(w[c], errors="coerce").fillna(0.0) if c in w.columns else 0.0
+    d = pd.DataFrame({"season": w.season.astype(int), "week": w.week.astype(int), "team": w.team, **{k: num(c) for k, c in DST_SUMS.items()}})
+    d = d.groupby(["season", "week", "team"]).sum().reset_index()
+    d = tg.merge(d, on=["season", "week", "team"], how="left"); d["played"] = d.pa.notna().astype(float)
+    d["dst"] = d.sacks + 2 * d.dint + 2 * d.frec + 6 * (d.dtd + d.sttd) + 2 * d.saf + 2 * (d.b1 + d.b2 + d.b3) + d.pa.map(lambda x: pa_points(x) if x == x else np.nan)
+    d.loc[d.played == 0, "dst"] = np.nan
+    return d
+
+
+def kicker_lines(w: pd.DataFrame) -> pd.DataFrame:
+    kk = w[w.position == "K"]
+    k = pd.DataFrame({"pid": kk.player_id, "name": kk.player_display_name, "season": kk.season.astype(int), "week": kk.week.astype(int), "team": kk.team,
+                      **{c: (pd.to_numeric(kk[c], errors="coerce").fillna(0.0).values if c in kk.columns else 0.0) for c in KICKS}})
+    k["kpts"] = [kick_points(r) for r in k[KICKS].to_dict("records")]
+    return k
+
+
+def build(weekly: pd.DataFrame, games: pd.DataFrame, snaps: pd.DataFrame, upcoming: pd.DataFrame | None = None, out: dict | None = None, consts: dict | None = None):
+    """(skill player-games, team defenses, kickers) with every feature taken from EARLIER games only.
+    `upcoming`: rows (pid, name, pos, team, season, week) for games not played yet; they get features and no result.
+    `out`: {team: set of player ids known to be out} for the upcoming week (vacated share of the ball)."""
+    tg = team_games(games)
+    w = weekly.copy()
+    st = stat_lines(w[w.position.isin(SKILL)]); st["played"] = 1.0
     if len(snaps):   # played without a stat line: zeros, not missing
         have = set(zip(st.pid, st.season, st.week)); add = snaps[[k not in have for k in zip(snaps.pid, snaps.season, snaps.week)]]
         st = pd.concat([st, add[["pid", "name", "pos", "season", "week", "team"]].assign(played=1.0)], ignore_index=True)
@@ -198,13 +228,7 @@ def build(weekly: pd.DataFrame, games: pd.DataFrame, snaps: pd.DataFrame, upcomi
     st["named"] = st.pid.isin(named).astype(float)
 
     # ---- team defenses: fantasy points, and what the defense and the opposing offense usually produce
-    sums = {"sacks": "def_sacks", "dint": "def_interceptions", "frec": "fumble_recovery_opp", "dtd": "def_tds", "sttd": "special_teams_tds", "saf": "def_safeties",
-            "b1": "def_punt_blocks", "b2": "def_pat_blocks", "b3": "def_fg_blocks"}
-    d = pd.DataFrame({"season": w.season.astype(int), "week": w.week.astype(int), "team": w.team, **{k: num(c) for k, c in sums.items()}})
-    d = d.groupby(["season", "week", "team"]).sum().reset_index()
-    d = tg.merge(d, on=["season", "week", "team"], how="left"); d["played"] = d.pa.notna().astype(float)
-    d["dst"] = d.sacks + 2 * d.dint + 2 * d.frec + 6 * (d.dtd + d.sttd) + 2 * d.saf + 2 * (d.b1 + d.b2 + d.b3) + d.pa.map(lambda x: pa_points(x) if x == x else np.nan)
-    d.loc[d.played == 0, "dst"] = np.nan
+    d = dst_lines(w, tg)
     d["tk"] = d.dint + d.frec
     d = d.sort_values(["team", "season", "week"])
     for c in ["dst", "sacks", "tk", "pa"]:
@@ -216,11 +240,7 @@ def build(weekly: pd.DataFrame, games: pd.DataFrame, snaps: pd.DataFrame, upcomi
     d["opp_implied"] = d.total_line / 2 - d.spread_t / 2
 
     # ---- kickers
-    kk = w[w.position == "K"]
-    kc = ["fg_made_0_19", "fg_made_20_29", "fg_made_30_39", "fg_made_40_49", "fg_made_50_59", "fg_made_60_", "pat_made"]
-    k = pd.DataFrame({"pid": kk.player_id, "name": kk.player_display_name, "season": kk.season.astype(int), "week": kk.week.astype(int), "team": kk.team,
-                      **{c: (pd.to_numeric(kk[c], errors="coerce").fillna(0.0).values if c in kk.columns else 0.0) for c in kc}})
-    k["kpts"] = [kick_points(r) for r in k[kc].to_dict("records")]; k["played"] = 1.0
+    k = kicker_lines(w); k["played"] = 1.0
     if upcoming is not None and "kickers" in upcoming.attrs:
         k = pd.concat([k, upcoming.attrs["kickers"].assign(played=0.0)], ignore_index=True)
     k = k.drop_duplicates(["pid", "season", "week"]).merge(tg, on=["season", "week", "team"], how="inner").sort_values(["pid", "season", "week"])
@@ -465,6 +485,247 @@ def dk_fetch(outdir: Path = OUT, get=_get, sleep=time.sleep, now: datetime | Non
     return doc
 
 
+# ------------------------------------------------------------------------------------- weekly archive and grading
+# data/dfs_archive.json keeps what a later test needs and what DraftKings and the refresh overwrite every week: each
+# slate's salaries as last seen before it locked, and the projection every player carried into his game. grade() adds
+# what everyone then scored. data/dfs_results.json is the small copy the page reads (recent weeks only).
+# Both steps only ever EXTEND an archive that is on hand: with no archive file they write nothing, so a refresh that
+# failed to fetch the published one can never replace it with a shorter one.
+ARCHIVE, RESULTS = "dfs_archive.json", "dfs_results.json"
+ET = ZoneInfo("America/New_York")
+PCOLS = ["name", "team", "pos", "game", "dk", "dk_floor", "dk_ceil", "fd", "fd_floor", "fd_ceil"]
+RCOLS = ["name", "team", "pos", "game", "dk", "fd"]
+
+
+def et_utc(s) -> datetime | None:
+    """'2026-11-29T13:00' (Eastern time) -> the moment in UTC; None when unreadable."""
+    try:
+        return datetime.fromisoformat(str(s)[:16]).replace(tzinfo=ET).astimezone(timezone.utc)
+    except (ValueError, TypeError):
+        return None
+
+
+def p_over(mean: float, th: float, cv: float) -> float:
+    """Chance a yardage total reaches a bonus threshold (same formula as artifact/dfs.js pOver)."""
+    mean = max(mean, 0.1); k = 1 / (cv * cv)
+    return 0.5 * (1 - math.erf(((th / mean) ** (1 / 3) - (1 - 1 / (9 * k))) / math.sqrt(1 / (9 * k)) / math.sqrt(2)))
+
+
+def mean_points(comp: dict, site: str, yard_cv: dict) -> float:
+    """Projected fantasy points of a PROJECTED stat line: the expected yardage bonus counts in proportion to the chance
+    of reaching it (same as artifact/dfs.js points(), which is what the page shows)."""
+    s = SCORING[site]; p = sum(s[k] * float(comp.get(k) or 0) for k in COMPONENTS)
+    return p + sum(b * p_over(float(comp[k]), th, yard_cv[k]) for k, (th, b) in s["bonus"].items() if float(comp.get(k) or 0) > 0 and yard_cv.get(k))
+
+
+def curve(tab: dict, mu: float) -> list:
+    """Outcome at each of the model's probabilities for a projection of mu (same rule as artifact/dfs.js outcomeCurve)."""
+    m, q = tab["m"], tab["q"]; scale = tab.get("scale", True) is not False
+    if mu <= m[0]:
+        return [((v * mu / m[0]) if m[0] > 0 else v) if scale else v + (mu - m[0]) for v in q[0]]
+    if mu >= m[-1]:
+        return [v * mu / m[-1] if scale else v + (mu - m[-1]) for v in q[-1]]
+    i = 0
+    while i < len(m) - 2 and mu > m[i + 1]:
+        i += 1
+    w = (mu - m[i]) / (m[i + 1] - m[i])
+    return [a * (1 - w) + b * w for a, b in zip(q[i], q[i + 1])]
+
+
+def _write(path: Path, doc: dict) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp"); tmp.write_text(json.dumps(doc, separators=(",", ":"))); tmp.replace(path)
+
+
+def archive(outdir: Path = OUT, now: datetime | None = None) -> dict | None:
+    """Keep this week's salaries and the projection each player carried into his game.
+    A game's projections are rewritten on every run until it kicks off and never after. A game first seen after its
+    kickoff is kept once and marked late. A slate is rewritten until it locks. Returns None (and writes nothing) when
+    there is no archive file to extend."""
+    f = outdir / ARCHIVE
+    if not f.exists():
+        return None
+    arc = json.loads(f.read_text()); now = now or datetime.now(timezone.utc)
+    arc.setdefault("weeks", {}); arc.setdefault("slates", {}); did = {"games_frozen": 0, "games_kept": 0, "slates_saved": 0, "slates_kept": 0}
+    pf = outdir / "dfs.json"
+    if pf.exists():
+        proj = json.loads(pf.read_text()); model = proj.get("model") or {}; dist = model.get("dist") or {}; cv = dist.get("yard_cv") or {}
+        probs = dist.get("probs") or []; lo = probs.index(0.15) if 0.15 in probs else 3; hi = probs.index(0.85) if 0.85 in probs else 9
+
+        def fc(mean, site, pos):      # [projection, floor, ceiling] the way the page shows them
+            if mean is None or mean != mean:
+                return [None, None, None]
+            m = max(float(mean), 0.0); tab = (dist.get(site) or {}).get(pos)
+            if not tab:
+                return [round(m, 2), None, None]
+            c = curve(tab, max(m, 0.01)); return [round(m, 2), round(c[lo], 2), round(c[hi], 2)]
+
+        wk = arc["weeks"].setdefault(f"{int(proj['season'])}-{int(proj['week']):02d}", {"season": int(proj["season"]), "week": int(proj["week"]), "games": {}, "pcols": PCOLS, "players": {}})
+        fresh = set()
+        for g in proj.get("games") or []:
+            ko = et_utc(g.get("kickoff_et")); started = ko is not None and now >= ko
+            if started and g["g"] in wk["games"]:      # what he carried into the game is already kept
+                did["games_kept"] += 1; continue
+            wk["games"][g["g"]] = {"away": g["away"], "home": g["home"], "kickoff_et": g.get("kickoff_et"), "made_at": proj.get("generated_at"), "model": model.get("name"), "late": bool(started)}
+            fresh.add(g["g"]); did["games_frozen"] += 1
+        wk["players"] = {k: v for k, v in wk["players"].items() if v[3] not in fresh}
+        for pid, v in (proj.get("players") or {}).items():
+            if v.get("g") in fresh:
+                wk["players"][pid] = [v["n"], v["t"], v["p"], v["g"]] + fc(mean_points(v["c"], "dk", cv), "dk", v["p"]) + fc(mean_points(v["c"], "fd", cv), "fd", v["p"])
+        for team, v in (proj.get("dst") or {}).items():
+            if v.get("g") in fresh and v.get("mean") is not None:
+                wk["players"]["DST:" + team] = [team, team, "DST", v["g"]] + fc(v["mean"], "dk", "DST") + fc(v["mean"], "fd", "DST")
+        for pid, v in (proj.get("k") or {}).items():
+            if v.get("g") in fresh and v.get("mean") is not None:
+                wk["players"][pid] = [v["n"], v["t"], "K", v["g"]] + fc(v["mean"], "dk", "K") + fc(v["mean"], "fd", "K")
+    df = outdir / "dfs_dk.json"
+    if df.exists():
+        dk = json.loads(df.read_text()); cs = {}
+        try:
+            seen = datetime.fromisoformat(dk.get("fetched_at"))
+        except (TypeError, ValueError):
+            seen = now
+        for c in dk.get("contests") or []:
+            cs.setdefault(c.get("slate"), []).append(c)
+        for sl in dk.get("slates") or []:
+            key = str(sl.get("id")); start = et_utc(sl.get("start_et")); locked = start is not None and seen >= start
+            if locked and key in arc["slates"]:        # the last look before it locked stays
+                did["slates_kept"] += 1; continue
+            games, rows = [], []
+            for r in sl.get("players") or []:
+                if sl.get("format") == "showdown" and r[3] == "CPT":      # the captain row is the same player at 1.5x the salary
+                    continue
+                if r[6] not in games:
+                    games.append(r[6])
+                rows.append([r[1], r[2], DK_TEAM.get(r[5], r[5]), r[4], games.index(r[6])] + ([r[7]] if r[7] else []))
+            top = sorted(cs.get(sl.get("id"), []), key=lambda c: -(c.get("prizes") or 0))[:5]
+            arc["slates"][key] = {"site": "dk", "format": sl.get("format"), "label": sl.get("label"), "start_et": sl.get("start_et"), "seen_at": dk.get("fetched_at"), "late": bool(locked), "games": games,
+                                  "cols": ["name", "pos", "team", "salary", "game", "status"], "players": rows,
+                                  "contests": [[c.get("name"), c.get("fee"), c.get("field"), c.get("entered"), c.get("max_per_user"), c.get("prizes"), c.get("kind")] for c in top]}
+            did["slates_saved"] += 1
+    arc["version"] = 1; arc["updated_at"] = now.isoformat(timespec="seconds")
+    _write(f, arc)
+    return did
+
+
+def actuals(weekly: pd.DataFrame, games: pd.DataFrame, snaps: pd.DataFrame, season: int, week: int):
+    """What everyone scored in the week's finished games: ({key: [name, team, pos, game, DraftKings points, FanDuel
+    points]}, {game: [away score, home score]}). Keys: the player id, or "DST:<team>". A game counts once its final
+    score is on the schedule and both teams have stat lines. A player who was on the field without a stat line scores 0."""
+    w = weekly[(weekly.season == season) & (weekly.week == week)] if len(weekly) else weekly
+    g = games[(games.season == season) & (games.week == week) & (games.game_type == "REG") & games.home_score.notna() & games.away_score.notna()]
+    if not len(w) or not len(g):
+        return {}, {}
+    have = set(w.team.unique()); done = g[g.home_team.isin(have) & g.away_team.isin(have)]
+    if not len(done):
+        return {}, {}
+    tg = team_games(done); gid = dict(zip(tg.team, tg.game_id)); out = {}
+    st = stat_lines(w[w.position.isin(SKILL)])
+    for r in st.to_dict("records"):
+        if r["team"] in gid:
+            out[r["pid"]] = [r["name"], r["team"], r["pos"], gid[r["team"]], round(points(r, "dk"), 2), round(points(r, "fd"), 2)]
+    if len(snaps):
+        for r in snaps[(snaps.season == season) & (snaps.week == week)].itertuples():
+            if r.pid not in out and r.team in gid:
+                out[r.pid] = [r.name, r.team, r.pos, gid[r.team], 0.0, 0.0]
+    for r in dst_lines(w, tg).itertuples():
+        if r.dst == r.dst:
+            out["DST:" + r.team] = [r.team, r.team, "DST", r.game_id, round(float(r.dst), 2), round(float(r.dst), 2)]
+    for r in kicker_lines(w).itertuples():
+        if r.team in gid:
+            out[r.pid] = [r.name, r.team, "K", gid[r.team], round(float(r.kpts), 2), round(float(r.kpts), 2)]
+    return out, {r.game_id: [int(r.away_score), int(r.home_score)] for r in done.itertuples()}
+
+
+def _accuracy(rows: list) -> dict | None:
+    """rows: (projection, floor, ceiling, result). Plain accuracy numbers, nothing fitted."""
+    if not rows:
+        return None
+    p = np.array([r[0] for r in rows], float); a = np.array([r[3] for r in rows], float); n = len(rows)
+    out = {"n": n, "avg_proj": round(float(p.mean()), 2), "avg_act": round(float(a.mean()), 2), "typical_miss": round(float(np.abs(a - p).mean()), 2),
+           "above_ceil": round(float(np.mean([r[3] > r[2] for r in rows if r[2] is not None] or [np.nan])), 3), "below_floor": round(float(np.mean([r[3] < r[1] for r in rows if r[1] is not None] or [np.nan])), 3)}
+    out = {k: (None if isinstance(v, float) and v != v else v) for k, v in out.items()}
+    if n >= 8 and p.std() > 0 and a.std() > 0:
+        out["correlation"] = round(float(np.corrcoef(p, a)[0, 1]), 3)
+    return out
+
+
+def summarize(wk: dict) -> dict:
+    """How the kept projections did against the results, per site. The headline covers quarterbacks, running backs,
+    receivers and tight ends who played (the same population the model was tested on); defenses and kickers are listed
+    by position only. `dnp`: projected players with no result (inactive, or did not get on the field)."""
+    res = wk.get("results") or {}; graded = {g for g, v in wk["games"].items() if v.get("score")}; late = {g for g, v in wk["games"].items() if v.get("late")} & graded
+
+    def side(i, ri, which):
+        rows, dnp = {}, 0
+        for key, pr in wk["players"].items():
+            if pr[3] not in which or pr[i] is None:
+                continue
+            r = res.get(key)
+            if r is None:
+                dnp += pr[2] in SKILL; continue
+            rows.setdefault(pr[2], []).append((pr[i], pr[i + 1], pr[i + 2], r[ri]))
+        s = _accuracy([x for pos in SKILL for x in rows.get(pos, [])]) or {"n": 0}
+        s["dnp"] = int(dnp); s["by_pos"] = {pos: _accuracy(rows[pos]) for pos in SKILL + ["DST", "K"] if rows.get(pos)}
+        return s
+
+    out = {"games": len(wk["games"]), "games_graded": len(graded), "late_games": len(late), "dk": side(4, 4, graded), "fd": side(7, 5, graded)}
+    if late and graded - late:
+        out["before_kickoff"] = {"games": len(graded - late), "dk": side(4, 4, graded - late), "fd": side(7, 5, graded - late)}
+    return out
+
+
+def results_doc(arc: dict, now: datetime, keep: int = 6) -> dict:
+    """The page's copy: the most recent graded weeks, each player's result beside the projection he carried in."""
+    weeks = []
+    for key in sorted(arc.get("weeks") or {}, reverse=True):
+        wk = arc["weeks"][key]
+        if not wk.get("results") or len(weeks) >= keep:
+            continue
+        pj = wk.get("players") or {}
+        rows = [v[:6] + ([pj[k][4], pj[k][7]] if k in pj else [None, None]) for k, v in wk["results"].items()]
+        weeks.append({"season": wk["season"], "week": wk["week"], "complete": all(g.get("score") for g in wk["games"].values()),
+                      "games": {g: {k_: v[k_] for k_ in ("away", "home", "kickoff_et", "late", "score") if k_ in v} for g, v in wk["games"].items()},
+                      "cols": RCOLS + ["dk_proj", "fd_proj"], "players": rows, "summary": wk.get("summary")})
+    return {"generated_at": now.isoformat(timespec="seconds"), "source": "nflverse weekly player stats and final scores, scored with the app's copy of each site's rules",
+            "note": "Points are the app's own count. A site can score a play differently or correct stats later, and no contest result is known to the app.", "weeks": weeks}
+
+
+def grade(cache: Path = CACHE, outdir: Path = OUT, now: datetime | None = None, keep: int = 6, settle_days: int = 10) -> dict | None:
+    """Fill in what everyone scored for every archived week whose games have finished, and how the kept projections
+    did. A week is graded again on each run for `settle_days` after its last kickoff (late games, stat corrections) and
+    left alone after that. Returns None (and writes nothing) when there is no archive file."""
+    f = outdir / ARCHIVE
+    if not f.exists():
+        return None
+    arc = json.loads(f.read_text()); now = now or datetime.now(timezone.utc); stamp = now.isoformat(timespec="seconds")
+    games = pd.read_csv(cache / "games.csv"); by_season = {}; did = {"weeks_graded": [], "games_graded": 0}
+    for key in sorted(arc.get("weeks") or {}):
+        wk = arc["weeks"][key]; kos = [k for k in (et_utc(g.get("kickoff_et")) for g in wk["games"].values()) if k]
+        if not kos or now < min(kos) or (wk.get("results") and (now - max(kos)).days > settle_days):
+            continue
+        season, week = int(wk["season"]), int(wk["week"])
+        if season not in by_season:
+            weekly = read_weekly(cache, [season])
+            try:
+                sn = read_snaps(cache, [season], pd.read_parquet(cache / "players.parquet"))
+            except Exception:      # snap counts only add the players who played without a stat line
+                sn = pd.DataFrame()
+            by_season[season] = (weekly, sn)
+        weekly, sn = by_season[season]
+        res, scores = actuals(weekly, games, sn, season, week) if len(weekly) else ({}, {})
+        scores = {g: v for g, v in scores.items() if g in wk["games"]}
+        if not scores:
+            continue
+        wk["results"] = {**{k: v for k, v in (wk.get("results") or {}).items() if v[3] not in scores}, **{k: v for k, v in res.items() if v[3] in scores}}
+        for g, sc in scores.items():
+            wk["games"][g]["score"] = sc; wk["games"][g].setdefault("graded_at", stamp)
+        wk["rcols"] = RCOLS; wk["summary"] = summarize(wk); did["weeks_graded"].append(key); did["games_graded"] += len(scores)
+    if did["weeks_graded"]:
+        arc["updated_at"] = stamp; _write(f, arc)
+    _write(outdir / RESULTS, results_doc(arc, now, keep))
+    return did
+
+
 def main(argv=None) -> int:
     cmd = (argv or sys.argv[1:] or ["project"])[0]
     try:
@@ -472,6 +733,10 @@ def main(argv=None) -> int:
             d = project(); print("dfs:", json.dumps({"players": len(d["players"]), "defenses": len(d["dst"]), "kickers": len(d["k"]), "week": d["week"], "no_projection": len(d["no_projection"])}))
         elif cmd == "dk":
             d = dk_fetch(); print("dfs_dk:", json.dumps({"slates": len(d["slates"]), "contests": len(d["contests"]), "failed": len(d["failed"])}))
+        elif cmd == "archive":
+            d = archive(); print("dfs archive:", json.dumps(d) if d is not None else "no archive file on hand, nothing kept")
+        elif cmd == "grade":
+            d = grade(); print("dfs grade:", json.dumps(d) if d is not None else "no archive file on hand, nothing graded")
     except Exception as e:     # never fails the refresh: the previous file stays
         print(f"dfs {cmd} FAILED (previous file kept): {type(e).__name__}: {str(e)[:200]}")
     return 0

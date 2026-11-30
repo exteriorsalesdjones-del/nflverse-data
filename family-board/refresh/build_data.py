@@ -1015,6 +1015,14 @@ def main() -> int:
             print("dfs_dk FAILED (previous DraftKings file kept; salary files can still be uploaded in the app):", type(e).__name__, str(e)[:160], file=sys.stderr)
         dd = dfs.project(CACHE, OUT)
         print("dfs:", len(dd["players"]), "players,", len(dd["dst"]), "defenses,", len(dd["k"]), "kickers projected for week", dd["week"])
+        try:      # keep this week's salaries and pre-kickoff projections, and grade finished games (docs/DFS.md)
+            kept = dfs.archive(OUT)
+            if kept is None:
+                print("dfs archive: data/dfs_archive.json was not fetched for this refresh, so nothing was kept or graded (the published archive is unchanged)")
+            else:
+                print("dfs archive:", kept, "| graded:", dfs.grade(CACHE, OUT))
+        except Exception as e:
+            print("dfs archive FAILED (do not publish dfs_archive.json from this run):", type(e).__name__, str(e)[:160], file=sys.stderr)
     except FileNotFoundError as e:
         print("dfs skipped:", e, file=sys.stderr)
     except Exception as e:

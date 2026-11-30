@@ -52,7 +52,7 @@ export function DfsView() {
   const [busy, setBusy] = useState(null); const [err, setErr] = useState(null); const [copy, setCopy] = useState(null);
   useEffect(() => { ensureDfs(); }, []);
   useEffect(() => { if (store.uid && store.db && !U.doc) loadDfsDoc("dfs").then((d) => { U.doc = d || { contests: {}, lineups: [] }; re(); }); }, [store.uid, store.db]);
-  const proj = store.dfsProj, dk = store.dfsDk, slate = U.slate, contest = U.contest, rl = rulesFor(slate, contest);
+  const proj = store.dfsProj, dk = store.dfsDk, results = store.dfsResults, slate = U.slate, contest = U.contest, rl = rulesFor(slate, contest);
   const pool = useMemo(() => (slate ? DFS.buildPool(slate, proj || { players: {}, dst: {}, k: {}, model: {} }, { source: U.src, uploaded: U.upl }) : null), [slate, proj, U.upl, U.src]);
   const setSlate = (s) => { U.slate = s; U.marks = {}; U.result = null; U.contest = s && s.players.length ? newContest(s, DFS.rules(s.key)) : null; setErr(null); re(); };
   const doc = U.doc || { contests: {}, lineups: [] };
@@ -127,7 +127,8 @@ export function DfsView() {
         </Sec>)}
 
       {U.result && rl && pool && <Results res={U.result} rl={U.result.rules} pool={pool} contest={contest} slate={slate} onSave={saveLineups} download={download} re={re} saved={new Set(myForContest.map((l) => l.saved.key))} />}
-      <Saved doc={doc} persist={persist} slate={slate} pool={pool} dk={dk} setSlate={setSlate} download={download} re={re} />
+      <Saved doc={doc} persist={persist} slate={slate} pool={pool} dk={dk} results={results} setSlate={setSlate} download={download} re={re} />
+      <ReportCard results={results} site={slate ? slate.site : "dk"} />
 
       <Dialog open={!!copy} onClose={() => setCopy(null)} fullWidth maxWidth="sm">
         <DialogTitle>{copy && copy.name}</DialogTitle>
@@ -343,7 +344,7 @@ function Results({ res, rl, pool, contest, slate, onSave, download, re, saved })
   );
 }
 
-function Saved({ doc, persist, slate, pool, dk, setSlate, download, re }) {
+function Saved({ doc, persist, slate, pool, dk, results, setSlate, download, re }) {
   const [swap, setSwap] = useState({});
   const groups = Object.values(doc.contests).map((c) => ({ c, ls: doc.lineups.filter((l) => l.cid === c.id) })).filter((g) => g.ls.length);
   if (!groups.length) return null;
@@ -353,10 +354,13 @@ function Saved({ doc, persist, slate, pool, dk, setSlate, download, re }) {
   return (
     <Sec id="saved" title="5. Saved lineups, news and late swap" sub="Saved in the app is not the same as entered on the site. Tick a lineup as entered after the site confirms it.">
       {groups.map(({ c, ls }) => { const here = slate && pool && slate.key === c.slateKey && ls[0].saved.slots.some((x) => pool.players.some((p) => p.id === x.id)); const rl = DFS.rules(c.slateKey, { ...(U.over[c.slateKey] || {}) });
+        const site = String(c.slateKey || "").split(":")[0] || c.site, grades = Object.fromEntries(ls.map((l) => [l.id, results ? DFS.gradeLineup(l.saved, results, site, rl.single ? rl.slots[0][2] || 1.5 : 1, { savedAt: l.savedAt }) : null]));
+        const done = ls.map((l) => grades[l.id]).filter((g) => g && g.complete);
         const again = !here && c.slateId && dk && (dk.slates || []).find((s) => s.id === c.slateId);
         return (<Box key={c.id} sx={{ display: "grid", gap: 1 }} data-testid="dfs-saved-contest">
           <Typography sx={{ fontWeight: 700 }}>{c.name || "Contest"} <Typography component="span" variant="body2" color="text.secondary">· {c.slateLabel} · {money(c.fee)} × {ls.length} = {money((+c.fee || 0) * ls.length)} · {ls.filter((l) => l.entered).length} marked entered</Typography></Typography>
-          {!here && <Alert severity="info" sx={{ borderRadius: 2 }} action={again ? <Button color="inherit" onClick={() => setSlate(slateFromDk(again, dk.fetched_at))}>Load it</Button> : null}>Load this slate again (step 1) to check these lineups for injury news and late swaps.</Alert>}
+          {!here && done.length < ls.length && <Alert severity="info" sx={{ borderRadius: 2 }} action={again ? <Button color="inherit" onClick={() => setSlate(slateFromDk(again, dk.fetched_at))}>Load it</Button> : null}>Load this slate again (step 1) to check these lineups for injury news and late swaps.</Alert>}
+          {done.length > 0 && <Typography variant="body2" data-testid="dfs-set-scored"><b>Results for this set:</b> {done.length === ls.length ? "" : `${done.length} of ${ls.length} lineups final. `}Best {f1(Math.max(...done.map((g) => g.total)))}, average {f1(done.reduce((s, g) => s + g.total, 0) / done.length)} {SITE[site] || ""} points.</Typography>}
           {ls.map((l, i) => { const lu = here ? DFS.unpack(l.saved, pool, rl) : null, al = here ? DFS.alerts(l.saved, pool) : [], sw = swap[l.id];
             const locked = l.saved.slots.filter((x) => x.startMs && x.startMs <= now).length;
             return (<Box key={l.id} sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25, display: "grid", gap: 0.75 }} data-testid="dfs-saved-lineup">
@@ -366,6 +370,7 @@ function Saved({ doc, persist, slate, pool, dk, setSlate, download, re }) {
                 {l.changedAt && <Chip size="small" color="warning" label={`Changed here ${stamp(l.changedAt)}: update it on the site`} />}
               </Stack>
               <Typography variant="body2">{l.saved.slots.map((x) => `${x.slot} ${x.name}`).join(" · ")} · {money(l.saved.salary)} · projected {f1(l.saved.proj)}{locked ? ` · ${locked} spot${locked > 1 ? "s" : ""} locked (game started)` : ""}</Typography>
+              {grades[l.id] && grades[l.id].counted > 0 && <Scored g={grades[l.id]} proj={l.saved.proj} />}
               {al.filter((a) => a.level !== "low").map((a, k) => <Alert key={k} severity={a.level === "high" ? "error" : "warning"} sx={{ borderRadius: 2 }}>{a.text}</Alert>)}
               {here && !al.some((a) => a.level !== "low") && <Est>No injury or status change found in the loaded salary file ({stamp(slate.at)}).{al.length ? " " + al.map((a) => a.text).join(" ") : ""}</Est>}
               <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
@@ -384,6 +389,46 @@ function Saved({ doc, persist, slate, pool, dk, setSlate, download, re }) {
               </Box>}
             </Box>); })}
         </Box>); })}
+      {results && <Est>Scores are the app's own count from the official game stats, using each site's scoring rules as the app has them. A site can score a play differently or correct stats later, and the app never sees contest results: a score here does not say whether an entry won or cashed.</Est>}
+    </Sec>
+  );
+}
+
+/* what a saved lineup's players actually scored (graded by the refresh once a game's stats are posted) */
+function Scored({ g, proj }) {
+  const n = g.rows.length, wait = g.pending + g.unknown;
+  return (
+    <Box sx={{ bgcolor: "action.hover", borderRadius: 2, p: 1 }} data-testid="dfs-scored">
+      <Typography variant="body2"><b>{g.complete ? `Scored ${f1(g.total)}` : `${f1(g.total)} so far`}</b>{g.complete ? ` · projected ${f1(proj)}` : ` from ${g.counted} of ${n} spots · ${wait} still to be graded · projected ${f1(proj)} in all`}</Typography>
+      <Typography variant="body2" color="text.secondary">{g.rows.map((r) => `${r.slot} ${r.name} ${r.state === "final" ? f1(r.pts) : r.state === "nostat" ? "0.0 (no stat line)" : r.state === "pending" ? "…" : "?"}`).join(" · ")}</Typography>
+      {g.unknown > 0 && <Est>{g.unknown} spot{g.unknown > 1 ? "s" : ""} could not be matched to a graded game (older than the weeks the app keeps, or the salary file had no game time).</Est>}
+    </Box>
+  );
+}
+
+/* how the projections did against real results, week by week: the only real-world check the app has */
+function ReportCard({ results, site }) {
+  const weeks = ((results && results.weeks) || []).filter((w) => w.summary && w.summary[site] && w.summary[site].n > 0);
+  const [open, setOpen] = useState(false);
+  if (!weeks.length) return null;
+  const w = weeks[0], s = w.summary, a = s[site], POS = ["QB", "RB", "WR", "TE", "DST", "K"], sh = (v) => (v == null ? "—" : pc(v));
+  const col = site === "fd" ? 5 : 4, pj = site === "fd" ? 7 : 6, rated = w.players.filter((r) => r[pj] != null && ["QB", "RB", "WR", "TE"].includes(r[2])).sort((x, y) => (y[col] - y[pj]) - (x[col] - x[pj]));
+  const line = (r) => `${r[0]} ${f1(r[col])} (projected ${f1(r[pj])})`;
+  return (
+    <Sec id="report" title="How the projections did" sub={`Week ${w.week}: ${s.games_graded} of ${s.games} games graded against the official stats, ${SITE[site]} scoring. One week is a small sample.`}
+      action={<Button onClick={() => setOpen(!open)} aria-expanded={open} sx={{ minHeight: 44 }} data-testid="dfs-report-toggle">{open ? "Hide" : "Details"}</Button>}>
+      <Typography variant="body2" data-testid="dfs-report-headline">{a.n} quarterbacks, running backs, receivers and tight ends who played: projected {f1(a.avg_proj)} on average, scored {f1(a.avg_act)}. Typical miss {f1(a.typical_miss)} points{a.correlation != null ? `; correlation ${a.correlation.toFixed(2)}` : ""}. {sh(a.above_ceil)} finished above their ceiling and {sh(a.below_floor)} below their floor (each is meant to be about 15%).{a.dnp ? ` ${a.dnp} projected players did not play.` : ""}</Typography>
+      {s.late_games > 0 && <Est>{s.late_games === s.games_graded ? "All" : s.late_games + " of"} these {s.games_graded} games' projections were first kept after kickoff (the archive started during Week {w.week}). They were built from stats of earlier games only, but they are not a record of what the app showed before the game.{s.before_kickoff ? ` The ${s.before_kickoff.games} game${s.before_kickoff.games > 1 ? "s" : ""} kept before kickoff: ${s.before_kickoff[site].n} players, typical miss ${f1(s.before_kickoff[site].typical_miss)}.` : ""}</Est>}
+      {open && <>
+        <Box component="table" aria-label="Projection accuracy by position" sx={{ width: "100%", borderCollapse: "collapse", "& td, & th": { py: 0.5, pr: 1, textAlign: "right", fontSize: 14 }, "& th": { color: "text.secondary", fontWeight: 500 }, "& td:first-of-type, & th:first-of-type": { textAlign: "left" } }}>
+          <thead><tr><th scope="col">Position</th><th scope="col">Players</th><th scope="col">Projected</th><th scope="col">Scored</th><th scope="col">Typical miss</th><th scope="col">Above ceiling</th><th scope="col">Below floor</th></tr></thead>
+          <tbody>{POS.filter((p) => a.by_pos && a.by_pos[p]).map((p) => { const v = a.by_pos[p]; return (
+            <tr key={p}><td>{p}</td><td>{v.n}</td><td>{f1(v.avg_proj)}</td><td>{f1(v.avg_act)}</td><td>{f1(v.typical_miss)}</td><td>{sh(v.above_ceil)}</td><td>{sh(v.below_floor)}</td></tr>); })}</tbody>
+        </Box>
+        {rated.length >= 6 && <Typography variant="body2"><b>Biggest surprises.</b> Scored far more: {rated.slice(0, 3).map(line).join("; ")}. Scored far less: {rated.slice(-3).reverse().map(line).join("; ")}.</Typography>}
+        {weeks.length > 1 && <Typography variant="body2"><b>Earlier weeks:</b> {weeks.slice(1).map((x) => `Week ${x.week}: ${x.summary[site].n} players, typical miss ${f1(x.summary[site].typical_miss)}, above ceiling ${sh(x.summary[site].above_ceil)}, below floor ${sh(x.summary[site].below_floor)}`).join(" | ")}</Typography>}
+        <Est>Graded {stamp(results.generated_at)} from {results.source}. Kicker estimates are weak and defense estimates modest (see the test numbers in the app's notes); a few dozen players per position is too few to judge one week on its own.</Est>
+      </>}
     </Sec>
   );
 }

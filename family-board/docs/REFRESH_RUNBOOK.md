@@ -25,6 +25,11 @@ Artifact: https://claude.ai/artifact/6vni4HxfKfykT45J3F5SoD
    DFS tab: `build_data.py` also runs `refresh/dfs.py` when that file and `refresh/dfs_model.json` are present
    (this week's projections → `data/dfs.json`; DraftKings slates, salaries and contests → `data/dfs_dk.json`).
    Publish both with the other data files. Either step failing keeps the previous file; missing files skip the step.
+   **Before building, also fetch the published `data/dfs_archive.json` into `artifact/data/`** (if it does not
+   exist yet, carry on without it). With it on hand the build keeps this week's salaries and pre-kickoff projections
+   in it, grades finished games, and writes `data/dfs_results.json`: publish both files with the other data files.
+   Without it the build prints "dfs_archive.json was not fetched" and keeps or grades nothing: do not create or
+   publish an archive file in that case (the published one stays as it is).
    See docs/DFS.md.
 2b. Sportsbook feed (FanDuel / DraftKings prices from OddsPapi; `refresh/odds_feed.py`, after `build_data.py`):
    - The API key is entered by the app owner on the Admin page and kept in the owner's private database path. Save it

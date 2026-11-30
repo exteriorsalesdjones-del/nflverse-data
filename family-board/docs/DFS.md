@@ -24,6 +24,11 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
    the file the site's upload page takes; "Fill my entries file" writes lineups into your own entries file. After a
    site confirms an entry, tick "I entered this on the site". "Check swaps for news" proposes replacements for players
    who are out, only in spots whose game has not started; "Re-optimize open spots" improves every open spot.
+7. **After the games.** Once a game's official stats are posted, every saved lineup shows what its players scored
+   under that site's rules, spot by spot, and each set shows its best and average score. "How the projections did"
+   shows the week's projections against the results: typical miss, and how often players finished above their
+   ceiling or below their floor (each is meant to be about 15%). The app never sees contest results, so a score
+   never says whether an entry won or cashed.
 
 ## What is where
 | Piece | File |
@@ -32,8 +37,9 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
 | Fitting and testing the projection model | `research/dfs_model.py` → `research/dfs_model_results.json` |
 | Lineup engine (rules, file readers, optimizer, simulation, late swap, export) | `artifact/dfs.js` |
 | Screen | `ui/src/dfs.jsx`; storage helpers in `ui/src/store.js` |
-| Tests | `tests/dfs.test.js` (27), `tests/test_dfs.py` (20); browser run in the session scratchpad (23 checks) |
-| Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests) |
+| Tests | `tests/dfs.test.js` (29), `tests/test_dfs.py` (34); browser runs in the session scratchpad |
+| Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests), `data/dfs_results.json` (graded results, recent weeks) |
+| The weekly archive (the page never loads it) | `data/dfs_archive.json`: written by `archive()` and `grade()` in `refresh/dfs.py` |
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
 
 ## How the estimates are made
@@ -64,6 +70,23 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
 - **Value play** = cheaper than most at the position AND a real projected role AND a ceiling that is high for the
   price. A low salary alone never qualifies.
 
+## The weekly archive and grading (added Nov 30 2026)
+DraftKings replaces its slates every week and the refresh replaces the projections, so nothing was left to check a
+week against afterwards. `data/dfs_archive.json` now keeps:
+- **Salaries:** every imported slate as last seen before it locked (name, position, team, salary, status; the duplicate
+  captain rows of a Showdown are dropped), with the five biggest contests' fee, size and entries.
+- **Projections:** what each player carried into his game, per site: projection, floor and ceiling. A game's numbers are
+  rewritten on every refresh until kickoff and never after. A game first seen after kickoff is kept once and marked
+  *late* (Week 12, when the archive started, is mostly late).
+- **Results:** what every player scored (official nflverse weekly stats and final scores, the app's copy of each
+  site's scoring), and how the kept projections did. A week is graded again on each refresh for ten days (late games,
+  stat corrections), then left alone.
+
+Safety: both steps only extend an archive file that is on hand. A refresh that did not fetch the published
+`data/dfs_archive.json` writes nothing, so it cannot replace the archive with a shorter one.
+The first graded week (Week 12, 11 of 16 games, all late): 198 players, typical miss 5.0 points, correlation 0.69,
+13% above the ceiling and 13% below the floor. That is one week; the research log tracks it week by week.
+
 ## What was tested (projection only, on past seasons)
 Walk-forward: each season projected by models fitted on earlier seasons. 2026 (Weeks 1-12) was never used for fitting.
 
@@ -79,7 +102,9 @@ Walk-forward: each season projected by models fitted on earlier seasons. 2026 (W
 Kicker estimates are weak (correlation 0.19, then 0.00 in 2026) and are flagged in the app. Defense estimates are
 modest (0.31-0.33).
 **Not tested:** anything against real DFS contests. No historical salaries, ownership or contest results were available,
-so no claim is made that these lineups win or cash.
+so no claim is made that these lineups win or cash. From Week 12 2026 the app keeps its own salaries, projections and
+results each week (above), which makes a test on real slates possible as weeks accumulate; contest results and
+ownership stay unavailable.
 
 ## Platform rules and where each was checked
 | Rule | Source |
@@ -110,7 +135,9 @@ FanDuel roster slots are also read from your uploaded template header, and the e
 
 ## Keeping it fresh
 - Published with the page: `src/refresh/dfs.py.txt`, `src/refresh/dfs_model.json.txt`, `data/dfs.json`,
-  `data/dfs_dk.json`.
+  `data/dfs_dk.json`, `data/dfs_archive.json`, `data/dfs_results.json`.
+- Every refresh must fetch the published `data/dfs_archive.json` before building and publish it again afterwards
+  with `data/dfs_results.json` (the runbook says so; the scheduled tasks' own file lists should name it too).
 - The hourly game-window refresh fetches the two source files, rebuilds the projections and the DraftKings import and
   publishes both data files (task updated Nov 29).
 - The Tuesday/Friday full refresh does the same (task updated Nov 29, first run with it Tue Dec 1), so a new week's

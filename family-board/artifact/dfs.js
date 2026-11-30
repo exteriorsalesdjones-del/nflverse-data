@@ -584,6 +584,38 @@
     if (slots.some(function (s) { return !s.player; })) return { slots: slots, complete: false };
     var lu = { slots: slots, complete: true, capPtsMult: rl.single ? rl.slots[0][2] || 1.5 : 1, capSalMult: rl.single ? rl.slots[0][3] || 1 : 1 }; lu.salary = lineupSalary(lu); lu.key = lineupKey(lu); return lu; }
   /* a lineup as small plain data for saving (ids and what was true when it was built) and back again */
+  /* ------------------------------------------------------------------------------------ after the games: what it scored */
+  /* The refresh grades finished games (data/dfs_results.json: every player's fantasy points under each site's rules).
+     gradeLineup() adds them up for a saved lineup. A spot counts once its game is graded; a player with no stat line
+     in a graded game scored nothing. This is the app's own count of points: it is never a contest result. */
+  var RIX = { doc: null, ix: null };
+  function resultIndex(results) { if (RIX.doc === results) return RIX.ix; var ix = { games: [], by: {}, name: {} };
+    ((results && results.weeks) || []).forEach(function (w) {
+      Object.keys(w.games || {}).forEach(function (g) { var v = w.games[g], m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v.kickoff_et || "");
+        ix.games.push({ id: g, season: w.season, week: w.week, away: normTeam(v.away), home: normTeam(v.home), ms: m ? etToUtcMs(+m[1], +m[2], +m[3], +m[4], +m[5]) : null, graded: !!v.score, late: !!v.late }); });
+      (w.players || []).forEach(function (r) { var n = normName(r[0]), t = normTeam(r[1]); ix.by[r[3] + "|" + (r[2] === "DST" ? "DST" : n) + "|" + t] = r;
+        if (r[2] !== "DST") ix.name[r[3] + "|" + n] = (r[3] + "|" + n) in ix.name ? null : r; }); });
+    RIX.doc = results; RIX.ix = ix; return ix; }
+  /* the graded-results game a saved spot belongs to: his team, and a kickoff within a day and a half of the one the
+     salary file gave (or, when the file had no time, the first such game in the eight days after the lineup was saved) */
+  function resultGame(x, ix, savedMs) { var t = normTeam(x.team), best = null, gap = Infinity;
+    ix.games.forEach(function (g) { if (g.ms === null || (g.away !== t && g.home !== t)) return; var d;
+      if (x.startMs) { d = Math.abs(g.ms - x.startMs); if (d > 36 * 3600000) return; }
+      else if (savedMs) { d = g.ms - savedMs; if (d < -24 * 3600000 || d > 8 * 86400000) return; d = Math.abs(d); }
+      else return;
+      if (d < gap) { gap = d; best = g; } });
+    return best; }
+  function gradeLineup(saved, results, site, capMult, opts) { opts = opts || {}; var ix = resultIndex(results), col = site === "fd" ? 5 : 4, savedMs = opts.savedAt ? Date.parse(opts.savedAt) : null,
+      out = { rows: [], total: 0, counted: 0, pending: 0, unknown: 0, noStat: 0, late: 0, complete: false };
+    (saved.slots || []).forEach(function (x) { var mult = x.captain ? (capMult || 1.5) : 1, g = resultGame(x, ix, savedMs), n = normName(x.name), r = null,
+        row = { slot: x.slot, name: x.name, pos: x.pos, team: x.team, captain: !!x.captain, mult: mult, proj: x.proj === null || x.proj === undefined ? null : mult * x.proj, pts: null, state: "unknown" };
+      if (g && !g.graded) row.state = "pending";
+      else if (g) { r = ix.by[g.id + "|" + (x.pos === "DST" ? "DST" : n) + "|" + normTeam(x.team)] || (x.pos === "DST" ? null : ix.name[g.id + "|" + n]) || null;
+        row.state = r ? "final" : "nostat"; row.pts = Math.round(mult * (r ? r[col] : 0) * 100) / 100; if (g.late) out.late++; }
+      if (row.pts !== null) { out.total += row.pts; out.counted++; if (row.state === "nostat") out.noStat++; } else if (row.state === "pending") out.pending++; else out.unknown++;
+      out.rows.push(row); });
+    out.total = Math.round(out.total * 100) / 100; out.complete = out.counted > 0 && out.counted === out.rows.length; return out; }
+
   function pack(lu) { return { type: lu.type || null, salary: lu.salary, proj: lu.proj, floor: lu.floor, ceil: lu.ceil, sim: lu.sim || null, key: lu.key, stack: lu.stack ? lu.stack.label : null,
     slots: lu.slots.map(function (x) { var p = x.player; return { slot: x.slot, id: p.id, cptId: p.cptId || null, name: p.name, pos: p.pos, team: p.team, opp: p.opp, game: p.game, startMs: p.startMs || null, salary: x.captain ? (p.cptSalary || Math.round(p.salary * (lu.capSalMult || 1))) : p.salary, proj: p.proj, ceil: p.ceil, status: p.status || "", captain: !!x.captain, value: !!p.value }; }) }; }
   function unpack(saved, poolObj, rl) { var byId = {}; poolObj.players.forEach(function (p) { byId[p.id] = p; });
@@ -593,6 +625,6 @@
   var api = { RULES: RULES, SCORING: SCORING, PROBS: PROBS, rules: rules, normName: normName, normTeam: normTeam, points: points, pOver: pOver, outcomeCurve: outcomeCurve, atProb: atProb, parseCsv: parseCsv, parseGame: parseGame,
     readSalaryFile: readSalaryFile, readEntriesFile: readEntriesFile, readProjectionFile: readProjectionFile, cellId: cellId, buildPool: buildPool, simulate: simulate, solve: solve, toSlots: toSlots, validateLineup: validateLineup,
     payoutCurve: payoutCurve, paidShare: paidShare, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
-    lateSwap: lateSwap, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
+    lateSwap: lateSwap, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, gradeLineup: gradeLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
   if (typeof module !== "undefined") module.exports = api; else root.DFS = api;
 })(this);

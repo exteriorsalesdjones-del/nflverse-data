@@ -57,7 +57,7 @@ async function loadJson(n) {
 export const bump = emit;
 let dfsPromise = null;
 export function ensureDfs() {
-  if (!dfsPromise) dfsPromise = Promise.all([loadJson("dfs.json").catch(() => null), loadJson("dfs_dk.json").catch(() => null)]).then(([p, dk]) => { S.dfsProj = p; S.dfsDk = dk; emit(); });
+  if (!dfsPromise) dfsPromise = Promise.all([loadJson("dfs.json").catch(() => null), loadJson("dfs_dk.json").catch(() => null), loadJson("dfs_results.json").catch(() => null)]).then(([p, dk, rs]) => { S.dfsProj = p; S.dfsDk = dk; S.dfsResults = rs; emit(); });
   return dfsPromise;
 }
 export async function loadDfsDoc(name) {

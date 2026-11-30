@@ -84,4 +84,79 @@ check("a quarterback traded to a new team is projected for it (his OLD team's 'r
 check("the starter is whoever threw the most passes in the team's most recent game, not an older higher average", q1.get("XXX") == "Qb Bravo" and any(x["n"] == "Qb Alpha" and x["why"] == "backup quarterback" for x in d1["no_projection"]), str(q1))
 d2 = season(True); q2 = {v["t"]: v["n"] for v in d2["players"].values() if v["p"] == "QB"}
 check("when DraftKings prices another quarterback as the starter, that is the one projected", q2.get("XXX") == "Qb Alpha" and d2["qb_starter_source"].get("XXX") == "DraftKings salaries", str(q2))
+
+# ---- the weekly archive (salaries and the projection each player carried into his game) and grading against results
+import math
+UTC = timezone.utc
+node = lambda expr: json.loads(subprocess.run(["node", "-e", f"const D=require('{ROOT / 'artifact' / 'dfs.js'}');const m=require('{ROOT / 'refresh' / 'dfs_model.json'}');console.log(JSON.stringify({expr}))"], capture_output=True, text=True, check=True).stdout)
+comp = {"pass_yds": 262.0, "pass_td": 1.7, "ints": 0.7, "rush_yds": 71.0, "rush_td": 0.3, "rec": 0, "rec_yds": 0, "rec_td": 0, "fum": 0.2, "two": 0.05}
+cvs = m["dist"]["yard_cv"]; js_pts = node(f"[D.points({json.dumps(comp)},'dk',m.dist.yard_cv),D.points({json.dumps(comp)},'fd',m.dist.yard_cv),D.outcomeCurve(m.dist.dk.WR,11.3),D.outcomeCurve(m.dist.fd.RB,0.4),D.outcomeCurve(m.dist.dk.QB,41)]")
+py_pts = [D.mean_points(comp, "dk", cvs), D.mean_points(comp, "fd", cvs), D.curve(m["dist"]["dk"]["WR"], 11.3), D.curve(m["dist"]["fd"]["RB"], 0.4), D.curve(m["dist"]["dk"]["QB"], 41)]
+flat = lambda v: [x for y in v for x in (y if isinstance(y, list) else [y])]
+# (the page's erf is a 7-digit approximation, so projected points agree to about a millionth of a point; the curves agree exactly)
+check("the archive computes projected points, floors and ceilings the same way the page does", all(abs(a - b) < 1e-5 for a, b in zip(flat(js_pts), flat(py_pts))) and all(abs(a - b) < 1e-9 for a, b in zip(flat(js_pts[2:]), flat(py_pts[2:]))) and len(flat(js_pts)) == len(flat(py_pts)) > 30, f"{py_pts[0]:.4f} vs {js_pts[0]:.4f}")
+check("a projected stat line counts part of a yardage bonus (the chance of reaching it), an actual one all or nothing", D.points(comp, "dk") < D.mean_points(comp, "dk", cvs) < D.points(comp, "dk") + 3)
+
+def week(tmp, games_started=()):
+    """Two games in week 5: AAA@BBB Sunday 1 PM ET and CCC@DDD Monday night."""
+    pj = {"generated_at": "2026-10-04T15:00:00+00:00", "season": 2026, "week": 5, "model": {"name": "t-model", "dist": m["dist"]},
+          "games": [{"g": "2026_05_AAA_BBB", "away": "AAA", "home": "BBB", "kickoff_et": "2026-10-04T13:00"}, {"g": "2026_05_CCC_DDD", "away": "CCC", "home": "DDD", "kickoff_et": "2026-10-05T20:15"}],
+          "players": {"q1": {"n": "Quinn Back", "t": "AAA", "p": "QB", "g": "2026_05_AAA_BBB", "c": comp}, "w1": {"n": "Wes Wideout", "t": "CCC", "p": "WR", "g": "2026_05_CCC_DDD", "c": {"rec": 5.2, "rec_yds": 68.0, "rec_td": 0.45}},
+                      "w2": {"n": "Idle Ian", "t": "AAA", "p": "WR", "g": "2026_05_AAA_BBB", "c": {"rec": 2.0, "rec_yds": 22.0, "rec_td": 0.1}}},
+          "dst": {"BBB": {"mean": 6.5, "g": "2026_05_AAA_BBB"}}, "k": {"k1": {"n": "Kip Kicker", "t": "DDD", "mean": 8.0, "g": "2026_05_CCC_DDD"}}}
+    (tmp / "dfs.json").write_text(json.dumps(pj)); return pj
+def slates(tmp, fetched, salary=6000):
+    row = lambda i, n, pos, ro, sal, team, game, st="": [str(i), n, pos, ro, sal, team, game, st, 10.0]
+    g1, g2 = "AAA@LAR 10/04/2026 01:00PM ET", "CCC@DDD 10/05/2026 08:15PM ET"
+    doc = {"fetched_at": fetched, "slates": [{"id": 501, "site": "dk", "format": "classic", "label": "Main", "start_et": "2026-10-04T13:00", "players": [row(1, "Quinn Back", "QB", "QB", salary, "AAA", g1), row(2, "Ram Receiver", "WR", "WR/FLEX", 5000, "LAR", g1, "Q")]},
+                                             {"id": 502, "site": "dk", "format": "showdown", "label": "CCC @ DDD", "start_et": "2026-10-05T20:15", "players": [row(3, "Wes Wideout", "WR", "CPT", 15000, "CCC", g2), row(4, "Wes Wideout", "WR", "FLEX", 10000, "CCC", g2)]}],
+           "contests": [{"id": 9, "name": "Big One", "fee": 20, "field": 1000, "entered": 640, "max_per_user": 20, "prizes": 15000, "kind": "tournament", "slate": 501}, {"id": 8, "name": "Small", "fee": 1, "field": 10, "entered": 2, "max_per_user": 1, "prizes": 9, "kind": "double_up", "slate": 501}]}
+    (tmp / "dfs_dk.json").write_text(json.dumps(doc))
+ar = Path(tempfile.mkdtemp()); week(ar); slates(ar, "2026-10-04T15:00:00+00:00")
+check("with no archive file on hand nothing is kept or graded and nothing is written (the published archive cannot be replaced by a shorter one)",
+      D.archive(ar, now=datetime(2026, 10, 4, 15, 0, tzinfo=UTC)) is None and D.grade(ar, ar) is None and not (ar / D.ARCHIVE).exists() and not (ar / D.RESULTS).exists())
+(ar / D.ARCHIVE).write_text(json.dumps({"version": 1, "weeks": {}, "slates": {}}))
+d0 = D.archive(ar, now=datetime(2026, 10, 4, 15, 0, tzinfo=UTC)); A = json.loads((ar / D.ARCHIVE).read_text()); W = A["weeks"]["2026-05"]
+check("before kickoff: every game's projections are kept with site points, floor and ceiling", d0["games_frozen"] == 2 and set(W["players"]) == {"q1", "w1", "w2", "DST:BBB", "k1"} and not any(g["late"] for g in W["games"].values())
+      and abs(W["players"]["q1"][4] - round(D.mean_points(comp, "dk", cvs), 2)) < 1e-9 and W["players"]["q1"][5] < W["players"]["q1"][4] < W["players"]["q1"][6] and W["players"]["w1"][4] > W["players"]["w1"][7], str(W["players"]["q1"]))
+check("slates: salaries kept without the duplicate captain rows, team codes matched to the stats', statuses and the biggest contests kept",
+      [len(A["slates"][k]["players"]) for k in ("501", "502")] == [2, 1] and A["slates"]["501"]["players"][1] == ["Ram Receiver", "WR", "LA", 5000, 0, "Q"] and A["slates"]["502"]["players"][0][:4] == ["Wes Wideout", "WR", "CCC", 10000]
+      and A["slates"]["501"]["contests"][0][:4] == ["Big One", 20, 1000, 640], str(A["slates"]["501"]["players"]))
+# Sunday 2 PM: the first game has kicked off. A later run (new numbers, new salaries) must leave it alone and still refresh Monday's game.
+pj = week(ar); pj["generated_at"] = "2026-10-04T18:00:00+00:00"; pj["players"]["q1"]["c"] = dict(comp, pass_yds=10.0); pj["players"]["w1"]["c"] = {"rec": 9.0, "rec_yds": 120.0, "rec_td": 1.0}; (ar / "dfs.json").write_text(json.dumps(pj))
+slates(ar, "2026-10-04T18:00:00+00:00", salary=1234)
+d1 = D.archive(ar, now=datetime(2026, 10, 4, 18, 0, tzinfo=UTC)); A2 = json.loads((ar / D.ARCHIVE).read_text()); W2 = A2["weeks"]["2026-05"]
+check("after kickoff a game's kept projections never change; games still to come take the newest numbers", d1["games_kept"] == 1 and d1["games_frozen"] == 1 and W2["players"]["q1"] == W["players"]["q1"] and W2["players"]["w1"][4] > W["players"]["w1"][4]
+      and W2["games"]["2026_05_AAA_BBB"]["made_at"] == "2026-10-04T15:00:00+00:00" and W2["games"]["2026_05_CCC_DDD"]["made_at"] == "2026-10-04T18:00:00+00:00")
+check("a slate that has locked keeps its last look before the lock; an open one is refreshed", d1["slates_kept"] == 1 and A2["slates"]["501"]["players"][0][3] == 6000 and A2["slates"]["501"]["seen_at"] == "2026-10-04T15:00:00+00:00" and A2["slates"]["502"]["seen_at"] == "2026-10-04T18:00:00+00:00")
+late = Path(tempfile.mkdtemp()); week(late); (late / D.ARCHIVE).write_text(json.dumps({"version": 1, "weeks": {}, "slates": {}})); D.archive(late, now=datetime(2026, 10, 4, 18, 0, tzinfo=UTC))
+check("a game first seen after its kickoff is kept once and marked late", {g[8:]: v["late"] for g, v in json.loads((late / D.ARCHIVE).read_text())["weeks"]["2026-05"]["games"].items()} == {"AAA_BBB": True, "CCC_DDD": False})
+
+# results: Sunday's game is final with stats posted, Monday's has not been played
+wkrow = lambda pid, name, pos, team, **k: {"player_id": pid, "player_display_name": name, "position": pos, "season": 2026, "week": 5, "season_type": "REG", "team": team, **k}
+stats = [wkrow("q1", "Quinn Back", "QB", "AAA", attempts=35, passing_yards=310, passing_tds=2, passing_interceptions=1, rushing_yards=20, sack_fumbles_lost=1), wkrow("x9", "Unprojected Uri", "RB", "BBB", carries=20, rushing_yards=104, rushing_tds=1, receptions=3, receiving_yards=20),
+         wkrow("d1", "Def One", "LB", "BBB", def_sacks=3, def_interceptions=1, fumble_recovery_opp=1, def_tds=1), wkrow("kb", "Bbb Kicker", "K", "BBB", fg_made_30_39=1, fg_made_50_59=1, pat_made=2)]
+gc = Path(tempfile.mkdtemp()); pd.DataFrame(stats).fillna(0).to_parquet(gc / "stats_player_week_2026.parquet"); pd.DataFrame({"pfr_id": ["x"], "gsis_id": ["x"]}).to_parquet(gc / "players.parquet")
+gm = lambda gid, w, a, h, as_, hs: {"game_id": gid, "season": 2026, "game_type": "REG", "week": w, "away_team": a, "home_team": h, "away_score": as_, "home_score": hs, "spread_line": 1.0, "total_line": 44.0, "roof": "dome"}
+pd.DataFrame([gm("2026_05_AAA_BBB", 5, "AAA", "BBB", 17, 27), gm("2026_05_CCC_DDD", 5, "CCC", "DDD", float("nan"), float("nan"))]).to_csv(gc / "games.csv", index=False)
+check("nothing is graded before the week's first kickoff", D.grade(gc, ar, now=datetime(2026, 10, 4, 12, 0, tzinfo=UTC))["weeks_graded"] == [])
+g1 = D.grade(gc, ar, now=datetime(2026, 10, 5, 12, 0, tzinfo=UTC)); A3 = json.loads((ar / D.ARCHIVE).read_text()); W3 = A3["weeks"]["2026-05"]; R = W3["results"]
+qb_dk = 310 * .04 + 3 + 8 - 1 + 2 - 1
+check("grading: each site's points from the official stat line (bonus, half point per catch, fumbles), the defense from sacks, takeaways, scores and points allowed, the kicker by distance",
+      g1 == {"weeks_graded": ["2026-05"], "games_graded": 1} and abs(R["q1"][4] - qb_dk) < 1e-9 and abs(R["q1"][5] - (qb_dk - 1)) < 1e-9 and R["x9"][4:] == [10.4 + 3 + 6 + 3 + 2.0, 10.4 + 3 + 6 + 1.5 + 2.0]
+      and R["DST:BBB"][4] == 3 + 2 + 2 + 6 + 1 and R["kb"][4] == 3 + 5 + 2 and "w1" not in R and W3["games"]["2026_05_AAA_BBB"]["score"] == [17, 27] and "score" not in W3["games"]["2026_05_CCC_DDD"], str({k: v[4:] for k, v in R.items()}))
+S5 = W3["summary"]
+check("the report counts only projected players who played, lists the ones who did not, and never treats an unplayed game as a result",
+      S5["games_graded"] == 1 and S5["games"] == 2 and S5["dk"]["n"] == 1 and S5["dk"]["dnp"] == 1 and S5["dk"]["by_pos"]["QB"]["avg_act"] == round(qb_dk, 2) and set(S5["dk"]["by_pos"]) == {"QB", "DST"} and S5["late_games"] == 0, json.dumps(S5["dk"]))
+RD = json.loads((ar / D.RESULTS).read_text()); r0 = RD["weeks"][0]; byn = {r[0]: r for r in r0["players"]}
+check("the page's results file: every graded player's points beside his kept projection (none for a player who was not projected), and which games are final",
+      r0["week"] == 5 and r0["complete"] is False and byn["Quinn Back"][4:] == [round(qb_dk, 2), round(qb_dk - 1, 2), W["players"]["q1"][4], W["players"]["q1"][7]] and byn["Unprojected Uri"][6:] == [None, None] and "Wes Wideout" not in byn
+      and r0["games"]["2026_05_AAA_BBB"]["score"] == [17, 27] and r0["cols"][:6] == D.RCOLS, str(byn["Quinn Back"]))
+# Monday's game finishes; meanwhile the cache briefly lacks Sunday's stats (must not lose Sunday's results)
+pd.DataFrame([wkrow("w1", "Wes Wideout", "WR", "CCC", targets=9, receptions=7, receiving_yards=101, receiving_tds=1), wkrow("k1", "Kip Kicker", "K", "DDD", fg_made_40_49=2, pat_made=1), wkrow("zz", "Qb Ddd", "QB", "DDD", attempts=30, passing_yards=200)]).fillna(0).to_parquet(gc / "stats_player_week_2026.parquet")
+pd.DataFrame([gm("2026_05_AAA_BBB", 5, "AAA", "BBB", 17, 27), gm("2026_05_CCC_DDD", 5, "CCC", "DDD", 24, 20)]).to_csv(gc / "games.csv", index=False)
+D.grade(gc, ar, now=datetime(2026, 10, 6, 12, 0, tzinfo=UTC)); W4 = json.loads((ar / D.ARCHIVE).read_text())["weeks"]["2026-05"]; RD2 = json.loads((ar / D.RESULTS).read_text())
+check("a later run adds newly finished games and keeps the ones already graded", W4["results"]["q1"] == R["q1"] and W4["results"]["w1"][4] == 7 + 10.1 + 6 + 3 and W4["results"]["k1"][4] == 9 and W4["summary"]["games_graded"] == 2 and RD2["weeks"][0]["complete"] is True and W4["summary"]["dk"]["n"] == 2)
+before = (ar / D.ARCHIVE).read_text(); D.grade(gc, ar, now=datetime(2026, 11, 20, 12, 0, tzinfo=UTC))
+check("a week is left alone once its results have settled (ten days after its last kickoff)", json.loads((ar / D.ARCHIVE).read_text())["weeks"] == json.loads(before)["weeks"])
 print(f"\n{sum(res)} passed, {len(res) - sum(res)} failed"); sys.exit(0 if all(res) else 1)
