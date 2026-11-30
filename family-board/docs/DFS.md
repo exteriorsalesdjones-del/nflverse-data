@@ -1,6 +1,6 @@
 # DFS lineup tool (DFS tab)
 
-Built Nov 29 2026. Status: working locally and tested; **not pushed or published yet** (waiting for "push and publish").
+Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); projection model v2 since Nov 30.
 
 ## How to use it
 1. **Slate and salaries.** Pick a DraftKings slate from the list the app imported, or upload the salary file from
@@ -32,7 +32,7 @@ Built Nov 29 2026. Status: working locally and tested; **not pushed or published
 | Fitting and testing the projection model | `research/dfs_model.py` → `research/dfs_model_results.json` |
 | Lineup engine (rules, file readers, optimizer, simulation, late swap, export) | `artifact/dfs.js` |
 | Screen | `ui/src/dfs.jsx`; storage helpers in `ui/src/store.js` |
-| Tests | `tests/dfs.test.js` (20), `tests/test_dfs.py` (15); browser run in the session scratchpad (23 checks) |
+| Tests | `tests/dfs.test.js` (27), `tests/test_dfs.py` (20); browser run in the session scratchpad (23 checks) |
 | Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests) |
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
 
@@ -108,11 +108,12 @@ FanDuel roster slots are also read from your uploaded template header, and the e
 - **DraftKings FLEX trick on late swap:** the builder already puts the latest-kickoff eligible player in FLEX; a late
   swap does not move players between spots.
 
-## To make it live (needs the owner's go-ahead)
-1. Push the branch and publish the page with `src/refresh/dfs.py.txt`, `src/refresh/dfs_model.json.txt`,
-   `src/refresh/build_data.py.txt`, `src/refresh/fetch_sources.py.txt`, `data/dfs.json`, `data/dfs_dk.json`.
-2. Add `src/refresh/dfs.py.txt` and `src/refresh/dfs_model.json.txt` to the file list in both scheduled refresh
-   tasks. Until then a refresh skips the DFS step quietly and the tab keeps the files published in step 1.
-3. Optional: let the hourly odds-only run also execute `python3 refresh/dfs.py dk` and publish `data/dfs_dk.json`, so
-   DraftKings statuses refresh hourly before kickoff.
-The cloud environment already allows `www.draftkings.com` and `api.draftkings.com` (approved Nov 29).
+## Keeping it fresh
+- Published with the page: `src/refresh/dfs.py.txt`, `src/refresh/dfs_model.json.txt`, `data/dfs.json`,
+  `data/dfs_dk.json`.
+- The hourly game-window refresh fetches the two source files, rebuilds the projections and the DraftKings import and
+  publishes both data files (task updated Nov 29).
+- **Still open:** the Tuesday/Friday full refresh has not been told about the two source files (the change needs the
+  owner's explicit go-ahead). Until then that run skips the DFS step quietly and the tab keeps the last files, so a new
+  week's projections first appear at the first game-window refresh.
+The cloud environment allows `www.draftkings.com` and `api.draftkings.com` (approved Nov 29).
