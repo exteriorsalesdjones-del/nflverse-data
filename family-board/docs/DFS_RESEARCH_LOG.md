@@ -16,8 +16,8 @@ Rules for every run
 | # | Topic | Status |
 |---|---|---|
 | 1 | How lineup tools are built: the published methods (this entry) | done Nov 29 |
-| 2 | Projections from sportsbook player props: method, and a test design using the feed's free history of finished games | method built and compared Nov 29 (run 2); grading waits for results |
-| 3 | Grade Week 12: projections vs results by position, floor/ceiling coverage, starters (when nflverse posts Week 12 stats) | grading built and first 11 games graded Nov 30 (build note below); lineup methods on the real slates still open |
+| 2 | Projections from sportsbook player props: method, and a test design using the feed's free history of finished games | method built Nov 29 (run 2); first grade Nov 30 (run 3, 50 players): market slightly closer, not settled |
+| 3 | Grade Week 12: projections vs results by position, floor/ceiling coverage, starters (when nflverse posts Week 12 stats) | done Nov 30 (run 3): 15 of 16 games graded, benchmark against DraftKings' season average, lineup builder replayed on 14 real slates. Repeats every week from the archive |
 | 4 | Ownership: what drives it, free ways to estimate it, and whether any free realized-ownership data exists | |
 | 5 | Lineup-to-lineup diversity: shared players vs correlation of simulated scores (Hunter, Vielma, Zaman) | partly done Nov 29 (run 1b): set-aware picking tested |
 | 6 | Stacking rules: QB + 1 or 2 teammates, bring-backs; effect on our simulated ceilings and on real past weeks | simulated part done Nov 29 (run 1c); real past weeks still open |
@@ -50,9 +50,12 @@ Rules for every run
 | Optional stack rule for aggressive and ceiling builds | Run 1c: QB + 1 changes nothing (the builder already stacks); QB + 2 lowers projection with no clear gain at the top | live since Version 163, off by default |
 | Projection model v2: defense against the position, and game line x own usage | Run 1c: +0.25% (2023-2025) and +0.82% (2026) of squared error removed, both intervals above zero | live since Version 163 |
 | One model of fantasy points instead of a stat line; starting quarterback's efficiency for his receivers | Run 1c: no gain | **dropped** |
-| Blend sportsbook prop lines into projections | Run 2: conversion built; on 68 Week 12 players the market and the app agree closely (correlation 0.964, typical gap 1.1 points). Not graded yet | test more: grade when results post (#3), then every week from the archive |
+| Blend sportsbook prop lines into projections | Run 3, 50 players in 4 games: typical miss app 4.79, market 4.62, 50/50 blend 4.66. The blend's gain over the app just clears zero (90% interval). One week. Practical limit: under the one-pull rule lines arrive about an hour before kickoff, and the refresh builds projections before it pulls prices | test more: every week from the archive; no feed requests asked for |
 | Archive each week's salaries and pre-kickoff projections, and grade them after the games | No free salary + ownership history found; our own archive is the reliable route. Built Nov 30: archive, grading, scores on saved lineups, report card | **built Nov 30**, local; needs publishing before Tue Dec 1 8:40 AM ET or Week 12's slates are overwritten |
 | Ownership estimate from salary, projection and position | Needs realized ownership to fit and check; none free so far | blocked on data (#4) |
+| Replay the lineup builder on each graded week's real slates (`research/dfs_replay.js`) | Run 3: works on 14 Week 12 slates in under a minute | **adopted** as a weekly measurement (research only, nothing in the app) |
+| Keep DraftKings' season average with each archived salary row | Run 3 used it as a benchmark for Week 12 from a one-off copy; the archive does not keep it | to build Thursday (#16) |
+| Change a goal's rule or the projection by position because of Week 12 | Run 3: the three goals did not separate on real results; Week 12's position gaps (QB, RB, TE) are within one week's noise and absent over 2026 Weeks 1-11 | **not now**: look again after Week 13 |
 
 ---
 
@@ -295,3 +298,80 @@ The overall numbers are in line with the test on past seasons (typical miss 4.6 
 **Decision:** adopt the archive and grading (they are measurement, not a model change). Nothing in the projection or
 lineup code changed. Next: grade the remaining games and the prop-line comparison as stats post, then replay the
 lineup builder on the archived Week 12 slates and score the lineups with the real results (#3).
+
+---
+
+## Run 3 — Mon Nov 30 2026, 7:45 AM ET — Week 12 against real results
+Sources read through search summaries only.
+
+**How projections are usually judged.** Typical miss (MAE), RMSE and the signed average miss (bias), plus rank
+correlation within a position, measured against a simple baseline such as a consensus or a plain average
+([R-bloggers](https://www.r-bloggers.com/who-has-the-best-fantasy-football-projections-espn-cbs-nfl-com-or-fantasypros/),
+[Datascope on ESPN's projections](https://www.github.com/datascopeanalytics/fantasy-football-projections),
+[WPI project](https://digitalwpi.wpi.edu/downloads/th83m064r?locale=en)). FantasyLabs argues for asking instead
+whether a model finds the players who beat expectation ([FantasyLabs](https://www.fantasylabs.com/?p=81566)). No
+agreed "good" number exists. For scale, one writer puts a tournament-winning DraftKings score above 200 points
+([Footballguys](https://www.footballguys.com/article/2026-draftkings-gpp-domination-week-07)); no source for typical
+cash lines was found.
+
+**1. Projections vs results** (15 of 16 games; DraftKings scoring; all but Sunday night's game were kept after
+kickoff, see the build note above).
+
+| | Players | Projected | Scored | Typical miss | Above ceiling | Below floor | Correlation |
+|---|---|---|---|---|---|---|---|
+| QB, RB, WR, TE | 275 | 8.3 | 8.1 | 4.75 | 12.4% | 10.9% | 0.69 |
+| QB | 27 | 17.0 | 15.2 | 6.4 | 11% | 22% | 0.26 |
+| RB | 73 | 8.7 | 9.9 | 5.3 | 16% | 5% | 0.75 |
+| WR | 119 | 7.2 | 6.8 | 4.6 | 13% | 11% | 0.67 |
+| TE | 56 | 6.1 | 4.9 | 3.6 | 7% | 13% | 0.61 |
+| DST | 30 | 6.3 | 6.8 | 4.0 | 20% | 13% | 0.35 |
+| K | 31 | 8.4 | 8.7 | 3.5 | 13% | 16% | 0.24 |
+
+Overall this matches the test on past seasons (typical miss 4.6 to 4.8, correlation 0.64, about 15% above the ceiling
+and 11-12% below the floor). The position gaps (quarterbacks 1.8 points high, running backs 1.2 low, tight ends 1.2
+high) are each within about one and a half standard errors for one week, and over 2026 Weeks 1-11 the same model's
+average miss by position was 0.3 points or less. Quarterbacks did not rank at all this week (Josh Allen 5.5, Joe
+Milton 34.7); their correlation over the season is 0.41. Sunday night's game, the first kept before kickoff: 14
+players, typical miss 3.5: too few to read.
+
+**2. Against a simple benchmark.** 196 players from Sunday's slates, compared with the season average DraftKings
+prints beside each player:
+
+| | Typical miss | RMSE | Correlation |
+|---|---|---|---|
+| App projection | 4.46 | 6.16 | 0.66 |
+| DraftKings season average | 4.65 | 6.54 | 0.61 |
+
+The app removed 11% of the season average's squared error (the 90% interval of the gap stays above zero). Nearly all
+of it is at quarterback (miss 5.5 vs 7.3: the app knows who starts); at running back, receiver and tight end the two
+were level on miss, with the app slightly better at ranking backs and receivers.
+
+**3. The lineup builder on the real slates** (`research/dfs_replay.js`: archived salaries and projections in, real
+points out; two seeds; five lineups per goal).
+
+| Real DraftKings points | Multi-game (4 slates) | Single game (10 slates) |
+|---|---|---|
+| Other lineups from the same projections (the assumed field), average | 109.4 | 78.9 |
+| Our five, average: 3 aggressive + 2 balanced | 115.8 | 81.9 |
+| Our five, average: highest ceilings | 118.4 | 82.7 |
+| Our five, average: balanced | 120.5 | 82.6 |
+| Our best of five (about the same for each goal) | 137 to 140 | 93 to 96 |
+| The single highest-projection lineup | 124.6 | 82.2 |
+| Best lineup possible in hindsight | 207.2 | 116.8 |
+
+- Our lineups beat the average of the assumed field (59-67% of its lineups on multi-game slates, 55-58% on single
+  games, ahead on 8 of 10 single games). That field is built to be noisier than our lineups, so this only confirms the
+  projections carry through to lineups. It says nothing about real opponents.
+- The three goals did not separate: balanced was highest on average and the aggressive mix did not have the higher
+  best lineup. The four multi-game slates share games, so this is closer to one observation than four.
+- Scale: the main slate's best possible lineup scored 248.5 and the best single lineup we built 159.6. Nothing built from projections alone
+  came near a first-place score this week; the week's outliers (DeVonta Smith 46.0, Jahmyr Gibbs 51.2) decide that.
+
+**4. Prop lines** (50 players in the four graded games that had lines): typical miss app 4.79, market 4.62, 50/50
+blend 4.66; correlation 0.53, 0.57, 0.56. The blend's squared-error gain over the app has a 90% interval of 0.2 to
+5.5: just clear of zero, on one week. Where the two disagreed by 3+ points (2 players) the market was closer both
+times.
+
+**Decision.** Adopt the weekly replay and grading as standing measurements. No change to the projection, the goals or
+the limits: nothing here separates from one week's noise. Prop blend: test more. Not tested and still unknown: any
+real contest result, real ownership.

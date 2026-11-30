@@ -57,7 +57,7 @@
    "pos": "RB",
    "team": "NE",
    "game": "2026_12_NE_LAC",
-   "app": 10.95,
+   "app": 11.61,
    "props": 13.1,
    "from_props": [
     "rec",
@@ -83,7 +83,7 @@
    "pos": "WR",
    "team": "NE",
    "game": "2026_12_NE_LAC",
-   "app": 8.09,
+   "app": 8.01,
    "props": 6.93,
    "from_props": [
     "rec",
@@ -105,7 +105,7 @@
    "pos": "WR",
    "team": "LAC",
    "game": "2026_12_NE_LAC",
-   "app": 6.49,
+   "app": 6.47,
    "props": 4.52,
    "from_props": [
     "rec",
@@ -127,7 +127,7 @@
    "pos": "WR",
    "team": "LAC",
    "game": "2026_12_NE_LAC",
-   "app": 7.95,
+   "app": 7.97,
    "props": 6.32,
    "from_props": [
     "rec",
@@ -149,7 +149,7 @@
    "pos": "RB",
    "team": "LAC",
    "game": "2026_12_NE_LAC",
-   "app": 6.15,
+   "app": 6.1,
    "props": 6.53,
    "from_props": [
     "rec",
@@ -174,7 +174,7 @@
    "pos": "WR",
    "team": "LAC",
    "game": "2026_12_NE_LAC",
-   "app": 8.68,
+   "app": 8.61,
    "props": 9.02,
    "from_props": [
     "rec",
@@ -217,7 +217,7 @@
    "pos": "WR",
    "team": "NE",
    "game": "2026_12_NE_LAC",
-   "app": 5.5,
+   "app": 5.39,
    "props": 3.99,
    "from_props": [
     "rec",
@@ -239,7 +239,7 @@
    "pos": "TE",
    "team": "NE",
    "game": "2026_12_NE_LAC",
-   "app": 6.06,
+   "app": 5.96,
    "props": 4.52,
    "from_props": [
     "rec",
@@ -261,7 +261,7 @@
    "pos": "RB",
    "team": "LAC",
    "game": "2026_12_NE_LAC",
-   "app": 11.12,
+   "app": 11.31,
    "props": 12.48,
    "from_props": [
     "rec",
@@ -309,7 +309,7 @@
    "pos": "RB",
    "team": "NE",
    "game": "2026_12_NE_LAC",
-   "app": 4.78,
+   "app": 4.71,
    "props": 5.03,
    "from_props": [
     "rush_yds",
@@ -352,7 +352,7 @@
    "pos": "RB",
    "team": "SF",
    "game": "2026_12_SEA_SF",
-   "app": 17.03,
+   "app": 17.15,
    "props": 18.07,
    "from_props": [
     "rec",
@@ -378,7 +378,7 @@
    "pos": "WR",
    "team": "SEA",
    "game": "2026_12_SEA_SF",
-   "app": 6.12,
+   "app": 6.27,
    "props": 5.4,
    "from_props": [
     "rec",
@@ -400,7 +400,7 @@
    "pos": "TE",
    "team": "SF",
    "game": "2026_12_SEA_SF",
-   "app": 12.15,
+   "app": 12.17,
    "props": 11.2,
    "from_props": [
     "rec",
@@ -422,7 +422,7 @@
    "pos": "WR",
    "team": "SF",
    "game": "2026_12_SEA_SF",
-   "app": 8.53,
+   "app": 8.57,
    "props": 7.14,
    "from_props": [
     "rec",
@@ -444,7 +444,7 @@
    "pos": "WR",
    "team": "SEA",
    "game": "2026_12_SEA_SF",
-   "app": 5.24,
+   "app": 5.21,
    "props": 4.99,
    "from_props": [
     "rec",
@@ -466,7 +466,7 @@
    "pos": "RB",
    "team": "SEA",
    "game": "2026_12_SEA_SF",
-   "app": 8.82,
+   "app": 8.84,
    "props": 11.67,
    "from_props": [
     "rec",
@@ -492,7 +492,7 @@
    "pos": "TE",
    "team": "SEA",
    "game": "2026_12_SEA_SF",
-   "app": 8.02,
+   "app": 8.13,
    "props": 6.43,
    "from_props": [
     "rec",
@@ -514,7 +514,7 @@
    "pos": "WR",
    "team": "SEA",
    "game": "2026_12_SEA_SF",
-   "app": 20.02,
+   "app": 19.89,
    "props": 25.11,
    "from_props": [
     "rec",
@@ -536,7 +536,7 @@
    "pos": "WR",
    "team": "SEA",
    "game": "2026_12_SEA_SF",
-   "app": 3.03,
+   "app": 3.0,
    "props": 1.35,
    "from_props": [
     "rec",
@@ -558,7 +558,7 @@
    "pos": "RB",
    "team": "SEA",
    "game": "2026_12_SEA_SF",
-   "app": 6.4,
+   "app": 6.56,
    "props": 7.15,
    "from_props": [
     "rec",
@@ -584,7 +584,7 @@
    "pos": "WR",
    "team": "SF",
    "game": "2026_12_SEA_SF",
-   "app": 10.88,
+   "app": 10.85,
    "props": 11.68,
    "from_props": [
     "rec",
@@ -606,7 +606,7 @@
    "pos": "WR",
    "team": "SF",
    "game": "2026_12_SEA_SF",
-   "app": 7.81,
+   "app": 7.82,
    "props": 6.84,
    "from_props": [
     "rec",
@@ -628,7 +628,7 @@
    "pos": "RB",
    "team": "SF",
    "game": "2026_12_SEA_SF",
-   "app": 5.26,
+   "app": 5.29,
    "props": 4.7,
    "from_props": [
     "rush_yds",
@@ -700,7 +700,7 @@
    "pos": "RB",
    "team": "WAS",
    "game": "2026_12_WAS_ARI",
-   "app": 6.67,
+   "app": 6.75,
    "props": 6.28,
    "from_props": [
     "rec",
@@ -725,7 +725,7 @@
    "pos": "TE",
    "team": "ARI",
    "game": "2026_12_WAS_ARI",
-   "app": 16.0,
+   "app": 15.97,
    "props": 16.83,
    "from_props": [
     "rec",
@@ -747,7 +747,7 @@
    "pos": "RB",
    "team": "ARI",
    "game": "2026_12_WAS_ARI",
-   "app": 9.13,
+   "app": 8.96,
    "props": 7.22,
    "from_props": [
     "rec",
@@ -762,9 +762,9 @@
     "rush_yds": 31.85
    },
    "app_stats": {
-    "rec": 1.878,
-    "rec_yds": 11.11,
-    "rush_yds": 46.41
+    "rec": 1.826,
+    "rec_yds": 10.801,
+    "rush_yds": 44.94
    }
   },
   {
@@ -773,7 +773,7 @@
    "pos": "TE",
    "team": "ARI",
    "game": "2026_12_WAS_ARI",
-   "app": 3.89,
+   "app": 4.1,
    "props": 3.03,
    "from_props": [
     "rec",
@@ -795,7 +795,7 @@
    "pos": "WR",
    "team": "WAS",
    "game": "2026_12_WAS_ARI",
-   "app": 5.54,
+   "app": 5.58,
    "props": 6.44,
    "from_props": [
     "rec",
@@ -817,7 +817,7 @@
    "pos": "WR",
    "team": "ARI",
    "game": "2026_12_WAS_ARI",
-   "app": 4.34,
+   "app": 4.36,
    "props": 6.37,
    "from_props": [
     "rec",
@@ -839,7 +839,7 @@
    "pos": "WR",
    "team": "ARI",
    "game": "2026_12_WAS_ARI",
-   "app": 2.93,
+   "app": 2.94,
    "props": 4.84,
    "from_props": [
     "rec",
@@ -861,7 +861,7 @@
    "pos": "WR",
    "team": "WAS",
    "game": "2026_12_WAS_ARI",
-   "app": 9.65,
+   "app": 9.57,
    "props": 11.08,
    "from_props": [
     "rec",
@@ -883,7 +883,7 @@
    "pos": "WR",
    "team": "WAS",
    "game": "2026_12_WAS_ARI",
-   "app": 11.42,
+   "app": 11.35,
    "props": 11.84,
    "from_props": [
     "rec",
@@ -905,7 +905,7 @@
    "pos": "RB",
    "team": "WAS",
    "game": "2026_12_WAS_ARI",
-   "app": 8.56,
+   "app": 8.46,
    "props": 5.27,
    "from_props": [
     "rush_yds",
@@ -924,8 +924,8 @@
    "pos": "QB",
    "team": "CLE",
    "game": "2026_12_LV_CLE",
-   "app": 18.37,
-   "props": 17.72,
+   "app": 18.27,
+   "props": 17.7,
    "from_props": [
     "pass_td",
     "pass_yds",
@@ -940,9 +940,9 @@
     "rush_yds": 29.65
    },
    "app_stats": {
-    "pass_td": 1.398,
-    "pass_yds": 228.082,
-    "rush_yds": 27.488
+    "pass_td": 1.395,
+    "pass_yds": 227.035,
+    "rush_yds": 27.226
    }
   },
   {
@@ -951,8 +951,8 @@
    "pos": "QB",
    "team": "LV",
    "game": "2026_12_LV_CLE",
-   "app": 13.45,
-   "props": 13.43,
+   "app": 13.01,
+   "props": 13.39,
    "from_props": [
     "pass_td",
     "pass_yds",
@@ -966,9 +966,9 @@
     "rush_yds": 21.22
    },
    "app_stats": {
-    "pass_td": 1.0,
-    "pass_yds": 196.604,
-    "rush_yds": 16.819
+    "pass_td": 0.943,
+    "pass_yds": 192.891,
+    "rush_yds": 16.571
    }
   },
   {
@@ -977,7 +977,7 @@
    "pos": "WR",
    "team": "LV",
    "game": "2026_12_LV_CLE",
-   "app": 4.39,
+   "app": 4.28,
    "props": 3.85,
    "from_props": [
     "rec",
@@ -989,8 +989,8 @@
     "rec_yds": 17.19
    },
    "app_stats": {
-    "rec": 1.641,
-    "rec_yds": 20.11
+    "rec": 1.623,
+    "rec_yds": 19.671
    }
   },
   {
@@ -999,7 +999,7 @@
    "pos": "WR",
    "team": "LV",
    "game": "2026_12_LV_CLE",
-   "app": 7.66,
+   "app": 7.5,
    "props": 7.35,
    "from_props": [
     "rec",
@@ -1011,8 +1011,8 @@
     "rec_yds": 37.32
    },
    "app_stats": {
-    "rec": 2.784,
-    "rec_yds": 37.759
+    "rec": 2.755,
+    "rec_yds": 37.042
    }
   },
   {
@@ -1021,7 +1021,7 @@
    "pos": "TE",
    "team": "LV",
    "game": "2026_12_LV_CLE",
-   "app": 6.0,
+   "app": 5.88,
    "props": 7.25,
    "from_props": [
     "rec",
@@ -1033,8 +1033,8 @@
     "rec_yds": 31.89
    },
    "app_stats": {
-    "rec": 2.755,
-    "rec_yds": 25.685
+    "rec": 2.734,
+    "rec_yds": 25.173
    }
   },
   {
@@ -1043,8 +1043,8 @@
    "pos": "WR",
    "team": "CLE",
    "game": "2026_12_LV_CLE",
-   "app": 5.23,
-   "props": 7.15,
+   "app": 5.2,
+   "props": 7.14,
    "from_props": [
     "rec",
     "rec_yds",
@@ -1055,8 +1055,8 @@
     "rec_yds": 34.03
    },
    "app_stats": {
-    "rec": 2.012,
-    "rec_yds": 27.282
+    "rec": 2.001,
+    "rec_yds": 27.165
    }
   },
   {
@@ -1065,7 +1065,7 @@
    "pos": "WR",
    "team": "LV",
    "game": "2026_12_LV_CLE",
-   "app": 4.74,
+   "app": 4.64,
    "props": 7.04,
    "from_props": [
     "rec",
@@ -1077,8 +1077,8 @@
     "rec_yds": 30.13
    },
    "app_stats": {
-    "rec": 2.01,
-    "rec_yds": 22.009
+    "rec": 1.992,
+    "rec_yds": 21.577
    }
   },
   {
@@ -1102,9 +1102,9 @@
     "rush_yds": 22.52
    },
    "app_stats": {
-    "rec": 2.639,
-    "rec_yds": 19.321,
-    "rush_yds": 21.126
+    "rec": 2.626,
+    "rec_yds": 19.175,
+    "rush_yds": 21.455
    }
   },
   {
@@ -1114,7 +1114,7 @@
    "team": "CLE",
    "game": "2026_12_LV_CLE",
    "app": 12.79,
-   "props": 12.85,
+   "props": 12.86,
    "from_props": [
     "rec",
     "rec_yds",
@@ -1128,9 +1128,9 @@
     "rush_yds": 69.81
    },
    "app_stats": {
-    "rec": 1.92,
-    "rec_yds": 13.871,
-    "rush_yds": 49.703
+    "rec": 1.896,
+    "rec_yds": 13.695,
+    "rush_yds": 50.163
    }
   },
   {
@@ -1139,7 +1139,7 @@
    "pos": "RB",
    "team": "LV",
    "game": "2026_12_LV_CLE",
-   "app": 13.88,
+   "app": 13.57,
    "props": 14.62,
    "from_props": [
     "rec",
@@ -1154,9 +1154,9 @@
     "rush_yds": 49.28
    },
    "app_stats": {
-    "rec": 3.884,
-    "rec_yds": 28.756,
-    "rush_yds": 41.347
+    "rec": 3.858,
+    "rec_yds": 28.473,
+    "rush_yds": 40.615
    }
   },
   {
@@ -1165,7 +1165,7 @@
    "pos": "TE",
    "team": "CLE",
    "game": "2026_12_LV_CLE",
-   "app": 10.94,
+   "app": 10.91,
    "props": 13.02,
    "from_props": [
     "rec",
@@ -1177,8 +1177,8 @@
     "rec_yds": 58.34
    },
    "app_stats": {
-    "rec": 4.266,
-    "rec_yds": 49.552
+    "rec": 4.255,
+    "rec_yds": 49.435
    }
   },
   {
@@ -1187,7 +1187,7 @@
    "pos": "WR",
    "team": "CLE",
    "game": "2026_12_LV_CLE",
-   "app": 10.33,
+   "app": 10.31,
    "props": 12.07,
    "from_props": [
     "rec",
@@ -1199,8 +1199,8 @@
     "rec_yds": 54.79
    },
    "app_stats": {
-    "rec": 3.667,
-    "rec_yds": 45.224
+    "rec": 3.656,
+    "rec_yds": 45.107
    }
   },
   {
@@ -1209,8 +1209,8 @@
    "pos": "RB",
    "team": "LV",
    "game": "2026_12_LV_CLE",
-   "app": 5.09,
-   "props": 5.23,
+   "app": 4.92,
+   "props": 5.2,
    "from_props": [
     "rush_yds",
     "td"
@@ -1220,7 +1220,7 @@
     "rush_yds": 34.58
    },
    "app_stats": {
-    "rush_yds": 28.003
+    "rush_yds": 27.597
    }
   },
   {
@@ -1229,7 +1229,7 @@
    "pos": "QB",
    "team": "TB",
    "game": "2026_12_CAR_TB",
-   "app": 16.06,
+   "app": 16.14,
    "props": 16.67,
    "from_props": [
     "pass_td",
@@ -1245,9 +1245,9 @@
     "rush_yds": 17.65
    },
    "app_stats": {
-    "pass_td": 1.347,
-    "pass_yds": 213.831,
-    "rush_yds": 18.542
+    "pass_td": 1.36,
+    "pass_yds": 214.498,
+    "rush_yds": 18.539
    }
   },
   {
@@ -1256,7 +1256,7 @@
    "pos": "QB",
    "team": "CAR",
    "game": "2026_12_CAR_TB",
-   "app": 14.91,
+   "app": 14.81,
    "props": 15.5,
    "from_props": [
     "pass_td",
@@ -1269,8 +1269,8 @@
     "pass_yds": 240.68
    },
    "app_stats": {
-    "pass_td": 1.4,
-    "pass_yds": 229.319
+    "pass_td": 1.386,
+    "pass_yds": 228.615
    }
   },
   {
@@ -1279,7 +1279,7 @@
    "pos": "WR",
    "team": "TB",
    "game": "2026_12_CAR_TB",
-   "app": 7.43,
+   "app": 7.44,
    "props": 6.77,
    "from_props": [
     "rec",
@@ -1291,8 +1291,8 @@
     "rec_yds": 27.13
    },
    "app_stats": {
-    "rec": 3.038,
-    "rec_yds": 34.678
+    "rec": 3.04,
+    "rec_yds": 34.767
    }
   },
   {
@@ -1301,7 +1301,7 @@
    "pos": "TE",
    "team": "TB",
    "game": "2026_12_CAR_TB",
-   "app": 6.62,
+   "app": 6.63,
    "props": 6.95,
    "from_props": [
     "rec",
@@ -1313,8 +1313,8 @@
     "rec_yds": 29.4
    },
    "app_stats": {
-    "rec": 2.605,
-    "rec_yds": 27.875
+    "rec": 2.607,
+    "rec_yds": 27.963
    }
   },
   {
@@ -1323,7 +1323,7 @@
    "pos": "WR",
    "team": "CAR",
    "game": "2026_12_CAR_TB",
-   "app": 3.53,
+   "app": 3.51,
    "props": 2.71,
    "from_props": [
     "rec",
@@ -1335,8 +1335,8 @@
     "rec_yds": 8.81
    },
    "app_stats": {
-    "rec": 1.456,
-    "rec_yds": 15.923
+    "rec": 1.455,
+    "rec_yds": 15.863
    }
   },
   {
@@ -1345,7 +1345,7 @@
    "pos": "WR",
    "team": "CAR",
    "game": "2026_12_CAR_TB",
-   "app": 9.0,
+   "app": 8.95,
    "props": 10.66,
    "from_props": [
     "rec",
@@ -1357,8 +1357,8 @@
     "rec_yds": 52.8
    },
    "app_stats": {
-    "rec": 3.147,
-    "rec_yds": 39.115
+    "rec": 3.143,
+    "rec_yds": 38.976
    }
   },
   {
@@ -1367,7 +1367,7 @@
    "pos": "RB",
    "team": "TB",
    "game": "2026_12_CAR_TB",
-   "app": 17.4,
+   "app": 17.5,
    "props": 19.01,
    "from_props": [
     "rec",
@@ -1382,9 +1382,9 @@
     "rush_yds": 94.64
    },
    "app_stats": {
-    "rec": 2.201,
-    "rec_yds": 17.721,
-    "rush_yds": 77.046
+    "rec": 2.2,
+    "rec_yds": 17.744,
+    "rush_yds": 77.451
    }
   },
   {
@@ -1393,8 +1393,8 @@
    "pos": "WR",
    "team": "TB",
    "game": "2026_12_CAR_TB",
-   "app": 9.87,
-   "props": 10.5,
+   "app": 9.9,
+   "props": 10.51,
    "from_props": [
     "rec",
     "rec_yds",
@@ -1405,8 +1405,8 @@
     "rec_yds": 45.72
    },
    "app_stats": {
-    "rec": 3.488,
-    "rec_yds": 44.404
+    "rec": 3.494,
+    "rec_yds": 44.58
    }
   },
   {
@@ -1415,8 +1415,8 @@
    "pos": "TE",
    "team": "CAR",
    "game": "2026_12_CAR_TB",
-   "app": 3.49,
-   "props": 3.01,
+   "app": 3.47,
+   "props": 2.99,
    "from_props": [
     "rec",
     "rec_yds"
@@ -1427,7 +1427,7 @@
    },
    "app_stats": {
     "rec": 1.522,
-    "rec_yds": 13.577
+    "rec_yds": 13.54
    }
   },
   {
@@ -1436,7 +1436,7 @@
    "pos": "TE",
    "team": "CAR",
    "game": "2026_12_CAR_TB",
-   "app": 5.56,
+   "app": 5.53,
    "props": 5.99,
    "from_props": [
     "rec",
@@ -1448,8 +1448,8 @@
     "rec_yds": 25.35
    },
    "app_stats": {
-    "rec": 2.227,
-    "rec_yds": 21.938
+    "rec": 2.226,
+    "rec_yds": 21.871
    }
   },
   {
@@ -1458,7 +1458,7 @@
    "pos": "RB",
    "team": "CAR",
    "game": "2026_12_CAR_TB",
-   "app": 16.77,
+   "app": 16.67,
    "props": 16.6,
    "from_props": [
     "rec",
@@ -1474,8 +1474,8 @@
    },
    "app_stats": {
     "rec": 2.995,
-    "rec_yds": 20.765,
-    "rush_yds": 73.219
+    "rec_yds": 20.742,
+    "rush_yds": 72.829
    }
   },
   {
@@ -1484,7 +1484,7 @@
    "pos": "WR",
    "team": "CAR",
    "game": "2026_12_CAR_TB",
-   "app": 12.44,
+   "app": 12.38,
    "props": 13.46,
    "from_props": [
     "rec",
@@ -1496,8 +1496,8 @@
     "rec_yds": 65.42
    },
    "app_stats": {
-    "rec": 4.408,
-    "rec_yds": 56.83
+    "rec": 4.402,
+    "rec_yds": 56.628
    }
   },
   {
@@ -1506,7 +1506,7 @@
    "pos": "WR",
    "team": "TB",
    "game": "2026_12_CAR_TB",
-   "app": 5.4,
+   "app": 5.42,
    "props": 6.32,
    "from_props": [
     "rec",
@@ -1518,8 +1518,8 @@
     "rec_yds": 28.59
    },
    "app_stats": {
-    "rec": 1.694,
-    "rec_yds": 25.335
+    "rec": 1.695,
+    "rec_yds": 25.4
    }
   },
   {
@@ -1528,7 +1528,7 @@
    "pos": "WR",
    "team": "TB",
    "game": "2026_12_CAR_TB",
-   "app": 4.16,
+   "app": 4.17,
    "props": 3.68,
    "from_props": [
     "rec",
@@ -1541,7 +1541,7 @@
    },
    "app_stats": {
     "rec": 1.338,
-    "rec_yds": 19.891
+    "rec_yds": 19.935
    }
   },
   {
@@ -1550,7 +1550,7 @@
    "pos": "TE",
    "team": "CAR",
    "game": "2026_12_CAR_TB",
-   "app": 6.42,
+   "app": 6.39,
    "props": 6.98,
    "from_props": [
     "rec",
@@ -1562,15 +1562,33 @@
     "rec_yds": 33.25
    },
    "app_stats": {
-    "rec": 2.619,
-    "rec_yds": 29.304
+    "rec": 2.616,
+    "rec_yds": 29.21
    }
   }
  ],
  "compare": {
-  "correlation": 0.964,
-  "avg_app": 8.99,
+  "correlation": 0.965,
+  "avg_app": 8.97,
   "avg_props": 9.23,
   "avg_abs_gap": 1.13
+ },
+ "graded": {
+  "players": 50,
+  "typical_miss": {
+   "app": 4.79,
+   "props": 4.62,
+   "blend": 4.66
+  },
+  "rmse": {
+   "app": 7.12,
+   "props": 6.83,
+   "blend": 6.94
+  },
+  "correlation": {
+   "app": 0.528,
+   "props": 0.574,
+   "blend": 0.56
+  }
  }
 }

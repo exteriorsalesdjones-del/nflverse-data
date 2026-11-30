@@ -1,0 +1,1261 @@
+{
+ "archive_updated_at": "2026-11-30T12:45:59+00:00",
+ "seeds": [
+  11,
+  23
+ ],
+ "sims": 1000,
+ "note": "Scores are real DraftKings points from the graded archive; the field is the builder's own assumed field, not a real contest.",
+ "summary": {
+  "classic": {
+   "slates": 4,
+   "field_mean": 109.4,
+   "top_projection": 124.6,
+   "hindsight": 207.2,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "scored": 115.8,
+     "best_of_5": 140.1,
+     "projected": 122.6,
+     "field_beaten_avg": 59,
+     "field_beaten_best": 89
+    },
+    "5 highest ceiling": {
+     "scored": 118.4,
+     "best_of_5": 137.2,
+     "projected": 122.6,
+     "field_beaten_avg": 64,
+     "field_beaten_best": 90
+    },
+    "5 balanced": {
+     "scored": 120.5,
+     "best_of_5": 137.4,
+     "projected": 122.7,
+     "field_beaten_avg": 67,
+     "field_beaten_best": 90
+    }
+   }
+  },
+  "showdown": {
+   "slates": 10,
+   "field_mean": 78.9,
+   "top_projection": 82.2,
+   "hindsight": 116.8,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "scored": 81.9,
+     "best_of_5": 96,
+     "projected": 81.8,
+     "field_beaten_avg": 55,
+     "field_beaten_best": 90
+    },
+    "5 highest ceiling": {
+     "scored": 82.7,
+     "best_of_5": 93.3,
+     "projected": 82.8,
+     "field_beaten_avg": 58,
+     "field_beaten_best": 83
+    },
+    "5 balanced": {
+     "scored": 82.6,
+     "best_of_5": 96.4,
+     "projected": 82.6,
+     "field_beaten_avg": 55,
+     "field_beaten_best": 87
+    }
+   }
+  }
+ },
+ "slates": [
+  {
+   "label": "Main",
+   "format": "classic",
+   "games": 9,
+   "players": 480,
+   "projected": 203,
+   "late": true,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 130.2,
+     "scored": 113.6,
+     "best_of_5": 137.4,
+     "all": [
+      121.6,
+      122.6,
+      96.3,
+      135.6,
+      119.5,
+      104.2,
+      115.1,
+      87.2,
+      139.2,
+      94.8
+     ],
+     "field_beaten_avg": 41,
+     "field_beaten_best": 78
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 131,
+     "scored": 129.5,
+     "best_of_5": 152.7,
+     "all": [
+      142.9,
+      120.6,
+      142.9,
+      138.4,
+      145.7,
+      159.6,
+      119.1,
+      90.3,
+      117.4,
+      117.9
+     ],
+     "field_beaten_avg": 62,
+     "field_beaten_best": 93
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 131.1,
+     "scored": 124.6,
+     "best_of_5": 150.2,
+     "all": [
+      159.6,
+      121.7,
+      111.5,
+      140.7,
+      97.3,
+      121.7,
+      90.3,
+      131.5,
+      140.7,
+      130.7
+     ],
+     "field_beaten_avg": 56,
+     "field_beaten_best": 92
+    }
+   },
+   "field": {
+    "lineups": 300,
+    "mean": 120.7,
+    "p50": 120,
+    "p80": 140.1,
+    "p90": 148.5,
+    "p99": 182.9,
+    "max": 191.4
+   },
+   "hindsight": 248.5,
+   "top_projection": 119.1,
+   "id": "157066",
+   "seconds": 9
+  },
+  {
+   "label": "Early Only",
+   "format": "classic",
+   "games": 6,
+   "players": 311,
+   "projected": 135,
+   "late": true,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 126.8,
+     "scored": 120.4,
+     "best_of_5": 163,
+     "all": [
+      114.8,
+      172.1,
+      72.9,
+      91.3,
+      133.8,
+      91.7,
+      153.9,
+      115.2,
+      119.8,
+      138.6
+     ],
+     "field_beaten_avg": 53,
+     "field_beaten_best": 97
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 127.2,
+     "scored": 117,
+     "best_of_5": 140.5,
+     "all": [
+      95.4,
+      120,
+      114.8,
+      133.5,
+      114.9,
+      95.4,
+      119.8,
+      121.4,
+      147.4,
+      106.8
+     ],
+     "field_beaten_avg": 50,
+     "field_beaten_best": 83
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 127.1,
+     "scored": 123.9,
+     "best_of_5": 143.1,
+     "all": [
+      125.8,
+      111.2,
+      137.6,
+      119.3,
+      117.4,
+      95.4,
+      115.7,
+      128.8,
+      148.6,
+      138.9
+     ],
+     "field_beaten_avg": 61,
+     "field_beaten_best": 87
+    }
+   },
+   "field": {
+    "lineups": 300,
+    "mean": 117.6,
+    "p50": 115.6,
+    "p80": 136.4,
+    "p90": 147.4,
+    "p99": 171.9,
+    "max": 194.2
+   },
+   "hindsight": 227.4,
+   "top_projection": 151.4,
+   "id": "157067",
+   "seconds": 5
+  },
+  {
+   "label": "Sun-Mon",
+   "format": "classic",
+   "skipped": "a game is not graded yet",
+   "id": "157068",
+   "seconds": 0
+  },
+  {
+   "label": "Primetime",
+   "format": "classic",
+   "skipped": "a game is not graded yet",
+   "id": "157071",
+   "seconds": 0
+  },
+  {
+   "label": "NYG @ IND",
+   "format": "showdown",
+   "games": 1,
+   "players": 57,
+   "projected": 24,
+   "late": true,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 78.4,
+     "scored": 98,
+     "best_of_5": 109.6,
+     "all": [
+      106.1,
+      107.6,
+      99.5,
+      99,
+      93.2,
+      92.9,
+      111.6,
+      89,
+      99,
+      82
+     ],
+     "field_beaten_avg": 70,
+     "field_beaten_best": 88
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 78.9,
+     "scored": 96.6,
+     "best_of_5": 113.7,
+     "all": [
+      89.3,
+      93.2,
+      99,
+      66.9,
+      101.7,
+      82,
+      89.3,
+      113.5,
+      105.8,
+      125.8
+     ],
+     "field_beaten_avg": 64,
+     "field_beaten_best": 92
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 79.3,
+     "scored": 100.8,
+     "best_of_5": 125.8,
+     "all": [
+      99,
+      89.3,
+      102.1,
+      93.2,
+      125.8,
+      99,
+      89.3,
+      82,
+      102.1,
+      125.8
+     ],
+     "field_beaten_avg": 71,
+     "field_beaten_best": 98
+    }
+   },
+   "field": {
+    "lineups": 240,
+    "mean": 87,
+    "p50": 87.9,
+    "p80": 102.9,
+    "p90": 111.5,
+    "p99": 125.9,
+    "max": 129.9
+   },
+   "hindsight": 137.8,
+   "top_projection": 89.3,
+   "id": "157077",
+   "seconds": 1
+  },
+  {
+   "label": "NYJ @ MIA",
+   "format": "showdown",
+   "games": 1,
+   "players": 53,
+   "projected": 26,
+   "late": true,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 75.5,
+     "scored": 63.7,
+     "best_of_5": 79.6,
+     "all": [
+      77.2,
+      81.8,
+      44,
+      61.1,
+      63.7,
+      62.2,
+      50.8,
+      77.4,
+      51.6,
+      67.6
+     ],
+     "field_beaten_avg": 44,
+     "field_beaten_best": 90
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 76.5,
+     "scored": 65.2,
+     "best_of_5": 75,
+     "all": [
+      66.3,
+      63.7,
+      56.1,
+      76.8,
+      72.9,
+      62.9,
+      66.2,
+      73.2,
+      51.6,
+      62.2
+     ],
+     "field_beaten_avg": 47,
+     "field_beaten_best": 83
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 76.5,
+     "scored": 63.4,
+     "best_of_5": 76.2,
+     "all": [
+      67.6,
+      61.1,
+      81.8,
+      63.7,
+      60.6,
+      48,
+      67.6,
+      62.2,
+      70.6,
+      51
+     ],
+     "field_beaten_avg": 40,
+     "field_beaten_best": 84
+    }
+   },
+   "field": {
+    "lineups": 240,
+    "mean": 66.5,
+    "p50": 67.5,
+    "p80": 74,
+    "p90": 79.9,
+    "p99": 90.6,
+    "max": 93.2
+   },
+   "hindsight": 99.7,
+   "top_projection": 67.8,
+   "id": "157078",
+   "seconds": 1
+  },
+  {
+   "label": "ATL @ MIN",
+   "format": "showdown",
+   "games": 1,
+   "players": 52,
+   "projected": 24,
+   "late": true,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 81,
+     "scored": 81.3,
+     "best_of_5": 100.1,
+     "all": [
+      70.6,
+      82,
+      73.8,
+      100.8,
+      79.1,
+      71.3,
+      99.4,
+      70.6,
+      83,
+      82
+     ],
+     "field_beaten_avg": 49,
+     "field_beaten_best": 93
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 81.7,
+     "scored": 89.7,
+     "best_of_5": 99.4,
+     "all": [
+      83,
+      99.4,
+      92.2,
+      73.4,
+      96.3,
+      83,
+      91.4,
+      92,
+      86.8,
+      99.4
+     ],
+     "field_beaten_avg": 71,
+     "field_beaten_best": 92
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 81.4,
+     "scored": 83.7,
+     "best_of_5": 99.4,
+     "all": [
+      83,
+      99.4,
+      70.2,
+      73.8,
+      83.7,
+      83,
+      99.4,
+      82,
+      92.2,
+      70.2
+     ],
+     "field_beaten_avg": 56,
+     "field_beaten_best": 92
+    }
+   },
+   "field": {
+    "lineups": 240,
+    "mean": 81,
+    "p50": 82,
+    "p80": 92.5,
+    "p90": 97.3,
+    "p99": 107.3,
+    "max": 111.3
+   },
+   "hindsight": 118.2,
+   "top_projection": 83,
+   "id": "157079",
+   "seconds": 2
+  },
+  {
+   "label": "NO @ CIN",
+   "format": "showdown",
+   "games": 1,
+   "players": 55,
+   "projected": 24,
+   "late": true,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 93,
+     "scored": 66.9,
+     "best_of_5": 77,
+     "all": [
+      67.4,
+      61.9,
+      57.5,
+      68.2,
+      75.6,
+      75.6,
+      63.3,
+      61.6,
+      78.3,
+      59.1
+     ],
+     "field_beaten_avg": 57,
+     "field_beaten_best": 82
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 94.3,
+     "scored": 63.2,
+     "best_of_5": 74.4,
+     "all": [
+      71.6,
+      59,
+      59.9,
+      57.5,
+      78.3,
+      68.2,
+      70.4,
+      59,
+      57.5,
+      49.9
+     ],
+     "field_beaten_avg": 48,
+     "field_beaten_best": 77
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 93.4,
+     "scored": 69.2,
+     "best_of_5": 84.4,
+     "all": [
+      78.3,
+      68.2,
+      75.6,
+      53.2,
+      90.5,
+      78.3,
+      75.6,
+      63.3,
+      59.1,
+      49.9
+     ],
+     "field_beaten_avg": 61,
+     "field_beaten_best": 94
+    }
+   },
+   "field": {
+    "lineups": 240,
+    "mean": 64,
+    "p50": 64,
+    "p80": 76.7,
+    "p90": 81.7,
+    "p99": 91.5,
+    "max": 91.9
+   },
+   "hindsight": 98.8,
+   "top_projection": 65.6,
+   "id": "157080",
+   "seconds": 2
+  },
+  {
+   "label": "BAL @ HOU",
+   "format": "showdown",
+   "games": 1,
+   "players": 55,
+   "projected": 27,
+   "late": true,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 87.4,
+     "scored": 96.6,
+     "best_of_5": 108.1,
+     "all": [
+      109.8,
+      105.4,
+      83.5,
+      87.8,
+      106.4,
+      84.8,
+      106.3,
+      88,
+      87.8,
+      106.4
+     ],
+     "field_beaten_avg": 61,
+     "field_beaten_best": 90
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 88.1,
+     "scored": 96.9,
+     "best_of_5": 108.1,
+     "all": [
+      106.4,
+      87.8,
+      101.1,
+      99.1,
+      78.5,
+      87.8,
+      97.4,
+      109.8,
+      101.8,
+      99.1
+     ],
+     "field_beaten_avg": 63,
+     "field_beaten_best": 90
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 88.4,
+     "scored": 94.3,
+     "best_of_5": 106.3,
+     "all": [
+      103.7,
+      106.4,
+      103.2,
+      78.5,
+      89,
+      103.7,
+      97.4,
+      76.3,
+      106.3,
+      78.2
+     ],
+     "field_beaten_avg": 56,
+     "field_beaten_best": 86
+    }
+   },
+   "field": {
+    "lineups": 240,
+    "mean": 91.6,
+    "p50": 92.4,
+    "p80": 103.7,
+    "p90": 108.9,
+    "p99": 117.2,
+    "max": 118.6
+   },
+   "hindsight": 126.7,
+   "top_projection": 87.8,
+   "id": "157081",
+   "seconds": 1
+  },
+  {
+   "label": "TEN @ JAX",
+   "format": "showdown",
+   "games": 1,
+   "players": 52,
+   "projected": 23,
+   "late": true,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 91.7,
+     "scored": 93.8,
+     "best_of_5": 109.2,
+     "all": [
+      79.5,
+      97.7,
+      99.5,
+      96.9,
+      111.9,
+      79.5,
+      106.6,
+      82.5,
+      96.9,
+      87.4
+     ],
+     "field_beaten_avg": 46,
+     "field_beaten_best": 92
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 92.2,
+     "scored": 95.4,
+     "best_of_5": 103.1,
+     "all": [
+      96.9,
+      91.6,
+      94.6,
+      99.5,
+      90,
+      87.4,
+      96.9,
+      106.6,
+      97.5,
+      93.5
+     ],
+     "field_beaten_avg": 50,
+     "field_beaten_best": 78
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 91.7,
+     "scored": 93.8,
+     "best_of_5": 105.7,
+     "all": [
+      98.8,
+      96.9,
+      91.5,
+      99.5,
+      86.2,
+      96.9,
+      111.9,
+      87.4,
+      79.5,
+      89.7
+     ],
+     "field_beaten_avg": 45,
+     "field_beaten_best": 85
+    }
+   },
+   "field": {
+    "lineups": 240,
+    "mean": 95.3,
+    "p50": 95.2,
+    "p80": 103.7,
+    "p90": 108.6,
+    "p99": 116.5,
+    "max": 121.6
+   },
+   "hindsight": 126.1,
+   "top_projection": 98.8,
+   "id": "157082",
+   "seconds": 1
+  },
+  {
+   "label": "LV @ CLE",
+   "format": "showdown",
+   "games": 1,
+   "players": 50,
+   "projected": 22,
+   "late": false,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 79.2,
+     "scored": 73.7,
+     "best_of_5": 79.5,
+     "all": [
+      70.4,
+      67.8,
+      75.2,
+      75.4,
+      82.1,
+      70.4,
+      67.8,
+      75.6,
+      75.4,
+      76.9
+     ],
+     "field_beaten_avg": 56,
+     "field_beaten_best": 83
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 79.3,
+     "scored": 80.4,
+     "best_of_5": 86.9,
+     "all": [
+      73,
+      84.4,
+      76.4,
+      82.1,
+      80,
+      73,
+      84.4,
+      82.1,
+      79.1,
+      89.3
+     ],
+     "field_beaten_avg": 81,
+     "field_beaten_best": 96
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 79.6,
+     "scored": 72.4,
+     "best_of_5": 79.5,
+     "all": [
+      75.4,
+      73,
+      82.1,
+      67.8,
+      72.6,
+      73,
+      75.4,
+      65.1,
+      76.9,
+      63.1
+     ],
+     "field_beaten_avg": 51,
+     "field_beaten_best": 83
+    }
+   },
+   "field": {
+    "lineups": 240,
+    "mean": 72.5,
+    "p50": 72.7,
+    "p80": 78.1,
+    "p90": 82.1,
+    "p99": 95.7,
+    "max": 100.1
+   },
+   "hindsight": 101.6,
+   "top_projection": 75.4,
+   "id": "157086",
+   "seconds": 1
+  },
+  {
+   "label": "CAR @ TB",
+   "format": "showdown",
+   "skipped": "a game is not graded yet",
+   "id": "157087",
+   "seconds": 0
+  },
+  {
+   "label": "Mon-Thu",
+   "format": "classic",
+   "skipped": "a game is not in the archive",
+   "id": "157118",
+   "seconds": 0
+  },
+  {
+   "label": "Afternoon Only",
+   "format": "classic",
+   "games": 3,
+   "players": 166,
+   "projected": 68,
+   "late": true,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 117.8,
+     "scored": 124.5,
+     "best_of_5": 148.7,
+     "all": [
+      113.9,
+      127.3,
+      127.9,
+      118.6,
+      117.1,
+      113.9,
+      169.5,
+      94.2,
+      126.7,
+      136.2
+     ],
+     "field_beaten_avg": 67,
+     "field_beaten_best": 95
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 117.6,
+     "scored": 118.9,
+     "best_of_5": 136.8,
+     "all": [
+      113.9,
+      117.8,
+      131.7,
+      98.3,
+      134.9,
+      138.7,
+      123.4,
+      115.9,
+      106,
+      108.7
+     ],
+     "field_beaten_avg": 63,
+     "field_beaten_best": 87
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 117.9,
+     "scored": 127.9,
+     "best_of_5": 143.1,
+     "all": [
+      113.9,
+      118.6,
+      140.1,
+      134.8,
+      142,
+      115.9,
+      117.8,
+      140.1,
+      112,
+      144.2
+     ],
+     "field_beaten_avg": 74,
+     "field_beaten_best": 92
+    }
+   },
+   "field": {
+    "lineups": 300,
+    "mean": 109.5,
+    "p50": 109.8,
+    "p80": 129.6,
+    "p90": 140.1,
+    "p99": 164.1,
+    "max": 183.9
+   },
+   "hindsight": 195.5,
+   "top_projection": 113.9,
+   "id": "157535",
+   "seconds": 3
+  },
+  {
+   "label": "Afternoon Turbo",
+   "format": "classic",
+   "games": 2,
+   "players": 116,
+   "projected": 44,
+   "late": true,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 115.4,
+     "scored": 104.7,
+     "best_of_5": 111.5,
+     "all": [
+      111.5,
+      92.9,
+      111.4,
+      107,
+      103.1,
+      107,
+      98,
+      98.6,
+      105.7,
+      111.5
+     ],
+     "field_beaten_avg": 75,
+     "field_beaten_best": 87
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 114.6,
+     "scored": 108,
+     "best_of_5": 118.6,
+     "all": [
+      107,
+      113.9,
+      98,
+      122.4,
+      101.4,
+      107,
+      113.9,
+      114.8,
+      111.3,
+      89.8
+     ],
+     "field_beaten_avg": 80,
+     "field_beaten_best": 95
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 114.6,
+     "scored": 105.7,
+     "best_of_5": 113.2,
+     "all": [
+      107,
+      114.9,
+      111.5,
+      112,
+      88.9,
+      107,
+      105.7,
+      111.5,
+      90.3,
+      108
+     ],
+     "field_beaten_avg": 76,
+     "field_beaten_best": 89
+    }
+   },
+   "field": {
+    "lineups": 300,
+    "mean": 89.9,
+    "p50": 90.7,
+    "p80": 107.3,
+    "p90": 114.3,
+    "p99": 129.9,
+    "max": 138
+   },
+   "hindsight": 157.5,
+   "top_projection": 113.9,
+   "id": "157536",
+   "seconds": 3
+  },
+  {
+   "label": "NE @ LAC",
+   "format": "showdown",
+   "games": 1,
+   "players": 52,
+   "projected": 26,
+   "late": true,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 63.2,
+     "scored": 103.2,
+     "best_of_5": 129.3,
+     "all": [
+      106.6,
+      109,
+      112.2,
+      123.3,
+      103.6,
+      96.4,
+      77.3,
+      62.6,
+      135.3,
+      106.2
+     ],
+     "field_beaten_avg": 60,
+     "field_beaten_best": 96
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 64.7,
+     "scored": 105.7,
+     "best_of_5": 124.4,
+     "all": [
+      116.3,
+      124.5,
+      117.6,
+      86.8,
+      70.7,
+      124.3,
+      109.9,
+      119.4,
+      77.1,
+      110.2
+     ],
+     "field_beaten_avg": 66,
+     "field_beaten_best": 93
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 64.3,
+     "scored": 112,
+     "best_of_5": 129.8,
+     "all": [
+      124.3,
+      114.7,
+      122.1,
+      116.9,
+      108.2,
+      135.3,
+      119.9,
+      77.3,
+      106.2,
+      95.6
+     ],
+     "field_beaten_avg": 73,
+     "field_beaten_best": 96
+    }
+   },
+   "field": {
+    "lineups": 240,
+    "mean": 94.2,
+    "p50": 96,
+    "p80": 116.1,
+    "p90": 122.6,
+    "p99": 134.8,
+    "max": 135.3
+   },
+   "hindsight": 142,
+   "top_projection": 120.7,
+   "id": "157537",
+   "seconds": 1
+  },
+  {
+   "label": "WAS @ ARI",
+   "format": "showdown",
+   "games": 1,
+   "players": 62,
+   "projected": 25,
+   "late": true,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 81,
+     "scored": 61.6,
+     "best_of_5": 74,
+     "all": [
+      71.9,
+      71.5,
+      57.7,
+      49.2,
+      53.5,
+      71.9,
+      76.2,
+      58.2,
+      57.1,
+      49.2
+     ],
+     "field_beaten_avg": 53,
+     "field_beaten_best": 89
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 82,
+     "scored": 54.8,
+     "best_of_5": 60.2,
+     "all": [
+      63.3,
+      57.1,
+      55.2,
+      47.3,
+      58.2,
+      47.3,
+      53.9,
+      57.1,
+      53.5,
+      55.2
+     ],
+     "field_beaten_avg": 33,
+     "field_beaten_best": 48
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 81.8,
+     "scored": 62.6,
+     "best_of_5": 77.1,
+     "all": [
+      71.9,
+      49.2,
+      57.1,
+      77.1,
+      56.7,
+      71.9,
+      57.1,
+      49.2,
+      77.1,
+      58.6
+     ],
+     "field_beaten_avg": 55,
+     "field_beaten_best": 94
+    }
+   },
+   "field": {
+    "lineups": 240,
+    "mean": 60.9,
+    "p50": 60.6,
+    "p80": 70.2,
+    "p90": 74.2,
+    "p99": 85.7,
+    "max": 90.3
+   },
+   "hindsight": 99.9,
+   "top_projection": 54.3,
+   "id": "157539",
+   "seconds": 1
+  },
+  {
+   "label": "SEA @ SF",
+   "format": "showdown",
+   "games": 1,
+   "players": 58,
+   "projected": 23,
+   "late": true,
+   "plans": {
+    "3 aggressive + 2 balanced": {
+     "lineups": 10,
+     "projected": 87.7,
+     "scored": 80.2,
+     "best_of_5": 93.5,
+     "all": [
+      77.8,
+      86.3,
+      101.6,
+      81.6,
+      68,
+      74.4,
+      83.6,
+      85.5,
+      79.4,
+      64.4
+     ],
+     "field_beaten_avg": 58,
+     "field_beaten_best": 92
+    },
+    "5 highest ceiling": {
+     "lineups": 10,
+     "projected": 90.6,
+     "scored": 79.1,
+     "best_of_5": 87.6,
+     "all": [
+      81.6,
+      86.3,
+      81.6,
+      65.7,
+      83.5,
+      86.3,
+      74.4,
+      88.8,
+      68.6,
+      74.7
+     ],
+     "field_beaten_avg": 56,
+     "field_beaten_best": 80
+    },
+    "5 balanced": {
+     "lineups": 10,
+     "projected": 89.9,
+     "scored": 74.1,
+     "best_of_5": 79.7,
+     "all": [
+      70,
+      81.6,
+      77.8,
+      77.8,
+      68,
+      70,
+      77.8,
+      77.8,
+      74.4,
+      65.6
+     ],
+     "field_beaten_avg": 43,
+     "field_beaten_best": 60
+    }
+   },
+   "field": {
+    "lineups": 240,
+    "mean": 76.2,
+    "p50": 76.3,
+    "p80": 87.9,
+    "p90": 92.2,
+    "p99": 105.3,
+    "max": 107.6
+   },
+   "hindsight": 117.2,
+   "top_projection": 79.4,
+   "id": "157543",
+   "seconds": 1
+  }
+ ]
+}
