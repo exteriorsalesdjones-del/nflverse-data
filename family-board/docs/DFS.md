@@ -113,7 +113,6 @@ FanDuel roster slots are also read from your uploaded template header, and the e
   `data/dfs_dk.json`.
 - The hourly game-window refresh fetches the two source files, rebuilds the projections and the DraftKings import and
   publishes both data files (task updated Nov 29).
-- **Still open:** the Tuesday/Friday full refresh has not been told about the two source files (the change needs the
-  owner's explicit go-ahead). Until then that run skips the DFS step quietly and the tab keeps the last files, so a new
-  week's projections first appear at the first game-window refresh.
+- The Tuesday/Friday full refresh does the same (task updated Nov 29, first run with it Tue Dec 1), so a new week's
+  projections and DraftKings slates appear on Tuesday morning.
 The cloud environment allows `www.draftkings.com` and `api.draftkings.com` (approved Nov 29).
