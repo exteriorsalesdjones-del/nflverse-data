@@ -18,10 +18,10 @@ Rules for every run
 | 1 | How lineup tools are built: the published methods (this entry) | done Nov 29 |
 | 2 | Projections from sportsbook player props: method, and a test design using the feed's free history of finished games | method built Nov 29 (run 2); first grade Nov 30 (run 3, 50 players): market slightly closer, not settled |
 | 3 | Grade Week 12: projections vs results by position, floor/ceiling coverage, starters (when nflverse posts Week 12 stats) | done Nov 30 (run 3): 15 of 16 games graded, benchmark against DraftKings' season average, lineup builder replayed on 14 real slates. Repeats every week from the archive |
-| 4 | Ownership: what drives it, free ways to estimate it, and whether any free realized-ownership data exists | |
+| 4 | Ownership: what drives it, free ways to estimate it, and whether any free realized-ownership data exists | done Nov 30 (run 4): the free source of real ownership is DraftKings' own contest standings file, which only an entrant can download |
 | 5 | Lineup-to-lineup diversity: shared players vs correlation of simulated scores (Hunter, Vielma, Zaman) | partly done Nov 29 (run 1b): set-aware picking tested |
 | 6 | Stacking rules: QB + 1 or 2 teammates, bring-backs; effect on our simulated ceilings and on real past weeks | simulated part done Nov 29 (run 1c); real past weeks still open |
-| 7 | The assumed field: opponent-lineup models (Haugh and Singal's Dirichlet model) without real ownership | partly done Nov 29 (run 1b): field rebuilt to a realistic spread |
+| 7 | The assumed field: opponent-lineup models (Haugh and Singal's Dirichlet model) without real ownership | partly done Nov 29 (run 1b): field rebuilt to a realistic spread. Run 4: its combined ownership of the real Week 12 winning lineup was 107% against a published 129%; it cannot put one player above about 40% and real chalk reached 65-71% |
 | 8 | Historical salaries for a real backtest: free archives, what this environment can reach, and archiving our own each week | our own archive built Nov 30 (all 18 Week 12 DraftKings slates kept); free archives still to look for |
 | 9 | Small sets (1-5 lineups): single-entry, 3-max and 5-max strategy vs mass multi-entry | |
 | 10 | Showdown / single game: captain choice, duplication, kickers and defenses | |
@@ -52,10 +52,12 @@ Rules for every run
 | One model of fantasy points instead of a stat line; starting quarterback's efficiency for his receivers | Run 1c: no gain | **dropped** |
 | Blend sportsbook prop lines into projections | Run 3, 50 players in 4 games: typical miss app 4.79, market 4.62, 50/50 blend 4.66. The blend's gain over the app just clears zero (90% interval). One week. Practical limit: under the one-pull rule lines arrive about an hour before kickoff, and the refresh builds projections before it pulls prices | test more: every week from the archive; no feed requests asked for |
 | Archive each week's salaries and pre-kickoff projections, and grade them after the games | No free salary + ownership history found; our own archive is the reliable route. Built Nov 30: archive, grading, scores on saved lineups, report card | **built Nov 30**, local; needs publishing before Tue Dec 1 8:40 AM ET or Week 12's slates are overwritten |
-| Ownership estimate from salary, projection and position | Needs realized ownership to fit and check; none free so far | blocked on data (#4) |
+| Ownership estimate from salary, projection and position | Needs realized ownership to fit and check. Run 4: none free in bulk; a contest standings file gives it for one contest | blocked until a standings file is on hand |
 | Replay the lineup builder on each graded week's real slates (`research/dfs_replay.js`) | Run 3: works on 14 Week 12 slates in under a minute | **adopted** as a weekly measurement (research only, nothing in the app) |
 | Keep DraftKings' season average with each archived salary row | Run 3 used it as a benchmark for Week 12 from a one-off copy; the archive does not keep it | to build Thursday (#16) |
 | Change a goal's rule or the projection by position because of Week 12 | Run 3: the three goals did not separate on real results; Week 12's position gaps (QB, RB, TE) are within one week's noise and absent over 2026 Weeks 1-11 | **not now**: look again after Week 13 |
+| Read a DraftKings contest standings file: real ownership, the real spread of scores, the user's real finish | Run 4: the file exists and is free to any entrant for about 10 days; its layout is known from DraftKings' help pages and open-source readers, not yet from a real file | to build Thursday (#16); needs one real file to confirm the layout. Keep only percentages and score levels, never other entrants' names |
+| Let the assumed field pile onto an obvious play (above 40% on one player) | Run 4: real chalk reached 65-71% in Weeks 10-11; our field tops out near 31% | test more once real ownership is on hand; no change on anecdotes |
 
 ---
 
@@ -375,3 +377,56 @@ times.
 **Decision.** Adopt the weekly replay and grading as standing measurements. No change to the projection, the goals or
 the limits: nothing here separates from one week's noise. Prop blend: test more. Not tested and still unknown: any
 real contest result, real ownership.
+
+---
+
+## Run 4 — Mon Nov 30 2026, 1:45 PM ET — ownership
+Sources read through search summaries only; DraftKings' own article could not be opened from here (host not allowed).
+
+**What drives ownership.** Tool makers describe the same few inputs: salary, the point projection (so value per
+dollar), and scarcity at the position ([4for4](https://www.4for4.com/2019/w1/dfs-projected-ownership-analysis-week-1)),
+plus news close to lock ([FantasyLabs](https://www.fantasylabs.com/?p=117907)). Published projections feed back into
+it: people play what the popular projections like ([FTN](https://ftnfantasy.com/?p=33590)). None of the pages found
+gives weights, and none confirms game totals as an input.
+
+**Free sources.** Projected ownership is mostly behind a paywall ([Stokastic](https://www.stokastic.com/nfl/nfl-ownership-projections),
+[Fantasy Team Advice](https://fantasyteamadvice.com/nfl/dfs-ownership-projections) shows a few players free), and none
+of those sites can be reached from the app's servers. No free bulk history of real ownership was found.
+
+**Real ownership does exist, free, one contest at a time.** After a contest locks, any entrant can download its
+standings from the contest page on a computer ("Export Lineups to CSV"; not in the phone app; available for about
+10 days after the contest ends). It lists every entry's lineup and score and, for every player, the share of
+lineups that used him and his points ([DraftKings help, mirrored](https://z3n-sq-gaming.zendesk.com/hc/en-us/articles/18427755136791-How-do-I-download-a-CSV-to-see-GameCenter-standings-for-a-contest-US)).
+That one file gives real ownership, the real cash line and winning score, and the entrant's real finish.
+
+**Tested on our data: the real Week 12 winner** (`research/dfs_winner_check.js`). DraftKings published its $2.5M
+Millionaire winner at 217.65 points; a review gives the nine players, $50,000 spent and 129.1% combined ownership
+([DraftKings](https://dknetwork.draftkings.com/2026/11/30/draftkings-nfl-millionaire-winning-lineup-breakdown-for-week-12/),
+[Fantasy Footballers](https://www.thefantasyfootballers.com/dfs/nfl-dfs-slate-review-week-12/)).
+
+| Player | Salary | App projection | App ceiling | Scored (our grading) | In our assumed field | In our 30 lineups |
+|---|---|---|---|---|---|---|
+| C.J. Stroud QB | $6,500 | 20.5 | 28.9 | 27.5 | 12% | 1 |
+| Jonathan Taylor RB | $6,900 | 15.8 | 26.5 | 35.9 | 21% | 4 |
+| Omarion Hampton RB | $5,600 | 11.5 | 20.1 | 22.9 | 13% | 0 |
+| Zay Flowers WR | $7,200 | 14.0 | 23.9 | 25.0 | 12% | 0 |
+| Nico Collins WR | $7,100 | 14.2 | 24.2 | 19.2 | 10% | 0 |
+| Josh Cameron WR | $3,400 | 6.6 | 11.8 | 10.8 | 2% | 0 |
+| T.J. Hockenson TE | $4,300 | 11.1 | 19.4 | 18.3 | 24% | 15 |
+| Rhamondre Stevenson RB | $5,900 | 11.1 | 19.4 | 45.0 | 2% | 0 |
+| Jets DST | $3,100 | 7.8 | 14.1 | 13.0 | 10% | 0 |
+| **Lineup** | **$50,000** | **112.6** | | **217.64** | **107%** | |
+
+- **Our grading agrees with DraftKings' own scoring:** 217.64 against the published 217.65 across nine players, and
+  the salaries add to exactly the $50,000 reported. The scores on saved lineups can be trusted to that level.
+- **The winner was not a high-projection lineup.** We projected it at 112.6 against about 131 for our best. It won
+  because four of nine players beat their ceilings, one of them by 25 points. Every player finished at or above his
+  projection. Our 30 lineups shared one player with it often (Hockenson) and were nowhere near the rest.
+- **The assumed field is in the right range but too flat.** Its combined ownership of these nine was 107% against the
+  real 129%. Its most-used player sat at 31%; it cannot put one player above about 40%, because each of its lineups
+  leaves out a random 60% of players. Real chalk went much higher this season: one cheap back was 64.8% and 70.7%
+  owned in Weeks 10 and 11 ([Fantasy Analyst](https://fantasyanalyst.substack.com/p/2026-fantasy-football-sunday-update-4b0)).
+
+**Decision.** Adopt: build a reader for the contest standings file (queued for Thursday), keeping only ownership
+percentages and score levels. Test more: the assumed field's flatness, once a real file is on hand. Drop: importing
+projected ownership from a website (paywalled, and blocked from here). Nothing in the app changed in this run.

@@ -86,6 +86,8 @@ Safety: both steps only extend an archive file that is on hand. A refresh that d
 `data/dfs_archive.json` writes nothing, so it cannot replace the archive with a shorter one.
 The first graded week (Week 12, 11 of 16 games, all late): 198 players, typical miss 5.0 points, correlation 0.69,
 13% above the ceiling and 13% below the floor. That is one week; the research log tracks it week by week.
+The grading was checked against DraftKings' own scoring: the Week 12 Millionaire winner DraftKings published at
+217.65 points comes to 217.64 with the app's numbers (`research/dfs_winner_check.js`).
 
 ## What was tested (projection only, on past seasons)
 Walk-forward: each season projected by models fitted on earlier seasons. 2026 (Weeks 1-12) was never used for fitting.
