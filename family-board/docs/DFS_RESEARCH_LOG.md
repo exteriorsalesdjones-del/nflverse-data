@@ -16,7 +16,7 @@ Rules for every run
 | # | Topic | Status |
 |---|---|---|
 | 1 | How lineup tools are built: the published methods (this entry) | done Nov 29 |
-| 2 | Projections from sportsbook player props: method, and a test design using the feed's free history of finished games | |
+| 2 | Projections from sportsbook player props: method, and a test design using the feed's free history of finished games | method built and compared Nov 29 (run 2); grading waits for results |
 | 3 | Grade Week 12: projections vs results by position, floor/ceiling coverage, starters (when nflverse posts Week 12 stats) | |
 | 4 | Ownership: what drives it, free ways to estimate it, and whether any free realized-ownership data exists | |
 | 5 | Lineup-to-lineup diversity: shared players vs correlation of simulated scores (Hunter, Vielma, Zaman) | partly done Nov 29 (run 1b): set-aware picking tested |
@@ -50,7 +50,7 @@ Rules for every run
 | Optional stack rule for aggressive and ceiling builds | Run 1c: QB + 1 changes nothing (the builder already stacks); QB + 2 lowers projection with no clear gain at the top | **built Nov 29** as an option, off by default, local |
 | Projection model v2: defense against the position, and game line x own usage | Run 1c: +0.25% (2023-2025) and +0.82% (2026) of squared error removed, both intervals above zero | **built Nov 29**, local |
 | One model of fantasy points instead of a stat line; starting quarterback's efficiency for his receivers | Run 1c: no gain | **dropped** |
-| Blend sportsbook prop lines into projections | Widely claimed, not measured in what we found; testable with the feed's free history | to test (#2) |
+| Blend sportsbook prop lines into projections | Run 2: conversion built; on 68 Week 12 players the market and the app agree closely (correlation 0.964, typical gap 1.1 points). Not graded yet | test more: grade when results post (#3), then every week from the archive |
 | Archive each week's salaries and our builds, and grade them after the games | No free salary + ownership history found; our own archive is the reliable route | to design (#8, #3) |
 | Ownership estimate from salary, projection and position | Needs realized ownership to fit and check; none free so far | blocked on data (#4) |
 
@@ -211,3 +211,49 @@ an option with this caveat on the screen. Still open: test stacks on real past w
 
 **Decision summary:** adopt projection v2 and the optional stack rule; drop the direct-points model and the
 quarterback-efficiency term. Built and committed locally, not published.
+
+---
+
+## Run 2 — Sun Nov 29 2026, 7:45 PM ET — sportsbook prop lines as a projection
+Sources read through search summaries only.
+
+**Method, from the published write-ups.** A prop line is a point where Over and Under are about equally likely, not
+an average; for a skewed stat the average sits above it (one worked example: a 3.5 line at even odds with an average
+of 3.74). The usual recipe: remove the book's margin, pick a curve for the stat (skewed for yardage, counts for
+catches), and find the average that reproduces the no-margin chance
+([Betscope](https://betscope.substack.com/p/range-of-outcomes-vs-projections),
+[Walrus Quant](https://walrusquant.github.io/rust-bet-tracker/blog/player-prop-simulation),
+[Advanced Sports Analytics](https://advancedsportsanalytics.substack.com/p/getting-ready-for-nfl-props-and-sports)).
+Claims that prop-based projections are the most accurate come from sellers of projections and are not measured in
+anything found ([CBS Sports](https://www.cbssports.com/betting/news/fantasy-football-startsit-week-4-start-jones-over-baker-and-goff-vs-browns-bench-herbert-vs-giants),
+[Action Network](https://www.actionnetwork.com/nfl/prop-projections)).
+
+**What we have.** The prop-line archive went live today with Version 154: 373 main lines for five Week 12 games
+(WAS-ARI, NE-LAC, SEA-SF, LV-CLE, CAR-TB), each with both prices and the sharp books' fair chance, at no extra feed
+request. The early Sunday games were pulled before it was published, so they have none.
+
+**What was built and measured** (`research/props_to_proj.py`): each line is turned into an average (yardage as a
+gamma curve with the spread measured in our model, catches and passing TDs as counts, touchdowns from the fair
+chance of scoring), and a player's fantasy points use the market's stats where a line exists and the app's own
+number for the rest.
+
+| 68 players with lines | App | Market-implied |
+|---|---|---|
+| Average DraftKings points | 8.99 | 9.23 |
+| Catches (56 players) | 2.72 | 2.69 |
+| Receiving yards (56) | 30.3 | 30.0 |
+| Rushing yards (23) | 37.7 | 39.9 |
+| Passing yards (8) | 207.2 | 206.8 |
+| Passing TDs (8) | 1.19 | 1.29 |
+
+Correlation between the two fantasy projections 0.964; typical gap 1.1 points. Biggest disagreements: market higher
+on Jaxon Smith-Njigba (25.1 vs 20.0), Zach Charbonnet, Rhamondre Stevenson; lower on Rachaad White (5.3 vs 8.6),
+Quentin Johnston, Tyler Allgeier.
+
+**Reading.** The app's projections are, on average, in line with the market: no sign of a systematic bias in any stat.
+Where they differ it is on individual players, which is exactly where one of the two is wrong, and only results can
+say which. Results for these five games were not posted yet (the weekly stats had 22 teams, all from earlier games).
+
+**Decision:** test more. Next run that finds these games' results grades app vs market vs a 50/50 blend (the script
+already does it). One week is about 60 players: enough to catch a large difference, not a small one, so the real test
+is the archive filling up every week from Week 13. Nothing adopted. No feed request was made.

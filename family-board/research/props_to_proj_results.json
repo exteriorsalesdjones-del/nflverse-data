@@ -1,0 +1,1576 @@
+{
+ "week": 12,
+ "lines_used": 332,
+ "players": 68,
+ "rows": [
+  {
+   "pid": "00-0038476",
+   "name": "Tommy DeVito",
+   "pos": "QB",
+   "team": "NE",
+   "game": "2026_12_NE_LAC",
+   "app": 11.48,
+   "props": 12.83,
+   "from_props": [
+    "pass_td",
+    "pass_yds",
+    "rush_yds"
+   ],
+   "stats": {
+    "pass_att": 27.67,
+    "pass_cmp": 17.53,
+    "pass_td": 0.96,
+    "pass_yds": 177.14,
+    "rush_yds": 22.48
+   },
+   "app_stats": {
+    "pass_td": 0.847,
+    "pass_yds": 172.906,
+    "rush_yds": 15.016
+   }
+  },
+  {
+   "pid": "00-0033555",
+   "name": "Mack Hollins",
+   "pos": "WR",
+   "team": "NE",
+   "game": "2026_12_NE_LAC",
+   "app": 9.37,
+   "props": 7.72,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.9,
+    "rec_yds": 35.99
+   },
+   "app_stats": {
+    "rec": 3.764,
+    "rec_yds": 46.123
+   }
+  },
+  {
+   "pid": "00-0036875",
+   "name": "Rhamondre Stevenson",
+   "pos": "RB",
+   "team": "NE",
+   "game": "2026_12_NE_LAC",
+   "app": 10.95,
+   "props": 13.1,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.52,
+    "rec_yds": 16.98,
+    "rush_att": 14.02,
+    "rush_yds": 55.58
+   },
+   "app_stats": {
+    "rec": 2.379,
+    "rec_yds": 17.782,
+    "rush_yds": 45.066
+   }
+  },
+  {
+   "pid": "00-0038621",
+   "name": "DeMario Douglas",
+   "pos": "WR",
+   "team": "NE",
+   "game": "2026_12_NE_LAC",
+   "app": 8.09,
+   "props": 6.93,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.78,
+    "rec_yds": 30.17
+   },
+   "app_stats": {
+    "rec": 2.939,
+    "rec_yds": 39.68
+   }
+  },
+  {
+   "pid": "00-0038544",
+   "name": "Quentin Johnston",
+   "pos": "WR",
+   "team": "LAC",
+   "game": "2026_12_NE_LAC",
+   "app": 6.49,
+   "props": 4.52,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.73,
+    "rec_yds": 20.63
+   },
+   "app_stats": {
+    "rec": 2.414,
+    "rec_yds": 35.786
+   }
+  },
+  {
+   "pid": "00-0040727",
+   "name": "Tre Harris",
+   "pos": "WR",
+   "team": "LAC",
+   "game": "2026_12_NE_LAC",
+   "app": 7.95,
+   "props": 6.32,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.46,
+    "rec_yds": 30.15
+   },
+   "app_stats": {
+    "rec": 3.105,
+    "rec_yds": 39.062
+   }
+  },
+  {
+   "pid": "00-0039391",
+   "name": "Kimani Vidal",
+   "pos": "RB",
+   "team": "LAC",
+   "game": "2026_12_NE_LAC",
+   "app": 6.15,
+   "props": 6.53,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.88,
+    "rec_yds": 11.19,
+    "rush_yds": 26.07
+   },
+   "app_stats": {
+    "rec": 1.546,
+    "rec_yds": 10.596,
+    "rush_yds": 27.907
+   }
+  },
+  {
+   "pid": "00-0039915",
+   "name": "Ladd McConkey",
+   "pos": "WR",
+   "team": "LAC",
+   "game": "2026_12_NE_LAC",
+   "app": 8.68,
+   "props": 9.02,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 3.52,
+    "rec_yds": 43.06
+   },
+   "app_stats": {
+    "rec": 3.33,
+    "rec_yds": 44.001
+   }
+  },
+  {
+   "pid": "00-0040131",
+   "name": "Kyle Williams",
+   "pos": "WR",
+   "team": "NE",
+   "game": "2026_12_NE_LAC",
+   "app": 3.49,
+   "props": 2.93,
+   "from_props": [
+    "rec",
+    "rec_yds"
+   ],
+   "stats": {
+    "rec": 0.97,
+    "rec_yds": 12.85
+   },
+   "app_stats": {
+    "rec": 1.099,
+    "rec_yds": 17.066
+   }
+  },
+  {
+   "pid": "00-0040563",
+   "name": "Efton Chism III",
+   "pos": "WR",
+   "team": "NE",
+   "game": "2026_12_NE_LAC",
+   "app": 5.5,
+   "props": 3.99,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.57,
+    "rec_yds": 16.21
+   },
+   "app_stats": {
+    "rec": 1.953,
+    "rec_yds": 24.085
+   }
+  },
+  {
+   "pid": "00-0041395",
+   "name": "Eli Raridon",
+   "pos": "TE",
+   "team": "NE",
+   "game": "2026_12_NE_LAC",
+   "app": 6.06,
+   "props": 4.52,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.82,
+    "rec_yds": 17.72
+   },
+   "app_stats": {
+    "rec": 2.157,
+    "rec_yds": 26.106
+   }
+  },
+  {
+   "pid": "00-0040666",
+   "name": "Omarion Hampton",
+   "pos": "RB",
+   "team": "LAC",
+   "game": "2026_12_NE_LAC",
+   "app": 11.12,
+   "props": 12.48,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.53,
+    "rec_yds": 8.07,
+    "rush_att": 17.03,
+    "rush_yds": 72.75
+   },
+   "app_stats": {
+    "rec": 1.57,
+    "rec_yds": 10.816,
+    "rush_yds": 57.708
+   }
+  },
+  {
+   "pid": "00-0033090",
+   "name": "Hunter Henry",
+   "pos": "TE",
+   "team": "NE",
+   "game": "2026_12_NE_LAC",
+   "app": 7.73,
+   "props": 6.75,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.76,
+    "rec_yds": 27.67
+   },
+   "app_stats": {
+    "rec": 3.1,
+    "rec_yds": 33.48
+   }
+  },
+  {
+   "pid": "00-0040556",
+   "name": "Corey Kiner",
+   "pos": "RB",
+   "team": "NE",
+   "game": "2026_12_NE_LAC",
+   "app": 4.78,
+   "props": 5.03,
+   "from_props": [
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rush_att": 8.42,
+    "rush_yds": 32.96
+   },
+   "app_stats": {
+    "rush_yds": 33.117
+   }
+  },
+  {
+   "pid": "00-0036972",
+   "name": "Mac Jones",
+   "pos": "QB",
+   "team": "SF",
+   "game": "2026_12_SEA_SF",
+   "app": 12.85,
+   "props": 14.18,
+   "from_props": [
+    "pass_td",
+    "pass_yds"
+   ],
+   "stats": {
+    "pass_att": 32.32,
+    "pass_cmp": 19.8,
+    "pass_td": 1.17,
+    "pass_yds": 211.98
+   },
+   "app_stats": {
+    "pass_td": 1.042,
+    "pass_yds": 191.309
+   }
+  },
+  {
+   "pid": "00-0033280",
+   "name": "Christian McCaffrey",
+   "pos": "RB",
+   "team": "SF",
+   "game": "2026_12_SEA_SF",
+   "app": 17.03,
+   "props": 18.07,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 4.1,
+    "rec_yds": 33.33,
+    "rush_att": 14.34,
+    "rush_yds": 58.71
+   },
+   "app_stats": {
+    "rec": 4.031,
+    "rec_yds": 30.842,
+    "rush_yds": 56.969
+   }
+  },
+  {
+   "pid": "00-0033908",
+   "name": "Cooper Kupp",
+   "pos": "WR",
+   "team": "SEA",
+   "game": "2026_12_SEA_SF",
+   "app": 6.12,
+   "props": 5.4,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.02,
+    "rec_yds": 24.48
+   },
+   "app_stats": {
+    "rec": 2.134,
+    "rec_yds": 27.512
+   }
+  },
+  {
+   "pid": "00-0033288",
+   "name": "George Kittle",
+   "pos": "TE",
+   "team": "SF",
+   "game": "2026_12_SEA_SF",
+   "app": 12.15,
+   "props": 11.2,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 4.2,
+    "rec_yds": 52.23
+   },
+   "app_stats": {
+    "rec": 4.605,
+    "rec_yds": 52.607
+   }
+  },
+  {
+   "pid": "00-0035719",
+   "name": "Deebo Samuel Sr.",
+   "pos": "WR",
+   "team": "SF",
+   "game": "2026_12_SEA_SF",
+   "app": 8.53,
+   "props": 7.14,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.73,
+    "rec_yds": 24.79
+   },
+   "app_stats": {
+    "rec": 3.2,
+    "rec_yds": 35.324
+   }
+  },
+  {
+   "pid": "00-0037545",
+   "name": "Rashid Shaheed",
+   "pos": "WR",
+   "team": "SEA",
+   "game": "2026_12_SEA_SF",
+   "app": 5.24,
+   "props": 4.99,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.71,
+    "rec_yds": 21.28
+   },
+   "app_stats": {
+    "rec": 1.978,
+    "rec_yds": 24.075
+   }
+  },
+  {
+   "pid": "00-0039165",
+   "name": "Zach Charbonnet",
+   "pos": "RB",
+   "team": "SEA",
+   "game": "2026_12_SEA_SF",
+   "app": 8.82,
+   "props": 11.67,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.75,
+    "rec_yds": 9.23,
+    "rush_att": 14.66,
+    "rush_yds": 59.92
+   },
+   "app_stats": {
+    "rec": 1.552,
+    "rec_yds": 11.255,
+    "rush_yds": 54.627
+   }
+  },
+  {
+   "pid": "00-0039793",
+   "name": "AJ Barner",
+   "pos": "TE",
+   "team": "SEA",
+   "game": "2026_12_SEA_SF",
+   "app": 8.02,
+   "props": 6.43,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.64,
+    "rec_yds": 22.0
+   },
+   "app_stats": {
+    "rec": 2.798,
+    "rec_yds": 28.545
+   }
+  },
+  {
+   "pid": "00-0038543",
+   "name": "Jaxon Smith-Njigba",
+   "pos": "WR",
+   "team": "SEA",
+   "game": "2026_12_SEA_SF",
+   "app": 20.02,
+   "props": 25.11,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 7.21,
+    "rec_yds": 112.71
+   },
+   "app_stats": {
+    "rec": 7.146,
+    "rec_yds": 97.333
+   }
+  },
+  {
+   "pid": "00-0040648",
+   "name": "Tory Horton",
+   "pos": "WR",
+   "team": "SEA",
+   "game": "2026_12_SEA_SF",
+   "app": 3.03,
+   "props": 1.35,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 0.67,
+    "rec_yds": 2.13
+   },
+   "app_stats": {
+    "rec": 1.083,
+    "rec_yds": 14.768
+   }
+  },
+  {
+   "pid": "00-0041512",
+   "name": "Jadarian Price",
+   "pos": "RB",
+   "team": "SEA",
+   "game": "2026_12_SEA_SF",
+   "app": 6.4,
+   "props": 7.15,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.73,
+    "rec_yds": 10.16,
+    "rush_att": 7.62,
+    "rush_yds": 29.35
+   },
+   "app_stats": {
+    "rec": 1.389,
+    "rec_yds": 12.162,
+    "rush_yds": 30.509
+   }
+  },
+  {
+   "pid": "00-0031408",
+   "name": "Mike Evans",
+   "pos": "WR",
+   "team": "SF",
+   "game": "2026_12_SEA_SF",
+   "app": 10.88,
+   "props": 11.68,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 3.97,
+    "rec_yds": 58.93
+   },
+   "app_stats": {
+    "rec": 4.007,
+    "rec_yds": 55.759
+   }
+  },
+  {
+   "pid": "00-0030279",
+   "name": "Keenan Allen",
+   "pos": "WR",
+   "team": "SF",
+   "game": "2026_12_SEA_SF",
+   "app": 7.81,
+   "props": 6.84,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.95,
+    "rec_yds": 29.85
+   },
+   "app_stats": {
+    "rec": 3.76,
+    "rec_yds": 39.502
+   }
+  },
+  {
+   "pid": "00-0041052",
+   "name": "Kaelon Black",
+   "pos": "RB",
+   "team": "SF",
+   "game": "2026_12_SEA_SF",
+   "app": 5.26,
+   "props": 4.7,
+   "from_props": [
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rush_att": 6.91,
+    "rush_yds": 26.27
+   },
+   "app_stats": {
+    "rush_yds": 30.184
+   }
+  },
+  {
+   "pid": "00-0039910",
+   "name": "Jayden Daniels",
+   "pos": "QB",
+   "team": "WAS",
+   "game": "2026_12_WAS_ARI",
+   "app": 19.99,
+   "props": 21.29,
+   "from_props": [
+    "pass_td",
+    "pass_yds",
+    "rush_yds"
+   ],
+   "stats": {
+    "pass_att": 28.89,
+    "pass_cmp": 19.98,
+    "pass_td": 1.78,
+    "pass_yds": 232.87,
+    "rush_yds": 36.58
+   },
+   "app_stats": {
+    "pass_td": 1.539,
+    "pass_yds": 230.86,
+    "rush_yds": 34.125
+   }
+  },
+  {
+   "pid": "00-0026300",
+   "name": "Josh Johnson",
+   "pos": "QB",
+   "team": "ARI",
+   "game": "2026_12_WAS_ARI",
+   "app": 14.06,
+   "props": 13.48,
+   "from_props": [
+    "pass_td",
+    "pass_yds",
+    "rush_yds"
+   ],
+   "stats": {
+    "pass_att": 30.86,
+    "pass_cmp": 19.08,
+    "pass_td": 1.07,
+    "pass_yds": 184.54,
+    "rush_yds": 14.71
+   },
+   "app_stats": {
+    "pass_td": 0.939,
+    "pass_yds": 194.653,
+    "rush_yds": 21.571
+   }
+  },
+  {
+   "pid": "00-0033699",
+   "name": "Austin Ekeler",
+   "pos": "RB",
+   "team": "WAS",
+   "game": "2026_12_WAS_ARI",
+   "app": 6.67,
+   "props": 6.28,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.7,
+    "rec_yds": 11.34,
+    "rush_yds": 22.62
+   },
+   "app_stats": {
+    "rec": 1.606,
+    "rec_yds": 12.242,
+    "rush_yds": 29.021
+   }
+  },
+  {
+   "pid": "00-0037744",
+   "name": "Trey McBride",
+   "pos": "TE",
+   "team": "ARI",
+   "game": "2026_12_WAS_ARI",
+   "app": 16.0,
+   "props": 16.83,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 7.17,
+    "rec_yds": 72.52
+   },
+   "app_stats": {
+    "rec": 7.003,
+    "rec_yds": 65.144
+   }
+  },
+  {
+   "pid": "00-0037263",
+   "name": "Tyler Allgeier",
+   "pos": "RB",
+   "team": "ARI",
+   "game": "2026_12_WAS_ARI",
+   "app": 9.13,
+   "props": 7.22,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.21,
+    "rec_yds": 7.82,
+    "rush_att": 9.31,
+    "rush_yds": 31.85
+   },
+   "app_stats": {
+    "rec": 1.878,
+    "rec_yds": 11.11,
+    "rush_yds": 46.41
+   }
+  },
+  {
+   "pid": "00-0039041",
+   "name": "Elijah Higgins",
+   "pos": "TE",
+   "team": "ARI",
+   "game": "2026_12_WAS_ARI",
+   "app": 3.89,
+   "props": 3.03,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.33,
+    "rec_yds": 11.57
+   },
+   "app_stats": {
+    "rec": 1.885,
+    "rec_yds": 16.482
+   }
+  },
+  {
+   "pid": "00-0037742",
+   "name": "Treylon Burks",
+   "pos": "WR",
+   "team": "WAS",
+   "game": "2026_12_WAS_ARI",
+   "app": 5.54,
+   "props": 6.44,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.94,
+    "rec_yds": 31.37
+   },
+   "app_stats": {
+    "rec": 1.906,
+    "rec_yds": 28.157
+   }
+  },
+  {
+   "pid": "00-0041368",
+   "name": "Harrison Wallace III",
+   "pos": "WR",
+   "team": "ARI",
+   "game": "2026_12_WAS_ARI",
+   "app": 4.34,
+   "props": 6.37,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.28,
+    "rec_yds": 32.06
+   },
+   "app_stats": {
+    "rec": 1.916,
+    "rec_yds": 23.377
+   }
+  },
+  {
+   "pid": "00-0036646",
+   "name": "Simi Fehoko",
+   "pos": "WR",
+   "team": "ARI",
+   "game": "2026_12_WAS_ARI",
+   "app": 2.93,
+   "props": 4.84,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.61,
+    "rec_yds": 22.84
+   },
+   "app_stats": {
+    "rec": 1.19,
+    "rec_yds": 14.444
+   }
+  },
+  {
+   "pid": "00-0041040",
+   "name": "Antonio Williams",
+   "pos": "WR",
+   "team": "WAS",
+   "game": "2026_12_WAS_ARI",
+   "app": 9.65,
+   "props": 11.08,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 4.02,
+    "rec_yds": 52.95
+   },
+   "app_stats": {
+    "rec": 3.679,
+    "rec_yds": 45.887
+   }
+  },
+  {
+   "pid": "00-0031588",
+   "name": "Stefon Diggs",
+   "pos": "WR",
+   "team": "WAS",
+   "game": "2026_12_WAS_ARI",
+   "app": 11.42,
+   "props": 11.84,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 4.1,
+    "rec_yds": 51.33
+   },
+   "app_stats": {
+    "rec": 3.918,
+    "rec_yds": 48.095
+   }
+  },
+  {
+   "pid": "00-0037256",
+   "name": "Rachaad White",
+   "pos": "RB",
+   "team": "WAS",
+   "game": "2026_12_WAS_ARI",
+   "app": 8.56,
+   "props": 5.27,
+   "from_props": [
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rush_yds": 12.01
+   },
+   "app_stats": {
+    "rush_yds": 30.535
+   }
+  },
+  {
+   "pid": "00-0033537",
+   "name": "Deshaun Watson",
+   "pos": "QB",
+   "team": "CLE",
+   "game": "2026_12_LV_CLE",
+   "app": 18.37,
+   "props": 17.72,
+   "from_props": [
+    "pass_td",
+    "pass_yds",
+    "rush_yds"
+   ],
+   "stats": {
+    "pass_att": 30.29,
+    "pass_cmp": 18.09,
+    "pass_td": 1.36,
+    "pass_yds": 210.68,
+    "rush_att": 6.39,
+    "rush_yds": 29.65
+   },
+   "app_stats": {
+    "pass_td": 1.398,
+    "pass_yds": 228.082,
+    "rush_yds": 27.488
+   }
+  },
+  {
+   "pid": "00-0041562",
+   "name": "Fernando Mendoza",
+   "pos": "QB",
+   "team": "LV",
+   "game": "2026_12_LV_CLE",
+   "app": 13.45,
+   "props": 13.43,
+   "from_props": [
+    "pass_td",
+    "pass_yds",
+    "rush_yds"
+   ],
+   "stats": {
+    "pass_att": 30.65,
+    "pass_cmp": 16.4,
+    "pass_td": 0.98,
+    "pass_yds": 186.61,
+    "rush_yds": 21.22
+   },
+   "app_stats": {
+    "pass_td": 1.0,
+    "pass_yds": 196.604,
+    "rush_yds": 16.819
+   }
+  },
+  {
+   "pid": "00-0037291",
+   "name": "Jalen Nailor",
+   "pos": "WR",
+   "team": "LV",
+   "game": "2026_12_LV_CLE",
+   "app": 4.39,
+   "props": 3.85,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.45,
+    "rec_yds": 17.19
+   },
+   "app_stats": {
+    "rec": 1.641,
+    "rec_yds": 20.11
+   }
+  },
+  {
+   "pid": "00-0038563",
+   "name": "Tre Tucker",
+   "pos": "WR",
+   "team": "LV",
+   "game": "2026_12_LV_CLE",
+   "app": 7.66,
+   "props": 7.35,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.52,
+    "rec_yds": 37.32
+   },
+   "app_stats": {
+    "rec": 2.784,
+    "rec_yds": 37.759
+   }
+  },
+  {
+   "pid": "00-0039066",
+   "name": "Michael Mayer",
+   "pos": "TE",
+   "team": "LV",
+   "game": "2026_12_LV_CLE",
+   "app": 6.0,
+   "props": 7.25,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.96,
+    "rec_yds": 31.89
+   },
+   "app_stats": {
+    "rec": 2.755,
+    "rec_yds": 25.685
+   }
+  },
+  {
+   "pid": "00-0036407",
+   "name": "Jerry Jeudy",
+   "pos": "WR",
+   "team": "CLE",
+   "game": "2026_12_LV_CLE",
+   "app": 5.23,
+   "props": 7.15,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.52,
+    "rec_yds": 34.03
+   },
+   "app_stats": {
+    "rec": 2.012,
+    "rec_yds": 27.282
+   }
+  },
+  {
+   "pid": "00-0040729",
+   "name": "Jack Bech",
+   "pos": "WR",
+   "team": "LV",
+   "game": "2026_12_LV_CLE",
+   "app": 4.74,
+   "props": 7.04,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 3.02,
+    "rec_yds": 30.13
+   },
+   "app_stats": {
+    "rec": 2.01,
+    "rec_yds": 22.009
+   }
+  },
+  {
+   "pid": "00-0040162",
+   "name": "Dylan Sampson",
+   "pos": "RB",
+   "team": "CLE",
+   "game": "2026_12_LV_CLE",
+   "app": 7.15,
+   "props": 8.8,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 3.06,
+    "rec_yds": 24.06,
+    "rush_att": 5.58,
+    "rush_yds": 22.52
+   },
+   "app_stats": {
+    "rec": 2.639,
+    "rec_yds": 19.321,
+    "rush_yds": 21.126
+   }
+  },
+  {
+   "pid": "00-0040784",
+   "name": "Quinshon Judkins",
+   "pos": "RB",
+   "team": "CLE",
+   "game": "2026_12_LV_CLE",
+   "app": 12.79,
+   "props": 12.85,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.49,
+    "rec_yds": 8.97,
+    "rush_att": 16.57,
+    "rush_yds": 69.81
+   },
+   "app_stats": {
+    "rec": 1.92,
+    "rec_yds": 13.871,
+    "rush_yds": 49.703
+   }
+  },
+  {
+   "pid": "00-0040122",
+   "name": "Ashton Jeanty",
+   "pos": "RB",
+   "team": "LV",
+   "game": "2026_12_LV_CLE",
+   "app": 13.88,
+   "props": 14.62,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 3.74,
+    "rec_yds": 36.52,
+    "rush_att": 12.71,
+    "rush_yds": 49.28
+   },
+   "app_stats": {
+    "rec": 3.884,
+    "rec_yds": 28.756,
+    "rush_yds": 41.347
+   }
+  },
+  {
+   "pid": "00-0040663",
+   "name": "Harold Fannin Jr.",
+   "pos": "TE",
+   "team": "CLE",
+   "game": "2026_12_LV_CLE",
+   "app": 10.94,
+   "props": 13.02,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 4.62,
+    "rec_yds": 58.34
+   },
+   "app_stats": {
+    "rec": 4.266,
+    "rec_yds": 49.552
+   }
+  },
+  {
+   "pid": "00-0041547",
+   "name": "KC Concepcion",
+   "pos": "WR",
+   "team": "CLE",
+   "game": "2026_12_LV_CLE",
+   "app": 10.33,
+   "props": 12.07,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 3.97,
+    "rec_yds": 54.79
+   },
+   "app_stats": {
+    "rec": 3.667,
+    "rec_yds": 45.224
+   }
+  },
+  {
+   "pid": "00-0040878",
+   "name": "Mike Washington Jr.",
+   "pos": "RB",
+   "team": "LV",
+   "game": "2026_12_LV_CLE",
+   "app": 5.09,
+   "props": 5.23,
+   "from_props": [
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rush_att": 9.6,
+    "rush_yds": 34.58
+   },
+   "app_stats": {
+    "rush_yds": 28.003
+   }
+  },
+  {
+   "pid": "00-0034855",
+   "name": "Baker Mayfield",
+   "pos": "QB",
+   "team": "TB",
+   "game": "2026_12_CAR_TB",
+   "app": 16.06,
+   "props": 16.67,
+   "from_props": [
+    "pass_td",
+    "pass_yds",
+    "rush_yds"
+   ],
+   "stats": {
+    "pass_att": 29.62,
+    "pass_cmp": 19.17,
+    "pass_td": 1.56,
+    "pass_yds": 209.94,
+    "rush_att": 3.46,
+    "rush_yds": 17.65
+   },
+   "app_stats": {
+    "pass_td": 1.347,
+    "pass_yds": 213.831,
+    "rush_yds": 18.542
+   }
+  },
+  {
+   "pid": "00-0039150",
+   "name": "Bryce Young",
+   "pos": "QB",
+   "team": "CAR",
+   "game": "2026_12_CAR_TB",
+   "app": 14.91,
+   "props": 15.5,
+   "from_props": [
+    "pass_td",
+    "pass_yds"
+   ],
+   "stats": {
+    "pass_att": 33.93,
+    "pass_cmp": 20.83,
+    "pass_td": 1.44,
+    "pass_yds": 240.68
+   },
+   "app_stats": {
+    "pass_td": 1.4,
+    "pass_yds": 229.319
+   }
+  },
+  {
+   "pid": "00-0033921",
+   "name": "Chris Godwin Jr.",
+   "pos": "WR",
+   "team": "TB",
+   "game": "2026_12_CAR_TB",
+   "app": 7.43,
+   "props": 6.77,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.81,
+    "rec_yds": 27.13
+   },
+   "app_stats": {
+    "rec": 3.038,
+    "rec_yds": 34.678
+   }
+  },
+  {
+   "pid": "00-0038129",
+   "name": "Cade Otton",
+   "pos": "TE",
+   "team": "TB",
+   "game": "2026_12_CAR_TB",
+   "app": 6.62,
+   "props": 6.95,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.7,
+    "rec_yds": 29.4
+   },
+   "app_stats": {
+    "rec": 2.605,
+    "rec_yds": 27.875
+   }
+  },
+  {
+   "pid": "00-0037614",
+   "name": "John Metchie III",
+   "pos": "WR",
+   "team": "CAR",
+   "game": "2026_12_CAR_TB",
+   "app": 3.53,
+   "props": 2.71,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.24,
+    "rec_yds": 8.81
+   },
+   "app_stats": {
+    "rec": 1.456,
+    "rec_yds": 15.923
+   }
+  },
+  {
+   "pid": "00-0039491",
+   "name": "Jalen Coker",
+   "pos": "WR",
+   "team": "CAR",
+   "game": "2026_12_CAR_TB",
+   "app": 9.0,
+   "props": 10.66,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 3.67,
+    "rec_yds": 52.8
+   },
+   "app_stats": {
+    "rec": 3.147,
+    "rec_yds": 39.115
+   }
+  },
+  {
+   "pid": "00-0039361",
+   "name": "Bucky Irving",
+   "pos": "RB",
+   "team": "TB",
+   "game": "2026_12_CAR_TB",
+   "app": 17.4,
+   "props": 19.01,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.91,
+    "rec_yds": 19.79,
+    "rush_att": 18.88,
+    "rush_yds": 94.64
+   },
+   "app_stats": {
+    "rec": 2.201,
+    "rec_yds": 17.721,
+    "rush_yds": 77.046
+   }
+  },
+  {
+   "pid": "00-0040129",
+   "name": "Emeka Egbuka",
+   "pos": "WR",
+   "team": "TB",
+   "game": "2026_12_CAR_TB",
+   "app": 9.87,
+   "props": 10.5,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 3.45,
+    "rec_yds": 45.72
+   },
+   "app_stats": {
+    "rec": 3.488,
+    "rec_yds": 44.404
+   }
+  },
+  {
+   "pid": "00-0040187",
+   "name": "Mitchell Evans",
+   "pos": "TE",
+   "team": "CAR",
+   "game": "2026_12_CAR_TB",
+   "app": 3.49,
+   "props": 3.01,
+   "from_props": [
+    "rec",
+    "rec_yds"
+   ],
+   "stats": {
+    "rec": 1.26,
+    "rec_yds": 11.44
+   },
+   "app_stats": {
+    "rec": 1.522,
+    "rec_yds": 13.577
+   }
+  },
+  {
+   "pid": "00-0037005",
+   "name": "Tommy Tremble",
+   "pos": "TE",
+   "team": "CAR",
+   "game": "2026_12_CAR_TB",
+   "app": 5.56,
+   "props": 5.99,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.36,
+    "rec_yds": 25.35
+   },
+   "app_stats": {
+    "rec": 2.227,
+    "rec_yds": 21.938
+   }
+  },
+  {
+   "pid": "00-0036555",
+   "name": "Chuba Hubbard",
+   "pos": "RB",
+   "team": "CAR",
+   "game": "2026_12_CAR_TB",
+   "app": 16.77,
+   "props": 16.6,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "rush_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.96,
+    "rec_yds": 21.72,
+    "rush_att": 16.57,
+    "rush_yds": 76.35
+   },
+   "app_stats": {
+    "rec": 2.995,
+    "rec_yds": 20.765,
+    "rush_yds": 73.219
+   }
+  },
+  {
+   "pid": "00-0040124",
+   "name": "Tetairoa McMillan",
+   "pos": "WR",
+   "team": "CAR",
+   "game": "2026_12_CAR_TB",
+   "app": 12.44,
+   "props": 13.46,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 4.52,
+    "rec_yds": 65.42
+   },
+   "app_stats": {
+    "rec": 4.408,
+    "rec_yds": 56.83
+   }
+  },
+  {
+   "pid": "00-0041048",
+   "name": "Ted Hurst III",
+   "pos": "WR",
+   "team": "TB",
+   "game": "2026_12_CAR_TB",
+   "app": 5.4,
+   "props": 6.32,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.14,
+    "rec_yds": 28.59
+   },
+   "app_stats": {
+    "rec": 1.694,
+    "rec_yds": 25.335
+   }
+  },
+  {
+   "pid": "00-0040237",
+   "name": "Tez Johnson",
+   "pos": "WR",
+   "team": "TB",
+   "game": "2026_12_CAR_TB",
+   "app": 4.16,
+   "props": 3.68,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 1.27,
+    "rec_yds": 13.81
+   },
+   "app_stats": {
+    "rec": 1.338,
+    "rec_yds": 19.891
+   }
+  },
+  {
+   "pid": "00-0031610",
+   "name": "Darren Waller",
+   "pos": "TE",
+   "team": "CAR",
+   "game": "2026_12_CAR_TB",
+   "app": 6.42,
+   "props": 6.98,
+   "from_props": [
+    "rec",
+    "rec_yds",
+    "td"
+   ],
+   "stats": {
+    "rec": 2.43,
+    "rec_yds": 33.25
+   },
+   "app_stats": {
+    "rec": 2.619,
+    "rec_yds": 29.304
+   }
+  }
+ ],
+ "compare": {
+  "correlation": 0.964,
+  "avg_app": 8.99,
+  "avg_props": 9.23,
+  "avg_abs_gap": 1.13
+ }
+}
