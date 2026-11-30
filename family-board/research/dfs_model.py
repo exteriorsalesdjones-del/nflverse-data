@@ -164,7 +164,7 @@ def main():
                 corr[kind][f"{ra}|{rb}"] = round(float(np.corrcoef(g.za, g.zb)[0, 1]), 3)
     # ---- the model the app uses: fitted on everything played so far
     models = {g: fit(df, D.FEATS[g], D.TARGETS[g]) for g, df in frames.items()}
-    doc = {"name": "dfs-usage-v1", "trained_through": f"{HOLD} Week {through}", "fitted_on": f"{FIT0}-{HOLD} regular seasons ({sum(len(v) for v in frames.values())} rows)",
+    doc = {"name": "dfs-usage-v2", "consts": st.attrs.get("consts") or {}, "trained_through": f"{HOLD} Week {through}", "fitted_on": f"{FIT0}-{HOLD} regular seasons ({sum(len(v) for v in frames.values())} rows)",
            "models": models, "yard_cv": cv, "dist": {**dist, "yard_cv": cv, "probs": PROBS}, "corr": corr, "test": test,
            "notes": ["Projection tested walk-forward on past seasons; not tested against DFS contests, salaries or ownership.",
                      "Floor / ceiling = 15th / 85th percentile of what past players projected in the same range actually scored (2023-2025), checked on 2026.",

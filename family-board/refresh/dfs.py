@@ -3,7 +3,7 @@
   python3 refresh/dfs.py project     # artifact/data/dfs.json      (run by build_data.py after slate.json is written)
   python3 refresh/dfs.py dk          # artifact/data/dfs_dk.json   (DraftKings slates, salary files and contests)
 
-Projections ("dfs-usage-v1")
+Projections ("dfs-usage-v2")
 * One row per player and game, built ONLY from his earlier games (official weekly stats), the schedule's game line,
   and which teammates are out. The same code builds the history the model was fitted on (research/dfs_model.py) and
   this week's rows, so what is tested is what runs.
@@ -111,7 +111,7 @@ def read_snaps(cache: Path, seasons, players: pd.DataFrame) -> pd.DataFrame:
     return sn.rename(columns={"offense_pct": "snap", "position": "pos", "player": "name"})[["pid", "season", "week", "snap", "team", "pos", "name"]].drop_duplicates(["pid", "season", "week"])
 
 
-def build(weekly: pd.DataFrame, games: pd.DataFrame, snaps: pd.DataFrame, upcoming: pd.DataFrame | None = None, out: dict | None = None):
+def build(weekly: pd.DataFrame, games: pd.DataFrame, snaps: pd.DataFrame, upcoming: pd.DataFrame | None = None, out: dict | None = None, consts: dict | None = None):
     """(skill player-games, team defenses, kickers) with every feature taken from EARLIER games only.
     `upcoming`: rows (pid, name, pos, team, season, week) for games not played yet; they get features and no result.
     `out`: {team: set of player ids known to be out} for the upcoming week (vacated share of the ball)."""
@@ -157,6 +157,19 @@ def build(weekly: pd.DataFrame, games: pd.DataFrame, snaps: pd.DataFrame, upcomi
     eff = lambda a, b, lo, hi: (st[f"ew10_{a}"] / st[f"ew10_{b}"].where(st[f"ew10_{b}"] > 0.5)).clip(lo, hi)
     st["ypt"] = eff("rec_yds", "tgt", 2, 14); st["catch"] = eff("rec", "tgt", 0.3, 0.95); st["ypc"] = eff("rush_yds", "car", 1.5, 7); st["ypa"] = eff("pass_yds", "att", 4, 10)
     st["pos_TE"] = (st.pos == "TE").astype(float)
+    # v2 (Nov 29 2026; each tested on seasons the fit never saw, research log run 1c):
+    # - the defense against his position: fantasy points it allowed, relative to what those players usually score
+    #   (its earlier games only; shrunk toward "average" while it has few games)
+    # - the game line multiplied by his own usage: a good game environment helps a busy player more than an idle one
+    x = st[st.ew4_dk.notna()].groupby(["season", "week", "opp", "pos"]).agg(A=("dk", "sum"), E=("ew4_dk", "sum"), pl=("played", "max")).reset_index().sort_values(["opp", "pos", "season", "week"])
+    x.loc[x.pl == 0, ["A", "E"]] = np.nan; x["k"] = x.opp + "|" + x.pos
+    ea = x.groupby("k").A.transform(lambda v: v.shift(1).ewm(halflife=6, min_periods=1).mean()); ee = x.groupby("k").E.transform(lambda v: v.shift(1).ewm(halflife=6, min_periods=1).mean())
+    ng = x.groupby("k").pl.transform(lambda v: v.shift(1).fillna(0).cumsum()).clip(upper=10)
+    dm = (consts or {}).get("dvp_m") or x[x.pl == 1].groupby("pos").E.mean().round(3).to_dict(); mm = x.pos.map(dm).fillna(10.0)
+    x["dvp"] = np.log((ea.fillna(mm) * ng + 2 * mm) / (ee.fillna(mm) * ng + 2 * mm))
+    st = st.merge(x[["season", "week", "opp", "pos", "dvp"]], on=["season", "week", "opp", "pos"], how="left"); st["dvp"] = st.dvp.fillna(0.0)
+    st["dvp_x"] = st.dvp * st.ew10_dk.fillna(0); st.attrs["consts"] = {"dvp_m": dm}
+    st["i_imp_touch"] = st.implied * st.ew4_touch.fillna(0); st["i_imp_tgt"] = st.implied * st.ew4_tgt.fillna(0); st["i_imp_att"] = st.implied * st.ew4_att.fillna(0); st["i_spread_car"] = st.spread_t * st.ew4_car.fillna(0)
     # who is out: the trailing share of the ball held by teammates who played in one of the team's last three games and
     # are not in this one (for a played game: did not play; for an upcoming game: the ids in `out`)
     st["ts_post"] = st.groupby("pid").tshare.transform(lambda x: x.ewm(halflife=4, min_periods=1).mean())
@@ -219,12 +232,12 @@ def build(weekly: pd.DataFrame, games: pd.DataFrame, snaps: pd.DataFrame, upcomi
 # Features per model group. The same lists are stored in dfs_model.json; apply() reads them from there.
 FEATS = {
     "QB": ["ew4_att", "ew10_att", "l3_att", "ew4_pass_yds", "ew10_pass_yds", "ew10_pass_td", "ew10_ints", "ew4_car", "ew10_car", "ew10_rush_yds", "ew10_rush_td", "ypa", "ypc",
-           "ew10_sk", "ew10_fum", "t_att", "t_car", "implied", "spread_t", "total_line", "home", "dome", "vac_tgt", "n_prev_c", "team_changed"],
+           "ew10_sk", "ew10_fum", "t_att", "t_car", "implied", "spread_t", "total_line", "home", "dome", "vac_tgt", "n_prev_c", "team_changed", "dvp", "dvp_x", "i_imp_att"],
     "RB": ["ew4_car", "ew10_car", "l3_car", "ew4_cshare", "ew10_cshare", "ew4_rush_yds", "ew10_rush_yds", "ew10_rush_td", "ypc", "ew4_tgt", "ew10_tgt", "l3_tgt", "ew4_tshare",
            "ew10_rec", "ew10_rec_yds", "ew10_rec_td", "catch", "ypt", "ew4_snap", "ew10_fum", "t_att", "t_car", "implied", "spread_t", "total_line", "home", "vac_car", "vac_tgt",
-           "n_prev_c", "team_changed"],
+           "n_prev_c", "team_changed", "dvp", "dvp_x", "i_imp_touch", "i_spread_car"],
     "WRTE": ["ew4_tgt", "ew10_tgt", "l3_tgt", "ew4_tshare", "ew10_tshare", "ew4_rec", "ew10_rec", "ew4_rec_yds", "ew10_rec_yds", "ew10_rec_td", "catch", "ypt", "ew4_snap",
-             "ew10_car", "ew10_rush_yds", "ew10_fum", "t_att", "implied", "spread_t", "total_line", "home", "dome", "vac_tgt", "pos_TE", "n_prev_c", "team_changed"],
+             "ew10_car", "ew10_rush_yds", "ew10_fum", "t_att", "implied", "spread_t", "total_line", "home", "dome", "vac_tgt", "pos_TE", "n_prev_c", "team_changed", "dvp", "dvp_x", "i_imp_tgt"],
     "DST": ["d_dst", "d_sacks", "d_tk", "d_pa", "o_sacks", "o_tk", "opp_implied", "spread_t", "total_line", "home"],
     "K": ["k_ew", "k_n", "implied", "spread_t", "total_line", "dome", "home"],
 }
@@ -350,7 +363,7 @@ def project(cache: Path = CACHE, outdir: Path = OUT, model_file: Path = MODEL_FI
     upc.attrs["starters"] = list(by_site) + depth; qb_source = {t: "DraftKings salaries" for t in by_site.values()}
     upc.attrs["kickers"] = pd.DataFrame(kup)[["pid", "name", "team", "season", "week"]] if kup else pd.DataFrame(columns=["pid", "name", "team", "season", "week"])
     # the upcoming games are not in the schedule's REG results yet for the merge: make sure they are present
-    st, d, k = build(weekly, games, snaps, upcoming=upc, out=outs)
+    st, d, k = build(weekly, games, snaps, upcoming=upc, out=outs, consts=model.get("consts"))
     cur = st[(st.season == season) & (st.week == week) & (st.played == 0)]
     r2 = lambda v, n=2: None if v is None or v != v else round(float(v), n)
     out_players = {}

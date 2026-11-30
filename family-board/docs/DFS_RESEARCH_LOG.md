@@ -20,7 +20,7 @@ Rules for every run
 | 3 | Grade Week 12: projections vs results by position, floor/ceiling coverage, starters (when nflverse posts Week 12 stats) | |
 | 4 | Ownership: what drives it, free ways to estimate it, and whether any free realized-ownership data exists | |
 | 5 | Lineup-to-lineup diversity: shared players vs correlation of simulated scores (Hunter, Vielma, Zaman) | partly done Nov 29 (run 1b): set-aware picking tested |
-| 6 | Stacking rules: QB + 1 or 2 teammates, bring-backs; effect on our simulated ceilings and on real past weeks | |
+| 6 | Stacking rules: QB + 1 or 2 teammates, bring-backs; effect on our simulated ceilings and on real past weeks | simulated part done Nov 29 (run 1c); real past weeks still open |
 | 7 | The assumed field: opponent-lineup models (Haugh and Singal's Dirichlet model) without real ownership | partly done Nov 29 (run 1b): field rebuilt to a realistic spread |
 | 8 | Historical salaries for a real backtest: free archives, what this environment can reach, and archiving our own each week | |
 | 9 | Small sets (1-5 lineups): single-entry, 3-max and 5-max strategy vs mass multi-entry | |
@@ -47,7 +47,9 @@ Rules for every run
 | Aggressive rule based on overshoot above the field's 95th percentile | No better than the current rule on fresh slates | **dropped** |
 | Spread exposure sit-outs evenly across the set | No reliable change in the weakest lineup | **dropped** |
 | Swap-search that climbs toward a higher lineup ceiling | Fresh-slate ceiling unchanged (161.4 vs 161.6); only the overstatement grew | **dropped** |
-| Optional stack rule for aggressive and ceiling builds | Top-10 Milly Maker lineups stack more than the field (one analysis); untested here | to test (#6) |
+| Optional stack rule for aggressive and ceiling builds | Run 1c: QB + 1 changes nothing (the builder already stacks); QB + 2 lowers projection with no clear gain at the top | **built Nov 29** as an option, off by default, local |
+| Projection model v2: defense against the position, and game line x own usage | Run 1c: +0.25% (2023-2025) and +0.82% (2026) of squared error removed, both intervals above zero | **built Nov 29**, local |
+| One model of fantasy points instead of a stat line; starting quarterback's efficiency for his receivers | Run 1c: no gain | **dropped** |
 | Blend sportsbook prop lines into projections | Widely claimed, not measured in what we found; testable with the feed's free history | to test (#2) |
 | Archive each week's salaries and our builds, and grade them after the games | No free salary + ownership history found; our own archive is the reliable route | to design (#8, #3) |
 | Ownership estimate from salary, projection and position | Needs realized ownership to fit and check; none free so far | blocked on data (#4) |
@@ -168,3 +170,44 @@ toward a higher lineup ceiling (ceiling on fresh slates 161.4 vs 161.6 without i
 All of this is built and committed locally, not published. Limits of this run: one main slate and one single-game
 slate, one week; everything is inside our own simulation, so it shows the tool is more honest and more consistent,
 not that it wins more.
+
+---
+
+## Run 1c — Sun Nov 29 2026, night — projection upgrades and stack rules
+No web research this run; all tests on our own data.
+
+**A. Projections (walk-forward, DraftKings points, skill positions; 2023-2025 = 15,412 player-games, 2026 = 3,143).**
+Share of the current model's squared error removed, with a 90% range from resampling games:
+
+| Idea | 2023-2025 | 2026 (never fitted on) | Decision |
+|---|---|---|---|
+| One model of fantasy points instead of a stat line | -0.10% (-0.21 to +0.01) | +0.10% (-0.07 to +0.26) | drop |
+| Average of the two | -0.02% | +0.06% | drop |
+| Defense against the position (opponent-adjusted) | +0.10% (-0.00 to +0.20) | +0.11% (-0.11 to +0.35) | keep with the next one |
+| Starting quarterback's efficiency, for his runners and receivers | -0.01% | +0.08% | drop |
+| Game line multiplied by the player's own usage | +0.16% (+0.03 to +0.29) | +0.68% (+0.33 to +1.01) | **adopt** |
+| Defense + quarterback + game-line terms together | +0.25% (+0.08 to +0.42) | +0.82% (+0.44 to +1.20) | **adopt (without the quarterback term)** |
+
+Model `dfs-usage-v2` after refitting: correlation with DraftKings points 0.636 (2023-2025) and 0.640 (2026), up from
+0.635 and 0.637; error removed against a player's own 10-game average 7.2% and 5.4% (from 7.0% and 4.7%); results above
+the ceiling 15.0% and 15.9% (target 15%). The gains are real but small: this is fine-tuning, not a step change. This
+week's projections moved by at most 1.2 points per player (correlation with the old ones 0.9985).
+
+**B. Stack rules (main slate, five lineups, 12 seeds, 4,000 fresh slates; candidates built around the stack).**
+
+| Rule | Aggressive: projection / top slice / any in top slice | Highest ceiling: projection / ceiling / any in top slice |
+|---|---|---|
+| None (builder decides: 0.85 teammates, bring-back in 67-77%) | 129.6 / 3.39% / 14.5% | 130.9 / 163.0 / 13.7% |
+| QB + 1 | 129.5 / 3.41% / 14.6% | 130.5 / 162.9 / 13.9% |
+| QB + 2 | 126.0 / 2.93% / 13.0% | 128.6 / 161.8 / 13.9% |
+| QB + 1 and a bring-back | 129.1 / 3.40% / 14.4% | 130.4 / 162.9 / 14.3% |
+| QB + 2 and a bring-back | 125.5 / 2.91% / 12.8% | 128.9 / 161.8 / 14.2% |
+
+Reading: one teammate is free because the builder already does it; two teammates cost 2-4 projected points and do not
+raise the top-end measures in our simulation. This disagrees with the published count of double stacks in top-10
+Milly Maker lineups (run 1). The likely reason is the one named in run 1b: with no ownership data our simulation
+cannot see the benefit of being different from the crowd. **Decision:** no default stack rule; the rule is offered as
+an option with this caveat on the screen. Still open: test stacks on real past weeks once salaries are archived.
+
+**Decision summary:** adopt projection v2 and the optional stack rule; drop the direct-points model and the
+quarterback-efficiency term. Built and committed locally, not published.

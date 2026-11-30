@@ -16,7 +16,7 @@ const stamp = (iso) => (iso ? FB.fmtEt(Date.parse(iso), { month: "short", day: "
 const SITE = { dk: "DraftKings", fd: "FanDuel" };
 const KINDS = [["tournament", "Tournament (top-heavy prizes)"], ["double_up", "Double-up"], ["fifty_fifty", "50/50"], ["h2h", "Head-to-head"], ["winner_take_all", "Winner takes all"]];
 const TYPE = { aggressive: ["Aggressive", "secondary"], balanced: ["Balanced", "primary"], ceiling: ["Highest ceiling", "warning"] };
-const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, goal: "mix", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, result: null, entries: null, doc: null, over: {} };   // kept while you move between tabs
+const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, result: null, entries: null, doc: null, over: {} };   // kept while you move between tabs
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const readFile = (f) => f.text();
 
@@ -68,7 +68,8 @@ export function DfsView() {
     setErr(null); setBusy([0, "Starting"]); await tick();
     try {
       const locks = Object.keys(U.marks).filter((id) => U.marks[id] === "lock"), cpt = Object.keys(U.marks).find((id) => U.marks[id] === "cpt"), exclude = Object.fromEntries(Object.keys(U.marks).filter((id) => U.marks[id] === "x").map((id) => [id, 1]));
-      const res = await DFS.generate(pool, model, { rules: rl, contest, plan, risk: U.risk, valueEmphasis: U.value, maxShared: U.maxShared || undefined, maxExposure: U.maxExp || undefined, locks, cptLock: cpt, exclude,
+      const stack = rl.single || U.stack === "none" ? null : { min: +U.stack[0], bringBack: U.stack.length > 1 };
+      const res = await DFS.generate(pool, model, { rules: rl, contest, plan, stack, risk: U.risk, valueEmphasis: U.value, maxShared: U.maxShared || undefined, maxExposure: U.maxExp || undefined, locks, cptLock: cpt, exclude,
         existing: myForContest.map((l) => l.saved.key), sims: 1500, useOwnership: pool.hasOwnership }, (f, t) => setBusy([f, t]), tick);
       if (res.error) { setErr(res.error + (res.warnings && res.warnings.length ? " " + res.warnings.join(" ") : "")); U.result = null; } else U.result = { ...res, at: new Date().toISOString(), rules: rl, slateKey: slate.key, contest: { ...contest } };
     } catch (e) { setErr("The lineup builder stopped: " + ((e && e.message) || e)); }
@@ -114,6 +115,10 @@ export function DfsView() {
             <TextField select label="Most lineups one player is in" value={U.maxExp || Math.max(1, Math.ceil(U.n * (rl.single ? 1 : 0.8)))} onChange={(e) => { U.maxExp = +e.target.value; re(); }} sx={{ minWidth: 230 }}>
               {Array.from({ length: U.n }, (_, i) => i + 1).map((n) => <MenuItem key={n} value={n}>{n} of {U.n}</MenuItem>)}</TextField>
           </Stack>
+          {!rl.single && <TextField select label="Stack rule for aggressive and highest-ceiling lineups" value={U.stack} onChange={(e) => { U.stack = e.target.value; U.result = null; re(); }} slotProps={{ htmlInput: { "data-testid": "dfs-stack" } }}
+            helperText="The builder already pairs a quarterback with a teammate in most lineups. In our tests on simulated slates, requiring one teammate changed nothing and requiring two lowered the projection without a clear gain at the top; analyses of real contests favour double stacks, which this app cannot confirm without ownership data.">
+            <MenuItem value="none">Let the builder decide (default)</MenuItem><MenuItem value="1">Quarterback + 1 of his pass catchers</MenuItem><MenuItem value="2">Quarterback + 2 of his pass catchers</MenuItem>
+            <MenuItem value="1b">Quarterback + 1, and a player from the other team</MenuItem><MenuItem value="2b">Quarterback + 2, and a player from the other team</MenuItem></TextField>}
           {room && room.message && <Alert severity={room.ok ? "info" : "error"} sx={{ borderRadius: 2 }} data-testid="dfs-room">{room.message}</Alert>}
           {pool.stats.matched < rl.slots.length && <Alert severity="error" sx={{ borderRadius: 2 }}>Only {pool.stats.matched} players in this slate have a projection. Upload a projections file or wait for the next data refresh.</Alert>}
           {err && <Alert severity="error" sx={{ borderRadius: 2 }} data-testid="dfs-error">{err}</Alert>}

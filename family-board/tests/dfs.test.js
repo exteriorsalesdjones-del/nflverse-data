@@ -320,3 +320,15 @@ test("a locked player who is listed out stays in the lineup, with a warning", as
   assert.strictEqual(r.error, undefined); assert.ok(r.lineups[0].slots.some((x) => x.player.id === p.id)); assert.ok(r.warnings.some((w) => /Mike Evans is locked but listed O/.test(w)));
   const free = await D.generate(pool, M, { rules: rl, plan: ["balanced"], genSims: 200, sims: 300, reportSims: 300 }); assert.ok(!free.lineups[0].slots.some((x) => x.player.id === p.id), "without the lock an out player is never used");
 });
+
+test("stack rule: aggressive and highest-ceiling lineups are built around the stack asked for; balanced ones and single games are left alone", async () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), base = { rules: rl, genSims: 300, sims: 500, reportSims: 500, seed: 4 };
+  const r = await D.generate(pool, M, { ...base, plan: ["aggressive", "aggressive", "ceiling", "balanced"], stack: { min: 2, bringBack: true } });
+  assert.strictEqual(r.lineups.length, 4); assert.ok(!r.warnings.some((w) => /loosened/.test(w)), r.warnings.join(" | "));
+  r.lineups.filter((l) => l.type !== "balanced").forEach((l) => { const st = D.stackOf(l); assert.ok(st.qb && st.pass.length >= 2, "quarterback with two of his pass catchers: " + st.label);
+    assert.ok(st.pass.every((p) => p.team === st.qb.team && (p.pos === "WR" || p.pos === "TE"))); assert.ok(st.back.length >= 1 && st.back.every((p) => p.team === st.qb.opp), "and a player from the other team"); assert.deepStrictEqual(D.validateLineup(l, rl), []); });
+  const one = await D.generate(pool, M, { ...base, plan: ["aggressive", "aggressive"], stack: { min: 1 } }); one.lineups.forEach((l) => assert.ok(D.stackOf(l).pass.length >= 1));
+  const sdPool = poolOf(sd), sdRl = D.rules("dk:showdown"), s1 = await D.generate(sdPool, M, { ...base, rules: sdRl, plan: ["aggressive"], stack: { min: 2, bringBack: true } }); assert.strictEqual(s1.lineups.length, 1); assert.deepStrictEqual(D.validateLineup(s1.lineups[0], sdRl), []);
+  const lock = P(pool, "C.J. Stroud") || pool.players.filter((p) => p.pos === "QB" && p.proj !== null)[3], lk = await D.generate(pool, M, { ...base, plan: ["aggressive"], stack: { min: 1 }, locks: [lock.id] });
+  assert.strictEqual(D.stackOf(lk.lineups[0]).qb.id, lock.id, "a quarterback you lock is the one the stack is built around"); assert.ok(D.stackOf(lk.lineups[0]).pass.length >= 1);
+});

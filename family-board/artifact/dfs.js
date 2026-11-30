@@ -385,6 +385,18 @@
     var add = function (res, tag) { if (res.error) return; var lu = mkLineup(res, rl); if (validateLineup(lu, rl).length) return; if (!cands[lu.key]) { lu.tag = tag; cands[lu.key] = lu; order.push(lu); } };
     add(first, "projection");
     var want = settings.candidates || (rl.single ? 260 : 420), tries = 0, maxTries = want * 3, blends = [0.25, 0.45, 0.65, 0.85], lastTick = Date.now();
+    var stackRule = !rl.single && settings.stack && (settings.stack.min > 0 || settings.stack.bringBack) ? { min: settings.stack.min || 0, bringBack: !!settings.stack.bringBack } : null;
+    // With a stack rule, most candidates are built around a stack: for these player values, the quarterback whose
+    // stack (himself, his best pass catchers, the best opposing skill player if a bring-back is wanted) is worth the
+    // most after its salary is locked in, and the rest of the roster is optimised around it.
+    var stackLocks = function (ex) { var best = null, bv = -Infinity, userQb = st.locked.filter(function (q) { return q.pos === "QB"; })[0];
+      P.forEach(function (q) { if (q.pos !== "QB" || (userQb && q !== userQb) || exclude[q.id] || (ex && ex[q.id])) return;
+        var ok3 = function (x) { return !exclude[x.id] && !(ex && ex[x.id]); }, net = function (x) { return val[x._v] - 2.6 * x.salary / 1000; };
+        var m = P.filter(function (x) { return x.team === q.team && (x.pos === "WR" || x.pos === "TE") && ok3(x); }).sort(function (a, b) { return net(b) - net(a); }).slice(0, stackRule.min); if (m.length < stackRule.min) return;
+        var bb = stackRule.bringBack ? P.filter(function (x) { return x.team === q.opp && (x.pos === "WR" || x.pos === "TE" || x.pos === "RB") && ok3(x); }).sort(function (a, b) { return net(b) - net(a); })[0] : null; if (stackRule.bringBack && !bb) return;
+        var v = net(q) + m.reduce(function (t, x) { return t + net(x); }, 0) + (bb ? net(bb) : 0); if (v > bv) { bv = v; best = [q].concat(m, bb ? [bb] : []); } });
+      if (!best) return null; var seen = {}; st.locked.forEach(function (x) { seen[x.id] = 1; }); return st.locked.concat(best.filter(function (x) { return !seen[x.id]; })); };
+    var solveStacked = function (ex) { if (stackRule) { var lk = stackLocks(ex); if (lk) { var rs = solve(P, val, rl, { locked: lk, lockedCpt: st.lockedCpt, exclude: ex || exclude }); if (!rs.error) return rs; } } return solve(P, val, rl, ex ? { locked: st.locked, lockedCpt: st.lockedCpt, exclude: ex } : st); };
     var wantCeil = (settings.plan || []).indexOf("ceiling") >= 0, cl = function (p) { return p.ceil === null || p.ceil === undefined ? p.proj : p.ceil; };
     if (wantCeil) { for (i = 0; i < n; i++) val[i] = cl(P[i]); add(solve(P, val, rl, st), "sim"); }
     while (order.length < want && tries < maxTries) { s = Math.floor(r() * nG); var a = Math.min(0.95, Math.max(0.1, blends[tries % 4] * (0.5 + risk))), fieldLike = tries % 5 === 4;
@@ -392,7 +404,7 @@
       if (fieldLike) for (i = 0; i < n; i++) val[i] = P[i].proj * (0.9 + 0.2 * r());
       else if (wantCeil && tries % 5 === 2) for (i = 0; i < n; i++) val[i] = cl(P[i]) * (0.8 + 0.4 * r());
       else if (wantCeil && tries % 5 === 0) for (i = 0; i < n; i++) val[i] = 0.5 * cl(P[i]) + 0.5 * simG.sims[i * nG + s];
-      add(solve(P, val, rl, st), fieldLike ? "proj" : "sim"); tries++;
+      add(fieldLike || tries % 3 === 1 ? solve(P, val, rl, st) : solveStacked(null), fieldLike ? "proj" : "sim"); tries++;
       if (Date.now() - lastTick > 40) { progress(0.1 + 0.6 * Math.min(1, order.length / want), "Building candidate lineups (" + order.length + ")"); await tick(); lastTick = Date.now(); } }
     // ---- score every candidate on slates it was not built from
     progress(0.72, "Simulating " + (nS + nR) + " more slates"); await tick();
@@ -446,13 +458,14 @@
       while (made.length < wantN && t2++ < wantN * 3) { var ex = Object.assign({}, ex0), sG = Math.floor(r() * nG), q3;
         chosen.forEach(function (c) { c.slots.forEach(function (x) { if (!lockIds[x.player.id] && r() < pDrop) ex[x.player.id] = 1; }); });
         for (q3 = 0; q3 < n; q3++) val[q3] = type === "ceiling" ? cl(P[q3]) * (0.85 + 0.3 * r()) : type === "balanced" ? mean[q3] * (0.93 + 0.14 * r()) : 0.5 * mean[q3] + 0.5 * simG.sims[q3 * nG + sG];
-        var r2 = solve(P, val, rl, { locked: st.locked, lockedCpt: st.lockedCpt, exclude: ex }); if (r2.error) continue; var l2 = mkLineup(r2, rl); if (validateLineup(l2, rl).length || cands[l2.key]) continue; l2.tag = "sim"; cands[l2.key] = l2; made.push(l2); }
+        var r2 = type === "balanced" ? solve(P, val, rl, { locked: st.locked, lockedCpt: st.lockedCpt, exclude: ex }) : solveStacked(ex); if (r2.error) continue; var l2 = mkLineup(r2, rl); if (validateLineup(l2, rl).length || cands[l2.key]) continue; l2.tag = "sim"; cands[l2.key] = l2; made.push(l2); }
       if (!made.length) return; var e2 = evaluate(made, field, simS, paid, tail, fcS);
       made.forEach(function (l, j) { l._k = order.length; order.push(l); evS.metrics.push(e2.metrics[j]); evS.hits.push(e2.hits[j]); evS.cashes.push(e2.cashes[j]); l.sim = e2.metrics[j]; l.floor = l.sim.p15; l.ceil = l.sim.p85; l.stack = stackOf(l); }); renorm(); };
     for (var k = 0; k < nL; k++) { var type = plan[turn[k]], relax = 0, pick = null;
       if (chosen.length && settings.extra !== 0) { grow(type); if (Date.now() - lastTick > 40) { await tick(); lastTick = Date.now(); } }
       while (relax <= rl.slots.length) { var bestS = -Infinity; pick = null;
         order.forEach(function (l) { if (l.picked || existing[l.key]) return; var ok = true, j;
+          if (stackRule && type !== "balanced" && relax < 2 && (l.stack.pass.length < stackRule.min || (stackRule.bringBack && !l.stack.back.length))) ok = false;
           for (j = 0; j < chosen.length && ok; j++) if (shared(l, chosen[j]) > maxShared + relax) ok = false;
           if (ok) l.slots.forEach(function (x) { if (!lockIds[x.player.id] && (expo[x.player.id] || 0) >= maxExp + relax) ok = false; });
           if (ok && !rl.single && l.stack.qb && (stackUse[l.stack.qb.id] || 0) >= Math.max(1, Math.ceil(nL / 2)) + relax && !lockIds[l.stack.qb.id]) ok = false;

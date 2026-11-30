@@ -37,9 +37,11 @@ Built Nov 29 2026. Status: working locally and tested; **not pushed or published
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
 
 ## How the estimates are made
-- **Projection.** Every stat a fantasy score is made of has its own ridge model per position group, built only from a
-  player's earlier games (recent and longer-run usage, shares of the team's targets and carries, efficiency), the
-  game line, and the share of the ball held by teammates who are out. Touchdowns for runners and receivers use the
+- **Projection** (model `dfs-usage-v2`). Every stat a fantasy score is made of has its own ridge model per position
+  group, built only from a player's earlier games (recent and longer-run usage, shares of the team's targets and
+  carries, efficiency), the game line (also multiplied by his own usage: a good game helps a busy player more), the
+  share of the ball held by teammates who are out, and what the opposing defense has allowed to his position
+  relative to what those players usually score. Touchdowns for runners and receivers use the
   app's existing touchdown model where it rates the player. The page converts the stat line into DraftKings or
   FanDuel points with that site's scoring.
 - **Floor and ceiling** are the 15th and 85th percentile of what past players projected in the same range actually
@@ -54,6 +56,9 @@ Built Nov 29 2026. Status: working locally and tested; **not pushed or published
   the set; **balanced** lineups most often beat its cash line; **highest ceiling** lineups have the best
   85th-percentile total. Tested on fresh slates (docs/DFS_RESEARCH_LOG.md, run 1b), the three differ only a little on
   a multi-game slate and clearly on a single game. The rates rank lineups against each other; they are not real odds.
+- **Stack rule (optional, multi-game slates).** Aggressive and highest-ceiling lineups can be required to pair the
+  quarterback with one or two of his pass catchers, with or without a player from the other team. Off by default: in
+  our simulated tests one teammate changed nothing and two cost projection without a clear gain.
 - **Overlap and exposure limits** are kept by building strong lineups for each later spot (defaults: two lineups
   share at most 6 of 9 players and a player is in at most 4 of 5; single game 4 of 6 with no exposure cap).
 - **Value play** = cheaper than most at the position AND a real projected role AND a ceiling that is high for the
@@ -65,10 +70,10 @@ Walk-forward: each season projected by models fitted on earlier seasons. 2026 (W
 | | 2023-2025 | 2026 |
 |---|---|---|
 | Player-games | 18,652 | 3,816 |
-| Correlation of projection with DraftKings points | 0.635 | 0.637 |
-| Typical miss (points) | 4.64 | 4.79 |
-| Error removed vs the player's own 10-game average | 7.0% | 4.7% |
-| Results above the ceiling (target 15%) | 15.0% | 15.7% |
+| Correlation of projection with DraftKings points | 0.636 | 0.640 |
+| Typical miss (points) | 4.63 | 4.78 |
+| Error removed vs the player's own 10-game average | 7.2% | 5.4% |
+| Results above the ceiling (target 15%) | 15.0% | 15.9% |
 | Results below the floor (target 15%; a floor of 0 cannot be undershot) | 11.3% | 11.8% |
 
 Kicker estimates are weak (correlation 0.19, then 0.00 in 2026) and are flagged in the app. Defense estimates are
