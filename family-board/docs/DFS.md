@@ -140,6 +140,9 @@ FanDuel roster slots are also read from your uploaded template header, and the e
   with `data/dfs_results.json` (the runbook says so; the scheduled tasks' own file lists should name it too).
 - The hourly game-window refresh fetches the two source files, rebuilds the projections and the DraftKings import and
   publishes both data files (task updated Nov 29).
+- The hourly task runs the full refresh from three hours before each kickoff (task updated Nov 29), so the
+  projections, statuses and the archive's pre-kickoff numbers include the morning's injury news and inactive lists.
+  Earlier in the day it only refreshes prices.
 - The Tuesday/Friday full refresh does the same (task updated Nov 29, first run with it Tue Dec 1), so a new week's
   projections and DraftKings slates appear on Tuesday morning.
 The cloud environment allows `www.draftkings.com` and `api.draftkings.com` (approved Nov 29).

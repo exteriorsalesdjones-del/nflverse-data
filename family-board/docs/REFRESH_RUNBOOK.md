@@ -75,7 +75,8 @@ Artifact: https://claude.ai/artifact/6vni4HxfKfykT45J3F5SoD
      picks, `game_items` in the same picks documents, as `game_picks`; a game with only game picks gets a snapshot too)
    - For each file printed, `ArtifactData set collection=locks doc_id=<game_id> file_path=<file>`
      (create only; never overwrite an existing lock).
-   Game window (hourly job): run when a game kicked off in the last 9 hours **or** the published `meta.json` lists a game
+   Game window (hourly job): run when a game kicked off in the last 9 hours or kicks off within the next 3 hours (since Nov 29 2026: injury news
+   and inactive lists reach the projections and the DFS tab before lineups lock) **or** the published `meta.json` lists a game
    under "Final but not yet in the play-by-play source" (so a late game is picked up the next hour, not at the next kickoff).
    `health.problems` may also say "No saved pregame chances for <game>": the run started without the published
    `predictions.json`. Fetch it and rebuild before publishing, or that game's pregame record is lost.
