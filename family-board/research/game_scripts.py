@@ -33,7 +33,10 @@ def script(margin, total):
     return "controls" if margin >= WIN else "controlled" if margin <= -WIN else "shootout" if total >= HI else "low" if total <= LO else "close"
 
 
-def main():
+def load(deep=False):
+    """One row per player-game 2021-2026 with the projection, ceiling, real points, role and the team's score.
+    deep=False keeps the named roles only (QB1, RB1-2, WR1-3, TE1, defense, kicker); deep=True also keeps the players
+    behind them, under the last role's name and flagged `deep`."""
     model = json.loads(D.MODEL_FILE.read_text()); cv = model["yard_cv"]; dist = model["dist"]["dk"]
     games = pd.read_csv(os.environ.get("GAMES_CSV", CACHE / "games.csv")); weekly = D.read_weekly(CACHE, SEASONS)
     snaps = D.read_snaps(CACHE, SEASONS, pd.read_parquet(CACHE / "players.parquet"))
@@ -46,9 +49,11 @@ def main():
                                   "proj": proj, "act": e.dk.values, "touch": e.ew4_touch.fillna(0).values, "tgt": e.ew4_tgt.fillna(0).values, "starter": e.starter.values, "pf": e.pf.values, "pa": e.pa.values, "home": e.home.values}))
     sk = pd.concat(rows, ignore_index=True); sk = sk[sk.proj.notna() & sk.act.notna()]
     sk["rk"] = sk.groupby(["game_id", "team", "pos"]).proj.rank(ascending=False, method="first")
-    sk["role"] = np.where(sk.pos == "QB", np.where(sk.rk == 1, "QB1", None), np.where(sk.rk <= {"RB": 2, "WR": 3, "TE": 1}.get("x", 3), sk.pos + sk.rk.astype(int).astype(str), None))
-    sk.loc[(sk.pos == "RB") & (sk.rk > 2), "role"] = None; sk.loc[(sk.pos == "TE") & (sk.rk > 1), "role"] = None; sk.loc[(sk.pos == "WR") & (sk.rk > 3), "role"] = None
-    sk = sk[sk.role.notna()]
+    top = sk.pos.map({"QB": 1, "RB": 2, "WR": 3, "TE": 1}); sk["deep"] = sk.rk > top
+    sk["role"] = sk.pos + np.minimum(sk.rk, top).astype(int).astype(str)
+    sk = sk[~((sk.pos == "QB") & sk.deep)]          # a second quarterback projected for the same game is a data quirk
+    if not deep:
+        sk = sk[~sk.deep]
     dd = d[(d.played == 1) & (d.season >= 2021)].copy(); dd = dd[dd.d_dst.notna()]; dd["proj"] = D.apply(model, "DST", dd)["dst"].values
     ds = pd.DataFrame({"season": dd.season, "week": dd.week, "game_id": dd.game_id, "team": dd.team, "pid": "DST:" + dd.team, "name": dd.team, "pos": "DST", "proj": dd.proj, "act": dd.dst, "pf": dd.pf, "pa": dd.pa, "home": dd.home, "role": "DST"})
     kk = k[(k.played == 1) & (k.season >= 2021) & k.k_ew.notna()].copy(); kk["proj"] = D.apply(model, "K", kk)["kpts"].values
@@ -57,6 +62,12 @@ def main():
     a = pd.concat([sk, ds, ks], ignore_index=True); a["margin"] = a.pf - a.pa; a["total"] = a.pf + a.pa
     a["script"] = [script(m, t) for m, t in zip(a.margin, a.total)]
     a["ceil"] = [D.curve(dist[p], max(x, 0.01))[9] if p in dist else np.nan for p, x in zip(a.pos, a.proj)]
+    a["deep"] = a.deep.fillna(False).astype(bool) if "deep" in a else False
+    return a, games
+
+
+def main():
+    a, games = load()
     tg = a.drop_duplicates(["game_id", "team"]); n_tg = len(tg)
     out = {"seasons": [2021, 2026], "team_games": int(n_tg), "rules": {"controls": f"won by {WIN}+", "controlled": f"lost by {WIN}+", "shootout": f"margin under {WIN}, {HI}+ points", "low": f"margin under {WIN}, {LO} or fewer points", "close": "the rest"},
            "how_often": {s: round(float((tg.script == s).mean()), 3) for s in ("controls", "controlled", "shootout", "low", "close")}, "lift": {}, "lift_2026": {}, "boom": {}, "n": {}, "top_scorer": {}}

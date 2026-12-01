@@ -1,0 +1,195 @@
+{
+ "games": 1538,
+ "salaries": "stand-ins fitted on Week 12 2026 real prices (research/showdown_history.py)",
+ "price_fit": {
+  "FLEX": {
+   "a": 841.7,
+   "b": 598.6,
+   "sd": 1284.5,
+   "n": 397,
+   "r2": 0.826
+  },
+  "QB": {
+   "a": 6556.2,
+   "b": 180.2,
+   "sd": 671.6,
+   "n": 42,
+   "r2": 0.425
+  },
+  "DST": {
+   "a": 2505.4,
+   "b": 271.5,
+   "sd": 694.3,
+   "n": 44,
+   "r2": 0.29
+  },
+  "K": {
+   "a": 3973,
+   "b": 119.9,
+   "sd": 182.9,
+   "n": 49,
+   "r2": 0.18
+  }
+ },
+ "hindsight_best": {
+  "qb_captain_with_other_defense": 0.02080624187256177,
+  "qb_with_other_defense_anywhere": 0.16514954486345904,
+  "two_backs_one_team": 0.15799739921976594,
+  "captain_from_winner": 0.700587084148728,
+  "captain_role": {
+   "DST": 78,
+   "TE1": 118,
+   "QB1": 314,
+   "WR1": 329,
+   "RB1": 364,
+   "WR2": 140,
+   "RB2": 74,
+   "WR3": 87,
+   "K": 34
+  }
+ },
+ "b1": {
+  "cases": 431,
+  "of": 2975,
+  "real": {
+   "mean": -1.4,
+   "se": 0.58,
+   "n": 431
+  },
+  "proj": {
+   "mean": -0.82,
+   "se": 0.04,
+   "n": 431
+  }
+ },
+ "b2": {
+  "cases": 979,
+  "of": 7690,
+  "real": {
+   "mean": 1.15,
+   "se": 0.4,
+   "n": 979
+  },
+  "proj": {
+   "mean": -1.26,
+   "se": 0.04,
+   "n": 979
+  }
+ },
+ "b3": {
+  "same_captain": 0.28283485045513657,
+  "real": {
+   "mean": -1.31,
+   "se": 0.28,
+   "n": 1538
+  },
+  "captain_points": {
+   "mean": -0.53,
+   "se": 0.27,
+   "n": 1538
+  },
+  "captain_is_top_scorer": {
+   "projection": 0.1976592977893368,
+   "ceiling": 0.23211963589076723
+  }
+ },
+ "sets": {
+  "best_of_five": {
+   "all": {
+    "mean": 3.41,
+    "se": 0.25,
+    "n": 1538
+   },
+   "y2026": {
+    "mean": 3.61,
+    "se": 0.74,
+    "n": 179
+   },
+   "y2021_2025": {
+    "mean": 3.38,
+    "se": 0.27,
+    "n": 1359
+   }
+  },
+  "average": {
+   "mean": -1.3,
+   "se": 0.16,
+   "n": 1538
+  },
+  "levels": {
+   "captain_set": 97.85,
+   "script_set": 101.26
+  },
+  "by_realized_script": {
+   "away controls": {
+    "mean": 4.34,
+    "se": 0.61,
+    "n": 291
+   },
+   "shootout": {
+    "mean": 1.2,
+    "se": 0.56,
+    "n": 294
+   },
+   "home controls": {
+    "mean": 5.53,
+    "se": 0.55,
+    "n": 397
+   },
+   "low-scoring": {
+    "mean": 2.85,
+    "se": 0.45,
+    "n": 272
+   },
+   "close": {
+    "mean": 2.31,
+    "se": 0.57,
+    "n": 284
+   }
+  },
+  "matched_minus_projection_best": {
+   "mean": 3.78,
+   "se": 0.47,
+   "n": 1254
+  },
+  "distinct_lineups": 4.58,
+  "script_minus_shuffled_control": {
+   "best_of_five": {
+    "mean": 1.22,
+    "se": 0.23,
+    "n": 1538
+   },
+   "average": {
+    "mean": 0.16,
+    "se": 0.16,
+    "n": 1538
+   }
+  }
+ },
+ "reached_80pct_of_best_possible": {
+  "b1": {
+   "cases": 431,
+   "with_defense": 0.20417633410672853,
+   "without": 0.18329466357308585,
+   "when_qb_beat_ceiling": {
+    "mean": 0.77,
+    "se": 1.82,
+    "n": 59
+   }
+  },
+  "b2": {
+   "cases": 979,
+   "two_backs": 0.20735444330949948,
+   "one_back": 0.23289070480081717
+  },
+  "b3": {
+   "by_projection": 0.27503250975292587,
+   "by_ceiling": 0.258777633289987
+  },
+  "sets": {
+   "captain_set": 0.46618985695708715,
+   "script_set": 0.5838751625487646,
+   "control": 0.5416124837451235
+  }
+ }
+}

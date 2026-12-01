@@ -16,8 +16,8 @@ Rules for every run
 ## Owner's priority items (added Mon Nov 30 2026, 11 PM ET; worked before the rest of the agenda)
 | # | Topic | Status |
 |---|---|---|
-| A | Game-script builds: the owner picks a script for a game (home controls, away controls, shootout, low-scoring) and a set of 3 to 5 lineups spreads across scripts, each lineup labeled with its script | run 6 (Dec 1): script effects measured on 3,076 team-games; first replay on 11 real single games. To build Thursday; a larger test of the set comes first |
-| B | Showdown rules: no defense with the opposing quarterback as captain; no two running backs from the same team; captain chosen by ceiling within the script | open |
+| A | Game-script builds: the owner picks a script for a game (home controls, away controls, shootout, low-scoring) and a set of 3 to 5 lineups spreads across scripts, each lineup labeled with its script | **decided (runs 6 and 7): adopt.** On 1,538 past games a set spread over the scripts had the better best lineup by 3.4 points; build Thursday |
+| B | Showdown rules: no defense with the opposing quarterback as captain; no two running backs from the same team; captain chosen by ceiling within the script | **decided (run 7):** one back per team passes (adopt); the defense rule and the ceiling captain did not pass (not defaults; the defense rule can be an off-by-default switch) |
 | C | Learning loop: the owner records each contest's winning lineup; each week the app compares it with its own builds; settings change only when several weeks agree | open |
 
 Each idea is tested before it is adopted; what passes is implemented on Thursday as planned.
@@ -84,8 +84,11 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | Multi-game slates: make the default diversity rule "two lineups' simulated scores correlate at most 0.65" in place of the fixed shared-player and exposure numbers (which stay as options) | Run 5: on 4 Week 12 slates x 2 plans, "at least one lineup in the top slice" rose in 8 of 8 cells (+0.5 to +1.4 points on about 14-24%) with cash coverage unchanged. Simulated slates and the assumed field only | test more, then build Thursday (#16): one more check on Week 13's main slate with Week 13 projections, and on sets of 2-4 lineups |
 | Single-game slates: the same correlation cap | Run 5: worse on 2 of 4 games (top slice -2.3 to -2.7 points, cash coverage -7 to -10), level on the other 2: lineups from one game move together by nature | **dropped** for single games |
 | Remove the limits altogether | Run 5: top slice up a little, cash coverage down about 1 to 2.5 points everywhere | **dropped** as a default (still available by raising both limits) |
-| Game-script builds (owner's item A): pick a script per game; lineups built from projections multiplied by the measured lift for each role under that script; each lineup labeled | Run 6: lifts are large and stable (2021-2026, and 2026 alone). On 11 real single games a set spread over four scripts had the higher best lineup in 8, by 1 point on average: not separable from chance | to build Thursday (#16) as the owner's choice, with the measured lifts shown; whether a spread set beats the default set needs the larger test (next run) |
+| Game-script builds (owner's item A): pick a script per game; lineups built from projections multiplied by the measured lift for each role under that script; each lineup labeled | Run 6: lifts are large and stable (2021-2026, and 2026 alone). On 11 real single games a set spread over four scripts had the higher best lineup in 8, by 1 point on average: not separable from chance | **adopt, build Thursday (#16)**: run 7's larger test passed. Captain inside a script lineup by script-adjusted projection (ceiling was no better). Re-test with the app's own builder on real slates after building |
 | Exact search for the best single-game lineup | Run 6: the app's solver missed the true highest-projection lineup in 4 of 11 slates (by 0.5 to 0.9 points) and the true best in hindsight in 2 of 11 | test speed on a phone, then build Thursday (#16) |
+| Single-game slates: at most one running back per team (owner's item B) | Run 7, 979 lineups with two backs from one team: the one-back version scored +1.15 ± 0.40 real points and reached 80% of the best possible 23.3% of the time against 20.7% | **adopt, build Thursday (#16)**: on by default for single games, can be switched off |
+| Single-game slates: no defense beside the opposing quarterback at captain (owner's item B) | Run 7, 431 such lineups: without that defense -1.4 ± 0.58 real points, near-best 18.3% against 20.4% | **not a default.** Build Thursday as a switch that is off unless the owner turns it on |
+| Single-game slates: captain chosen by ceiling instead of projection (owner's item B) | Run 7, 1,538 games: lineup -1.31 ± 0.28 real points, near-best 25.9% against 27.5% (the ceiling captain is the game's top scorer a little more often, 23% against 20%) | **dropped** |
 
 ---
 
@@ -597,3 +600,65 @@ projections were kept after kickoff.
 choice, each lineup labeled with its script and the lifts shown. Test more before saying a spread set is better than
 the default: next run builds single-game lineups for several hundred past games (stand-in salaries) both ways.
 Queue the exact single-game search.
+
+---
+
+## Run 7 — Tue Dec 1 2026, 1:45 PM ET — Showdown rules (owner's item B) and the larger test of script sets (item A)
+Sources read through search summaries only.
+
+**What is written about the rules.** Guides cover stacking and captain economics, and one suggests accepting a
+little negative correlation to avoid duplicated lineups ([Fantasy Points](https://fantasypoints.com/nfl/articles/2024/how-to-play-showdown-daily-fantasy-football),
+[RotoGrinders](https://rotogrinders.com/articles/nfl-dfs-showdown-strategy-tips-for-building-expert-showdown-lineups-3800741),
+[Sports Illustrated](https://www.si.com/onsi/fantasy/dfs/fantasy-football-guide-building-perfect-draftkings-showdown-nfl-dfs-lineup)).
+Nothing found tests "no defense against the captain quarterback" or "no two backs from one team" on results.
+
+**Test bed** (`research/showdown_history.py`, `research/showdown_rules.js`). Every regular-season game 2021-2026
+(1,538) as a single-game slate: the players the model would have projected (median 23 a game), the projection made
+from earlier games, the real DraftKings points. Salaries are stand-ins: a straight line per position fitted to
+DraftKings' real Week 12 single-game prices against our projection, plus noise of the size left over in that fit.
+Every lineup is the true best under its objective (exact search), so the rule is tested, not a search that missed.
+"Near-best" = reached 80% of the best lineup that was possible in that game.
+
+**What the best possible lineup looked like.** Captain from the winning team 70% of the time; captain's role RB1 24%,
+WR1 21%, QB1 20%, WR2 9%, TE1 8%. A quarterback captain with the other team's defense: 2.1% of games. Two backs from
+one team: 15.8%.
+
+| Rule | Cases | Real points with the rule | Near-best: without rule / with rule | Verdict |
+|---|---|---|---|---|
+| No defense beside the opposing quarterback at captain | 431 lineups | -1.40 ± 0.58 | 20.4% / 18.3% | does not pass |
+| At most one running back per team | 979 lineups | +1.15 ± 0.40 | 20.7% / 23.3% | passes |
+| Captain by ceiling instead of projection | 1,538 games | -1.31 ± 0.28 | 27.5% / 25.9% | does not pass |
+
+- The defense rule costs a little on average and at the top. Even when that quarterback beat his ceiling, dropping
+  the defense gained only +0.8 ± 1.8 (59 cases). The pairing is rare in best-possible lineups mostly because
+  quarterback captains are (a fifth of games).
+- Two backs from one team share the same carries: the one-back version scored more although it projected 1.3 lower.
+- A captain picked on ceiling is the game's top scorer slightly more often (23% against 20%) but the lineup around
+  him is worse.
+
+**Script sets, the larger test (item A).** Five lineups: the projection's best plus one built for each script, against
+five lineups built around the five best captains.
+
+| | Captain set | Script set | Script set with the lifts dealt to roles at random |
+|---|---|---|---|
+| Best lineup of the five, real points | 97.9 | 101.3 | 100.0 |
+| A lineup near-best | 46.6% | 58.4% | 54.2% |
+
+- Script set minus captain set, best of five: **+3.41 ± 0.25**; 2026 alone (the model never saw it) +3.61 ± 0.74.
+  Positive whatever happened in the game: home controls +5.5, away controls +4.3, low-scoring +2.9, close +2.3,
+  shootout +1.2. Its average lineup is 1.3 lower: more spread, higher top.
+- About two thirds of that gain is variety of any kind: the control with the lifts shuffled was only 1.22 ± 0.23
+  behind the real script set. The script structure itself is worth about a point and four points of near-best rate.
+- Inside a script lineup, picking the captain on script-adjusted projection was as good at the top as on ceiling
+  (+3.32 against +3.41) and better on average, so the build uses projection.
+
+**Also checked.** This morning's Tuesday refresh, the first with the DFS files in its instructions, worked: Week 13
+projections (292 players) and three DraftKings slates were in the app by 8:44 AM ET, and Week 12 is fully graded.
+
+**Limits.** Stand-in salaries, not DraftKings' real ones. The comparison set is "best lineup per captain", not the
+app's own simulation-based builder, and the search is exact where the app's is not. No real opponents. The script
+build must be re-tested with the app's builder on the archived real slates once it exists.
+
+**Decision.** Item A: adopt, build Thursday. Item B: adopt "at most one running back per team" for single games (on by
+default, can be turned off); do not adopt the defense rule or the ceiling captain as defaults; offer the defense
+rule as a switch that is off unless the owner turns it on.
