@@ -1,0 +1,431 @@
+{
+ "archive_updated_at": "2026-12-01T12:46:55+00:00",
+ "seeds": [
+  11,
+  23
+ ],
+ "summary": {
+  "games": 11,
+  "default_best": 100.4,
+  "script_best": 101.4,
+  "default_avg": 86.1,
+  "script_avg": 85.4,
+  "hindsight": 122.6,
+  "solver_hindsight": 122.3,
+  "solver_short_of_best_in": 2,
+  "proj_solver": 85.1,
+  "proj_exact": 85.3,
+  "solver_short_on_projection_in": 4,
+  "script_set_best_is_higher_in": 8,
+  "games_with_a_named_script": 10,
+  "matched_lineup_avg": 91.2,
+  "default_avg_same_games": 85,
+  "default_best_same_games": 99.7,
+  "matched_beats_default_best_in": 4,
+  "realized": {
+   "shootout": 1,
+   "away controls": 4,
+   "home controls": 3,
+   "close": 1,
+   "low-scoring": 2
+  }
+ },
+ "games": [
+  {
+   "label": "NYG @ IND",
+   "score": [
+    34,
+    30
+   ],
+   "realized": "shootout",
+   "kept_before_kickoff": false,
+   "default": {
+    "best": 109.6,
+    "avg": 98
+   },
+   "scripts": {
+    "best": 114.8,
+    "avg": 91.4,
+    "matched": 97.7
+   },
+   "by_script": {
+    "home controls": 105.9,
+    "away controls": 78.3,
+    "shootout": 97.7,
+    "low-scoring": 75.5
+   },
+   "lineups": {
+    "app's best aggressive": "106.1: CPT Jonathan Taylor, J.J. McCarthy, Tyler Warren, Spencer Shrader, Colts, Cam Skattebo",
+    "home controls": "96.4: CPT Jonathan Taylor, Colts, Spencer Shrader, Cam Skattebo, Isaiah Likely, Tyler Warren",
+    "away controls": "66.9: CPT Dominic Zvada, J.J. McCarthy, Cam Skattebo, Tyler Warren, Giants, Malik Nabers",
+    "shootout": "114.4: CPT Jonathan Taylor, J.J. McCarthy, Tyler Warren, Spencer Shrader, Anthony Richardson Sr., Laquon Treadwell",
+    "low-scoring": "62.1: CPT Giants, Malik Nabers, J.J. McCarthy, Tyler Warren, Dominic Zvada, Isaiah Likely"
+   },
+   "solver_hindsight": 137.8,
+   "hindsight": 137.8,
+   "hindsight_lineup": "CPT Jonathan Taylor, J.J. McCarthy, Anthony Richardson Sr., Malachi Fields, Spencer Shrader, Xavier Gipson",
+   "proj_solver": 81.1,
+   "proj_exact": 81.1
+  },
+  {
+   "label": "NYJ @ MIA",
+   "score": [
+    23,
+    12
+   ],
+   "realized": "away controls",
+   "kept_before_kickoff": false,
+   "default": {
+    "best": 79.6,
+    "avg": 63.7
+   },
+   "scripts": {
+    "best": 74.7,
+    "avg": 66.4,
+    "matched": 67
+   },
+   "by_script": {
+    "home controls": 65.8,
+    "away controls": 67,
+    "shootout": 69.7,
+    "low-scoring": 59.7
+   },
+   "lineups": {
+    "app's best aggressive": "77.2: CPT Garrett Wilson, Jason Sanders, Breece Hall, Greg Dulcich, Geno Smith, Jets",
+    "home controls": "59.5: CPT Ollie Gordon II, Caleb Douglas, Kyle McCord, Dolphins, Breece Hall, Daniel Carlson",
+    "away controls": "71.7: CPT Braelon Allen, Jets, Breece Hall, Geno Smith, Ollie Gordon II, Jason Sanders",
+    "shootout": "71.8: CPT Garrett Wilson, Geno Smith, Mason Taylor, Caleb Douglas, Kyle McCord, Jason Sanders",
+    "low-scoring": "54.3: CPT Caleb Douglas, Breece Hall, Dolphins, Ollie Gordon II, Kyle McCord, Daniel Carlson"
+   },
+   "solver_hindsight": 99.7,
+   "hindsight": 99.7,
+   "hindsight_lineup": "CPT Ollie Gordon II, Garrett Wilson, Geno Smith, Adonai Mitchell, Jets, Greg Dulcich",
+   "proj_solver": 77.2,
+   "proj_exact": 77.7
+  },
+  {
+   "label": "ATL @ MIN",
+   "score": [
+    14,
+    28
+   ],
+   "realized": "home controls",
+   "kept_before_kickoff": false,
+   "default": {
+    "best": 100.1,
+    "avg": 81.3
+   },
+   "scripts": {
+    "best": 100.8,
+    "avg": 84.8,
+    "matched": 100.8
+   },
+   "by_script": {
+    "home controls": 100.8,
+    "away controls": 92,
+    "shootout": 74.9,
+    "low-scoring": 85.4
+   },
+   "lineups": {
+    "app's best aggressive": "70.6: CPT Drake London, Kirk Cousins, Aaron Jones Sr., Will Reichard, Michael Penix Jr., Jake Moody",
+    "home controls": "100.8: CPT Aaron Jones Sr., Bijan Robinson, Kirk Cousins, Vikings, Will Reichard, T.J. Hockenson",
+    "away controls": "92: CPT Drake London, Falcons, Bijan Robinson, Jake Moody, Michael Penix Jr., T.J. Hockenson",
+    "shootout": "70.6: CPT Drake London, Kirk Cousins, Aaron Jones Sr., Will Reichard, Michael Penix Jr., Jake Moody",
+    "low-scoring": "71.3: CPT Justin Jefferson, Will Reichard, Aaron Jones Sr., Vikings, Kirk Cousins, Jake Moody"
+   },
+   "solver_hindsight": 118.2,
+   "hindsight": 118.2,
+   "hindsight_lineup": "CPT Bijan Robinson, Drake London, Aaron Jones Sr., T.J. Hockenson, Vikings, Charlie Woerner",
+   "proj_solver": 84.9,
+   "proj_exact": 84.9
+  },
+  {
+   "label": "NO @ CIN",
+   "score": [
+    9,
+    19
+   ],
+   "realized": "home controls",
+   "kept_before_kickoff": false,
+   "default": {
+    "best": 77,
+    "avg": 66.9
+   },
+   "scripts": {
+    "best": 78.7,
+    "avg": 63.6,
+    "matched": 49.7
+   },
+   "by_script": {
+    "home controls": 49.7,
+    "away controls": 55.4,
+    "shootout": 66.7,
+    "low-scoring": 74.9
+   },
+   "lineups": {
+    "app's best aggressive": "67.4: CPT Chase Brown, Audric Estime, Joe Burrow, Chris Olave, Tyler Shough, Charlie Smyth",
+    "home controls": "53.4: CPT Bengals, Evan McPherson, Ja'Marr Chase, Joe Burrow, Chase Brown, Jordyn Tyson",
+    "away controls": "57.5: CPT Ja'Marr Chase, Tyler Shough, Audric Estime, Joe Burrow, Samaje Perine, Travis Etienne Jr.",
+    "shootout": "78.3: CPT Joe Burrow, Samaje Perine, Tyler Shough, Chris Olave, Chase Brown, Audric Estime",
+    "low-scoring": "81.8: CPT Chris Olave, Chase Brown, Bengals, Tyler Shough, Joe Burrow, Audric Estime"
+   },
+   "solver_hindsight": 98.8,
+   "hindsight": 98.8,
+   "hindsight_lineup": "CPT Chris Olave, Joe Burrow, Tyler Shough, Travis Etienne Jr., Devaughn Vele, Jack Endries",
+   "proj_solver": 95.6,
+   "proj_exact": 95.6
+  },
+  {
+   "label": "BAL @ HOU",
+   "score": [
+    23,
+    26
+   ],
+   "realized": "close",
+   "kept_before_kickoff": false,
+   "default": {
+    "best": 108.1,
+    "avg": 96.6
+   },
+   "scripts": {
+    "best": 97.3,
+    "avg": 86.5,
+    "matched": null
+   },
+   "by_script": {
+    "home controls": 81.7,
+    "away controls": 86.8,
+    "shootout": 82,
+    "low-scoring": 84.8
+   },
+   "lineups": {
+    "app's best aggressive": "109.8: CPT Woody Marks, Jacoby Brissett, C.J. Stroud, Dalton Schultz, Zay Flowers, Ka'imi Fairbairn",
+    "home controls": "86.1: CPT Texans, C.J. Stroud, Woody Marks, Nico Collins, Ka'imi Fairbairn, Derrick Henry",
+    "away controls": "106.3: CPT Woody Marks, Jacoby Brissett, Dalton Schultz, Zay Flowers, C.J. Stroud, Justice Hill",
+    "shootout": "87.8: CPT C.J. Stroud, Jacoby Brissett, Woody Marks, Derrick Henry, Xavier Hutchinson, Dalton Schultz",
+    "low-scoring": "86.1: CPT Texans, C.J. Stroud, Woody Marks, Nico Collins, Ka'imi Fairbairn, Derrick Henry"
+   },
+   "solver_hindsight": 126.7,
+   "hindsight": 126.7,
+   "hindsight_lineup": "CPT C.J. Stroud, Zay Flowers, Marvin Harrison Jr., Justice Hill, Ka'imi Fairbairn, Dalton Schultz",
+   "proj_solver": 91.5,
+   "proj_exact": 91.5
+  },
+  {
+   "label": "TEN @ JAX",
+   "score": [
+    20,
+    37
+   ],
+   "realized": "home controls",
+   "kept_before_kickoff": false,
+   "default": {
+    "best": 109.2,
+    "avg": 93.8
+   },
+   "scripts": {
+    "best": 104.4,
+    "avg": 90.5,
+    "matched": 91.5
+   },
+   "by_script": {
+    "home controls": 91.5,
+    "away controls": 97.6,
+    "shootout": 104.4,
+    "low-scoring": 79.5
+   },
+   "lineups": {
+    "app's best aggressive": "79.5: CPT Tony Pollard, Trevor Lawrence, Jaguars, Brenton Strange, Cam Little, Jakobi Meyers",
+    "home controls": "91.5: CPT Trevor Lawrence, Brenton Strange, Jakobi Meyers, Cam Little, Jaguars, Carnell Tate",
+    "away controls": "106.6: CPT Jakobi Meyers, Carnell Tate, Tony Pollard, Trevor Lawrence, Cam Ward, Ameer Abdullah",
+    "shootout": "112: CPT Trevor Lawrence, Cam Ward, Cam Little, Jakobi Meyers, Carnell Tate, Josh Cameron",
+    "low-scoring": "79.5: CPT Tony Pollard, Trevor Lawrence, Jakobi Meyers, Jaguars, Cam Little, Brenton Strange"
+   },
+   "solver_hindsight": 126.1,
+   "hindsight": 126.1,
+   "hindsight_lineup": "CPT Carnell Tate, Trevor Lawrence, Cam Ward, Chris Rodriguez Jr., Cam Little, Josh Cameron",
+   "proj_solver": 94,
+   "proj_exact": 94.5
+  },
+  {
+   "label": "LV @ CLE",
+   "score": [
+    16,
+    13
+   ],
+   "realized": "low-scoring",
+   "kept_before_kickoff": true,
+   "default": {
+    "best": 79.5,
+    "avg": 73.7
+   },
+   "scripts": {
+    "best": 82.4,
+    "avg": 74.2,
+    "matched": 73
+   },
+   "by_script": {
+    "home controls": 70.4,
+    "away controls": 82.4,
+    "shootout": 74.7,
+    "low-scoring": 73
+   },
+   "lineups": {
+    "app's best aggressive": "70.4: CPT Quinshon Judkins, Deshaun Watson, Ashton Jeanty, Andre Szmyt, KC Concepcion Jr., Browns",
+    "home controls": "70.4: CPT Quinshon Judkins, Deshaun Watson, Browns, Andre Szmyt, KC Concepcion Jr., Ashton Jeanty",
+    "away controls": "81.5: CPT Harold Fannin Jr., Ashton Jeanty, Deshaun Watson, Fernando Mendoza, Matt Gay, Raiders",
+    "shootout": "73: CPT Ashton Jeanty, Andre Szmyt, Deshaun Watson, Quinshon Judkins, KC Concepcion Jr., Browns",
+    "low-scoring": "75.5: CPT Harold Fannin Jr., Deshaun Watson, Ashton Jeanty, Fernando Mendoza, Browns, Raiders"
+   },
+   "solver_hindsight": 101.6,
+   "hindsight": 101.6,
+   "hindsight_lineup": "CPT Michael Mayer, Deshaun Watson, Fernando Mendoza, Ashton Jeanty, Matt Gay, Jerry Jeudy",
+   "proj_solver": 81.5,
+   "proj_exact": 81.5
+  },
+  {
+   "label": "CAR @ TB",
+   "score": [
+    38,
+    20
+   ],
+   "realized": "away controls",
+   "kept_before_kickoff": true,
+   "default": {
+    "best": 144.9,
+    "avg": 127.7
+   },
+   "scripts": {
+    "best": 150.1,
+    "avg": 129.9,
+    "matched": 148
+   },
+   "by_script": {
+    "home controls": 125.5,
+    "away controls": 148,
+    "shootout": 118.3,
+    "low-scoring": 127.5
+   },
+   "lineups": {
+    "app's best aggressive": "141.6: CPT Chuba Hubbard, Baker Mayfield, Tetairoa McMillan, Bryce Young, Panthers, Tez Johnson",
+    "home controls": "122: CPT Buccaneers, Chuba Hubbard, Emeka Egbuka, Chase McLaughlin, Baker Mayfield, Bucky Irving",
+    "away controls": "137.4: CPT Chuba Hubbard, Panthers, Bryce Young, Tetairoa McMillan, Ryan Fitzgerald, Cade Otton",
+    "shootout": "118.3: CPT Bucky Irving, Baker Mayfield, Bryce Young, Tetairoa McMillan, Cade Otton, Tommy Tremble",
+    "low-scoring": "122: CPT Buccaneers, Baker Mayfield, Bucky Irving, Emeka Egbuka, Chuba Hubbard, Chase McLaughlin"
+   },
+   "solver_hindsight": 176.8,
+   "hindsight": 179.5,
+   "hindsight_lineup": "CPT Chuba Hubbard, Bucky Irving, Bryce Young, Jalen Coker, Panthers, Mitchell Evans",
+   "proj_solver": 87.3,
+   "proj_exact": 87.3
+  },
+  {
+   "label": "NE @ LAC",
+   "score": [
+    35,
+    10
+   ],
+   "realized": "away controls",
+   "kept_before_kickoff": false,
+   "default": {
+    "best": 129.3,
+    "avg": 103.2
+   },
+   "scripts": {
+    "best": 133.6,
+    "avg": 105.3,
+    "matched": 133.6
+   },
+   "by_script": {
+    "home controls": 85.3,
+    "away controls": 133.6,
+    "shootout": 121.5,
+    "low-scoring": 84.6
+   },
+   "lineups": {
+    "app's best aggressive": "106.6: CPT DeMario Douglas, Omarion Hampton, Tommy DeVito, Andy Borregales, Rhamondre Stevenson, Patriots",
+    "home controls": "72.6: CPT Mack Hollins, Omarion Hampton, Tommy DeVito, Cameron Dicker, Chargers, Tre' Harris",
+    "away controls": "135.3: CPT Rhamondre Stevenson, Patriots, Tommy DeVito, Andy Borregales, Omarion Hampton, Mack Hollins",
+    "shootout": "115.7: CPT Mack Hollins, Tommy DeVito, Omarion Hampton, Andy Borregales, Rhamondre Stevenson, Hunter Henry",
+    "low-scoring": "82.6: CPT Patriots, Mack Hollins, Tommy DeVito, Hunter Henry, Omarion Hampton, Andy Borregales"
+   },
+   "solver_hindsight": 142,
+   "hindsight": 142,
+   "hindsight_lineup": "CPT Rhamondre Stevenson, Omarion Hampton, Tommy DeVito, Mack Hollins, Tre' Harris, Patriots",
+   "proj_solver": 66.9,
+   "proj_exact": 66.9
+  },
+  {
+   "label": "WAS @ ARI",
+   "score": [
+    27,
+    17
+   ],
+   "realized": "away controls",
+   "kept_before_kickoff": false,
+   "default": {
+    "best": 74,
+    "avg": 61.6
+   },
+   "scripts": {
+    "best": 77,
+    "avg": 67.2,
+    "matched": 77
+   },
+   "by_script": {
+    "home controls": 61.1,
+    "away controls": 77,
+    "shootout": 51.5,
+    "low-scoring": 74.4
+   },
+   "lineups": {
+    "app's best aggressive": "71.9: CPT Trey McBride, Josh Johnson, Commanders, Drew Stevens, Jayden Daniels, Austin Ekeler",
+    "home controls": "64.5: CPT Tyler Allgeier, Trey McBride, Josh Johnson, Chad Ryland, Jayden Daniels, Cardinals",
+    "away controls": "77: CPT Commanders, Jayden Daniels, Rachaad White, Drew Stevens, Stefon Diggs, Trey McBride",
+    "shootout": "49.2: CPT Jayden Daniels, Josh Johnson, Rachaad White, Stefon Diggs, Chad Ryland, Drew Stevens",
+    "low-scoring": "77: CPT Commanders, Trey McBride, Jayden Daniels, Rachaad White, Drew Stevens, Stefon Diggs"
+   },
+   "solver_hindsight": 99.9,
+   "hindsight": 99.9,
+   "hindsight_lineup": "CPT Tyler Allgeier, Trey McBride, Stefon Diggs, Jacory Croskey-Merritt, Commanders, Drew Stevens",
+   "proj_solver": 83.6,
+   "proj_exact": 84.3
+  },
+  {
+   "label": "SEA @ SF",
+   "score": [
+    17,
+    20
+   ],
+   "realized": "low-scoring",
+   "kept_before_kickoff": false,
+   "default": {
+    "best": 93.5,
+    "avg": 80.2
+   },
+   "scripts": {
+    "best": 101.6,
+    "avg": 79.9,
+    "matched": 73.8
+   },
+   "by_script": {
+    "home controls": 101.6,
+    "away controls": 73.8,
+    "shootout": 74.4,
+    "low-scoring": 73.8
+   },
+   "lineups": {
+    "app's best aggressive": "77.8: CPT Jaxon Smith-Njigba, Drew Lock, Emanuel Wilson, Christian McCaffrey, Zach Charbonnet, Seahawks",
+    "home controls": "101.6: CPT 49ers, Christian McCaffrey, Mac Jones, Jaxon Smith-Njigba, Eddy Pineiro, Mike Evans",
+    "away controls": "73.8: CPT Jaxon Smith-Njigba, Christian McCaffrey, Drew Lock, Emanuel Wilson, Seahawks, Jason Myers",
+    "shootout": "74.4: CPT Jaxon Smith-Njigba, Drew Lock, Mike Evans, Emanuel Wilson, Mac Jones, Jason Myers",
+    "low-scoring": "73.8: CPT Jaxon Smith-Njigba, Emanuel Wilson, Christian McCaffrey, Drew Lock, Seahawks, Jason Myers"
+   },
+   "solver_hindsight": 117.2,
+   "hindsight": 118.4,
+   "hindsight_lineup": "CPT 49ers, Jaxon Smith-Njigba, Christian McCaffrey, Mac Jones, Deebo Samuel Sr., Cooper Kupp",
+   "proj_solver": 92,
+   "proj_exact": 92.9
+  }
+ ]
+}

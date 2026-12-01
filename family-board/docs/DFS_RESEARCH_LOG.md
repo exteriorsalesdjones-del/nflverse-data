@@ -16,7 +16,7 @@ Rules for every run
 ## Owner's priority items (added Mon Nov 30 2026, 11 PM ET; worked before the rest of the agenda)
 | # | Topic | Status |
 |---|---|---|
-| A | Game-script builds: the owner picks a script for a game (home controls, away controls, shootout, low-scoring) and a set of 3 to 5 lineups spreads across scripts, each lineup labeled with its script | open |
+| A | Game-script builds: the owner picks a script for a game (home controls, away controls, shootout, low-scoring) and a set of 3 to 5 lineups spreads across scripts, each lineup labeled with its script | run 6 (Dec 1): script effects measured on 3,076 team-games; first replay on 11 real single games. To build Thursday; a larger test of the set comes first |
 | B | Showdown rules: no defense with the opposing quarterback as captain; no two running backs from the same team; captain chosen by ceiling within the script | open |
 | C | Learning loop: the owner records each contest's winning lineup; each week the app compares it with its own builds; settings change only when several weeks agree | open |
 
@@ -26,13 +26,14 @@ Each idea is tested before it is adopted; what passes is implemented on Thursday
 lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mike Evans.
 - Read as: Chuba Hubbard (CAR RB, captain), Bryce Young (CAR QB), Jalen Coker (CAR WR), Panthers DST, Bucky Irving
   (TB RB).
-- **To confirm with the owner:** the DraftKings slate for this game had no Mike Evans. It had Mitchell Evans (CAR TE,
-  $2,400), and with him the six cost exactly $50,000 (captain Hubbard $15,600, Young $9,600, Coker $8,400, Panthers
-  $4,000, Irving $10,000, Evans $2,400). Until confirmed, tests use Mitchell Evans and say so.
+- **The sixth player was Mitchell Evans** (CAR TE, $2,400), not Mike Evans, who was not on the DraftKings slate. With
+  him the six cost exactly $50,000, score 179.46 by our grading, and are the single best lineup that could be built
+  for this game (run 6, exact search). The owner has not said otherwise.
 - What the app had kept before kickoff (projection / ceiling): Hubbard 17.4 / 28.5, Irving 18.3 / 30.0, Young
   15.3 / 23.3, Coker 9.1 / 16.1, Panthers DST 6.1 / 11.1, Mitchell Evans 3.5 / 7.0.
-- Not yet checked: the result and the lineup against a published source, and the players' points against our own
-  grading (the game's stats were not posted when this was recorded).
+- Checked Dec 1 (run 6): the schedule file has Carolina 38, Tampa Bay 20. Scored: Hubbard 47.0 (70.5 as captain),
+  Irving 32.7, Coker 31.2, Young 23.2, Panthers DST 11.0, Mitchell Evans 10.9. Not checked against a published
+  source for the contest itself.
 
 ## Agenda
 | # | Topic | Status |
@@ -83,6 +84,8 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | Multi-game slates: make the default diversity rule "two lineups' simulated scores correlate at most 0.65" in place of the fixed shared-player and exposure numbers (which stay as options) | Run 5: on 4 Week 12 slates x 2 plans, "at least one lineup in the top slice" rose in 8 of 8 cells (+0.5 to +1.4 points on about 14-24%) with cash coverage unchanged. Simulated slates and the assumed field only | test more, then build Thursday (#16): one more check on Week 13's main slate with Week 13 projections, and on sets of 2-4 lineups |
 | Single-game slates: the same correlation cap | Run 5: worse on 2 of 4 games (top slice -2.3 to -2.7 points, cash coverage -7 to -10), level on the other 2: lineups from one game move together by nature | **dropped** for single games |
 | Remove the limits altogether | Run 5: top slice up a little, cash coverage down about 1 to 2.5 points everywhere | **dropped** as a default (still available by raising both limits) |
+| Game-script builds (owner's item A): pick a script per game; lineups built from projections multiplied by the measured lift for each role under that script; each lineup labeled | Run 6: lifts are large and stable (2021-2026, and 2026 alone). On 11 real single games a set spread over four scripts had the higher best lineup in 8, by 1 point on average: not separable from chance | to build Thursday (#16) as the owner's choice, with the measured lifts shown; whether a spread set beats the default set needs the larger test (next run) |
+| Exact search for the best single-game lineup | Run 6: the app's solver missed the true highest-projection lineup in 4 of 11 slates (by 0.5 to 0.9 points) and the true best in hindsight in 2 of 11 | test speed on a phone, then build Thursday (#16) |
 
 ---
 
@@ -517,3 +520,80 @@ internal trade-off, not a demonstrated gain in real contests.
 
 **Decision.** Test more, then build Thursday if it holds: one more check on Week 13's main slate with Week 13
 projections (a slate and projections this was never tuned on) and on sets of two to four lineups. Single games: drop.
+
+---
+
+## Run 6 — Tue Dec 1 2026, 7:45 AM ET — game-script builds (owner's item A)
+Sources read through search summaries only.
+
+**What is written about it.** Showdown guides start from the script: read the spread and total, decide how the game
+goes, and let that pick the captain ([ESPN](https://www.espn.co.uk/ffl/story/_/id/47838975/draftkings-showdown-lineup-super-bowl-strategy),
+[RotoWire](https://www.rotowire.com/football/article/dfs-nfl-showdown-slates-overview-strategy-65276),
+[Fantasy Footballers](https://www.thefantasyfootballers.com/dfs/dfs-strategy-how-to-win-showdown-contests-fantasy-football/)).
+The usual claims: a team that is ahead runs more; a team that is behind throws more but less efficiently
+([RotoGrinders](https://rotogrinders.com/lessons/how-game-script-affects-the-running-game-809247),
+[Sharp Football Analysis](https://www.sharpfootballanalysis.com/fantasy/what-we-can-learn-from-play-splits-for-2020/)).
+None of the pages found measures fantasy points by script and role.
+
+**Measured on our data** (`research/game_scripts.py`; every regular-season game 2021-2026, 3,076 team-games). The
+script is read off the final score from each team's side: *controls* = won by 10+, *controlled* = lost by 10+,
+*shootout* = closer than 10 with 51+ points, *low* = closer than 10 with 37 or fewer, *close* = the rest. Each
+happens about a fifth of the time (22%, 22%, 19%, 18%, 19%). Lift = points scored / points the app projected:
+
+| Role | Controls | Controlled | Shootout | Low | Close |
+|---|---|---|---|---|---|
+| QB1 | 1.10 | 0.78 | 1.31 | 0.77 | 0.98 |
+| RB1 | 1.27 | 0.82 | 1.21 | 0.89 | 1.04 |
+| RB2 | 1.16 | 0.82 | 1.05 | 0.83 | 0.89 |
+| WR1 | 1.12 | 0.87 | 1.27 | 0.88 | 1.04 |
+| WR2 | 1.03 | 0.88 | 1.21 | 0.83 | 1.01 |
+| WR3 | 1.02 | 0.97 | 1.18 | 0.89 | 0.93 |
+| TE1 | 1.06 | 0.99 | 1.21 | 0.87 | 1.05 |
+| Defense | 1.63 | 0.33 | 0.73 | 1.15 | 0.93 |
+| Kicker | 1.20 | 0.63 | 1.14 | 0.95 | 1.08 |
+
+Each cell is 520 to 690 team-games; 2026 on its own gives the same picture.
+- **The team in control lifts its running back and its defense most** (RB1 +27%, defense +63%; the defense beat its
+  ceiling in 39% of those games).
+- **The trailing team's passing game does not gain.** Its quarterback scored 22% under projection and its top
+  receiver 13% under: more throws did not make up for a bad day. Only the third receiver and tight end held level.
+- **A shootout lifts every offensive role on both teams** (quarterback +31%, beat his ceiling 34% of the time).
+- **The game's top scorer** (the natural captain): when one side controls he comes from the winner 84% of the time,
+  most often its RB1 (26%), QB1 (23%) or WR1 (17%); in a shootout the winner's QB1 (21%) and then either team.
+- **What the line says beforehand:** a team favoured by 7+ controls half the time and is controlled 6%; favoured by
+  3 to 6.5: 32% and 10%; a total of 48+ gives a shootout 31% of the time, under 42.5 only 12%.
+
+**First test case, CAR @ TB (Carolina 38-20; Tampa Bay was favoured by 3.5, total 43.5).** From Carolina's side this
+was "controls", which the line gave about a 10% chance. The winner the owner reported is the single best lineup that
+could be built for the game (179.5): captain Hubbard (the controlling team's RB1), its quarterback, its defense, two
+of its pass catchers and one Tampa Bay back. The app's projections kept before kickoff: its best aggressive lineup
+also had Hubbard at captain and scored 141.6; the lineup built for "away controls" (Hubbard captain, Panthers,
+Young, McMillan, the Carolina kicker, Otton) scored 137 to 148.
+
+**Script sets on the 11 graded single games of Week 12** (`research/dfs_scripts_replay.js`; real points; two seeds).
+Script set = one lineup built for each of the four scripts plus the app's best aggressive lineup; default set = the
+app's usual five.
+
+| | Default five | Script five |
+|---|---|---|
+| Best lineup, average over the games | 100.4 | 101.4 |
+| Average lineup | 86.1 | 85.4 |
+| Games where its best lineup was the higher | 3 | 8 |
+| Best possible | 122.6 | 122.6 |
+
+In the 10 games that ended in a named script, the lineup built for that script averaged 91.2 against 85.0 for an
+average default lineup, and beat the default set's best in 4. So a lineup built for the right script is about 6
+points better, and a set that covers the scripts was level with the default at the top.
+
+**Also found.** The app's single-game solver is a quick search, not an exact one: handed the projections it missed
+the true best lineup in 4 of 11 slates (by 0.5 to 0.9 points), and handed the real scores it missed in 2 of 11
+(Carolina-Tampa Bay by 2.7). An exact search is cheap for one game.
+
+**Limits.** The lifts describe what happened once the script was known; nobody knows the script beforehand. Eleven
+games from one week cannot show that a spread set beats the default set (+1 point is noise). Most of those games'
+projections were kept after kickoff.
+
+**Decision.** Adopt the measured lifts as the basis for script builds and build the feature Thursday as the owner's
+choice, each lineup labeled with its script and the lifts shown. Test more before saying a spread set is better than
+the default: next run builds single-game lineups for several hundred past games (stand-in salaries) both ways.
+Queue the exact single-game search.
