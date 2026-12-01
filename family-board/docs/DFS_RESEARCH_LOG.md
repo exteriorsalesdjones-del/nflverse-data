@@ -4,13 +4,35 @@ Purpose: find out, from published research and from our own data, how good DFS l
 holds up into tested improvements for the weekend of Dec 5-6 2026. Three runs a day, Nov 29 through Sat Dec 5.
 
 Rules for every run
-- One focused topic per run: the next unfinished item in the agenda below.
+- One focused topic per run: the owner's priority items A, B and C first, in that order, then the next unfinished
+  item in the agenda below.
 - Sources with links. Say whether a page was read directly or only through search summaries.
 - If our own data can test the idea, test it on games the model has not seen and write down the numbers.
 - End each entry with a decision: **adopt**, **test more**, or **drop**, and update the changes queue.
 - Commit locally only. No push, no publish, no changes to scheduled tasks, database rules or production data without
   the owner's explicit say. No purchases. Feed requests: none without the owner's approval.
 - Never describe an untested idea as an improvement.
+
+## Owner's priority items (added Mon Nov 30 2026, 11 PM ET; worked before the rest of the agenda)
+| # | Topic | Status |
+|---|---|---|
+| A | Game-script builds: the owner picks a script for a game (home controls, away controls, shootout, low-scoring) and a set of 3 to 5 lineups spreads across scripts, each lineup labeled with its script | open |
+| B | Showdown rules: no defense with the opposing quarterback as captain; no two running backs from the same team; captain chosen by ceiling within the script | open |
+| C | Learning loop: the owner records each contest's winning lineup; each week the app compares it with its own builds; settings change only when several weeks agree | open |
+
+Each idea is tested before it is adopted; what passes is implemented on Thursday as planned.
+
+**First test case: Mon Nov 30 2026, CAR @ TB Showdown.** As the owner reported it: Carolina won 38-20, and the winning
+lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mike Evans.
+- Read as: Chuba Hubbard (CAR RB, captain), Bryce Young (CAR QB), Jalen Coker (CAR WR), Panthers DST, Bucky Irving
+  (TB RB).
+- **To confirm with the owner:** the DraftKings slate for this game had no Mike Evans. It had Mitchell Evans (CAR TE,
+  $2,400), and with him the six cost exactly $50,000 (captain Hubbard $15,600, Young $9,600, Coker $8,400, Panthers
+  $4,000, Irving $10,000, Evans $2,400). Until confirmed, tests use Mitchell Evans and say so.
+- What the app had kept before kickoff (projection / ceiling): Hubbard 17.4 / 28.5, Irving 18.3 / 30.0, Young
+  15.3 / 23.3, Coker 9.1 / 16.1, Panthers DST 6.1 / 11.1, Mitchell Evans 3.5 / 7.0.
+- Not yet checked: the result and the lineup against a published source, and the players' points against our own
+  grading (the game's stats were not posted when this was recorded).
 
 ## Agenda
 | # | Topic | Status |
