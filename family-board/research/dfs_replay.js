@@ -10,7 +10,8 @@
 //
 //   node research/dfs_replay.js <dfs_archive.json> [slate label filter]      env: SEEDS=11,23  SIMS=1000
 const fs = require("fs"), path = require("path");
-const D = require("../artifact/dfs.js");
+const D = require(process.env.DFS_ENGINE || "../artifact/dfs.js");      // DFS_ENGINE: a trial copy of the engine; GEN: extra generator settings as JSON
+const GEN = process.env.GEN ? JSON.parse(process.env.GEN) : {};
 const ROOT = path.join(__dirname, "..");
 const model = JSON.parse(fs.readFileSync(path.join(ROOT, "refresh", "dfs_model.json"), "utf8")), M = { dist: model.dist, corr: model.corr };
 const arc = JSON.parse(fs.readFileSync(process.argv[2], "utf8")), only = process.argv[3] || null;
@@ -44,7 +45,7 @@ async function replay(key) { const sl = arc.slates[key], gmap = sl.games.map((s)
   hp.forEach((p, i) => { p._v = i; }); const hind = D.solve(hp, Float64Array.from(hp.map((p) => act[p.id] || 0)), rl, {}); out.hindsight = hind.error ? null : r1(score(D.mkLineup(hind, rl)));
   const field = [], refs = [];
   for (const name of Object.keys(PLANS)) { const sc = [], pj = [], best = [];
-    for (const seed of SEEDS) { const res = await D.generate(pool, M, { rules: rl, contest: { kind: "tournament", field: 10000, fee: 5, maxPerUser: 20 }, plan: PLANS[name], sims: SIMS, seed, debugField: field.length < SEEDS.length * 400 });
+    for (const seed of SEEDS) { const res = await D.generate(pool, M, { rules: rl, contest: { kind: "tournament", field: 10000, fee: 5, maxPerUser: 20 }, plan: PLANS[name], sims: SIMS, seed, debugField: field.length < SEEDS.length * 400, ...GEN });
       if (res.error) { out.plans[name] = { error: res.error }; break; }
       const s = res.lineups.map(score); sc.push(...s); pj.push(...res.lineups.map((l) => l.proj)); best.push(Math.max(...s));
       if (name === Object.keys(PLANS)[0]) { (res.fieldLineups || []).forEach((l) => field.push(score(l))); refs.push(score(res.reference)); } }
@@ -62,5 +63,5 @@ async function replay(key) { const sl = arc.slates[key], gmap = sl.games.map((s)
   const done = res.filter((r) => !r.skipped && r.field); const agg = (fmt) => { const rs = done.filter((r) => r.format === fmt); if (!rs.length) return null; const o = { slates: rs.length, field_mean: r1(mean(rs.map((r) => r.field.mean))), top_projection: r1(mean(rs.map((r) => r.top_projection))), hindsight: r1(mean(rs.map((r) => r.hindsight))), plans: {} };
     Object.keys(PLANS).forEach((n) => { const ps = rs.map((r) => r.plans[n]).filter((p) => p && !p.error); o.plans[n] = { scored: r1(mean(ps.map((p) => p.scored))), best_of_5: r1(mean(ps.map((p) => p.best_of_5))), projected: r1(mean(ps.map((p) => p.projected))), field_beaten_avg: Math.round(mean(ps.map((p) => p.field_beaten_avg))), field_beaten_best: Math.round(mean(ps.map((p) => p.field_beaten_best))) }; }); return o; };
   const summary = { classic: agg("classic"), showdown: agg("showdown") }; console.log("\nSUMMARY", JSON.stringify(summary, null, 1));
-  if (!only) fs.writeFileSync(path.join(__dirname, "dfs_replay_results.json"), JSON.stringify({ archive_updated_at: arc.updated_at, seeds: SEEDS, sims: SIMS, note: "Scores are real DraftKings points from the graded archive; the field is the builder's own assumed field, not a real contest.", summary, slates: res }, null, 1));
+  if (!only && !process.env.DFS_ENGINE && !process.env.GEN) fs.writeFileSync(path.join(__dirname, "dfs_replay_results.json"), JSON.stringify({ archive_updated_at: arc.updated_at, seeds: SEEDS, sims: SIMS, note: "Scores are real DraftKings points from the graded archive; the field is the builder's own assumed field, not a real contest.", summary, slates: res }, null, 1));
 })().catch((e) => { console.error("FAILED", e); process.exit(1); });

@@ -1,0 +1,14 @@
+// Agenda 5: is a cap on how closely two lineups' simulated scores move together a better diversity rule than a cap on
+// shared players? Week 12 main slate (real salaries), v2 projections made before the games, fresh slates for the report.
+const fs = require("fs"); const S = process.env.S, D = require(S + "/prop_research/dfs_corr.js"), proj = JSON.parse(fs.readFileSync(S + "/live_v163/data/dfs.json", "utf8"));
+const FIX = "/home/user/nflverse-data/family-board/tests/fixtures/", which = process.argv[2] || "main", SEEDS = +(process.env.NSEEDS || 12);
+const file = which === "main" ? "dk_main.csv" : "dk_showdown.csv", full = which === "main" ? { maxShared: 8, maxExposure: 5 } : { maxShared: 5, maxExposure: 5 };
+const V = [["default limits", {}], ["no limits", full]].concat([0.2, 0.35, 0.5, 0.65, 0.8].map((c) => [`score correlation at most ${c}, no other limit`, { ...full, maxCorr: c }])).concat([[`default limits + correlation at most 0.5`, { maxCorr: 0.5 }]]);
+(async () => { for (const plan of [Array(5).fill("aggressive"), ["aggressive", "aggressive", "aggressive", "balanced", "balanced"]]) { console.log(`\n${which}: ${plan.filter((t) => t === "aggressive").length} aggressive + ${plan.filter((t) => t === "balanced").length} balanced, ${SEEDS} seeds, 4,000 fresh slates each`); const base = {};
+    for (const [name, extra] of V) { const o = [];
+      for (let seed = 1; seed <= SEEDS; seed++) { const sl = D.readSalaryFile(fs.readFileSync(FIX + file, "utf8")), rl = D.rules("dk:" + sl.format), pool = D.buildPool(sl, proj, {});
+        const r = await D.generate(pool, proj.model, { rules: rl, contest: { kind: "tournament", field: 100000, fee: 20 }, plan, seed: seed * 71, reportSims: 4000, ...extra });
+        const A = r.lineups, a = (f) => A.reduce((s, l) => s + f(l), 0) / A.length; o.push({ any: r.set.anyTop, anyCash: r.set.anyCash, top: a((l) => l.sim.top1), proj: a((l) => l.proj), p85: a((l) => l.sim.p85), corr: r.pairs.corr, sh: r.pairs.shared, loose: r.pairs.loosened ? 1 : 0 }); }
+      const m = (f) => o.reduce((s, x) => s + f(x), 0) / o.length; if (!base.o) base.o = o;
+      const d = o.map((x, i) => x.any - base.o[i].any), md = d.reduce((s, x) => s + x, 0) / d.length, sd = Math.sqrt(d.reduce((s, x) => s + (x - md) ** 2, 0) / (d.length - 1) / d.length);
+      console.log(`  ${name.padEnd(46)}: any lineup in top slice ${(100 * m((x) => x.any)).toFixed(2)}% (vs default ${md >= 0 ? "+" : ""}${(100 * md).toFixed(2)} ± ${(100 * sd).toFixed(2)}) | any cash ${(100 * m((x) => x.anyCash)).toFixed(1)}% | avg lineup top slice ${(100 * m((x) => x.top)).toFixed(2)}% | projection ${m((x) => x.proj).toFixed(1)} | ceiling ${m((x) => x.p85).toFixed(1)} | pair: ${m((x) => x.sh).toFixed(1)} shared, score correlation ${m((x) => x.corr).toFixed(2)} | limits loosened in ${o.reduce((s, x) => s + x.loose, 0)} of ${o.length}`); } } })().catch((e) => { console.error("FAILED", e); process.exit(1); });

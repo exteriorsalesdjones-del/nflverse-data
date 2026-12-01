@@ -19,7 +19,7 @@ Rules for every run
 | 2 | Projections from sportsbook player props: method, and a test design using the feed's free history of finished games | method built Nov 29 (run 2); first grade Nov 30 (run 3, 50 players): market slightly closer, not settled |
 | 3 | Grade Week 12: projections vs results by position, floor/ceiling coverage, starters (when nflverse posts Week 12 stats) | done Nov 30 (run 3): 15 of 16 games graded, benchmark against DraftKings' season average, lineup builder replayed on 14 real slates. Repeats every week from the archive |
 | 4 | Ownership: what drives it, free ways to estimate it, and whether any free realized-ownership data exists | done Nov 30 (run 4): the free source of real ownership is DraftKings' own contest standings file, which only an entrant can download |
-| 5 | Lineup-to-lineup diversity: shared players vs correlation of simulated scores (Hunter, Vielma, Zaman) | partly done Nov 29 (run 1b): set-aware picking tested |
+| 5 | Lineup-to-lineup diversity: shared players vs correlation of simulated scores (Hunter, Vielma, Zaman) | done Nov 30 (run 5): a cap on score correlation beat the shared-player limits on multi-game slates and lost on single games |
 | 6 | Stacking rules: QB + 1 or 2 teammates, bring-backs; effect on our simulated ceilings and on real past weeks | simulated part done Nov 29 (run 1c); real past weeks still open |
 | 7 | The assumed field: opponent-lineup models (Haugh and Singal's Dirichlet model) without real ownership | partly done Nov 29 (run 1b): field rebuilt to a realistic spread. Run 4: its combined ownership of the real Week 12 winning lineup was 107% against a published 129%; it cannot put one player above about 40% and real chalk reached 65-71% |
 | 8 | Historical salaries for a real backtest: free archives, what this environment can reach, and archiving our own each week | our own archive built Nov 30 (all 18 Week 12 DraftKings slates kept); free archives still to look for |
@@ -58,6 +58,9 @@ Rules for every run
 | Change a goal's rule or the projection by position because of Week 12 | Run 3: the three goals did not separate on real results; Week 12's position gaps (QB, RB, TE) are within one week's noise and absent over 2026 Weeks 1-11 | **not now**: look again after Week 13 |
 | Read a DraftKings contest standings file: real ownership, the real spread of scores, the user's real finish | Run 4: the file exists and is free to any entrant for about 10 days; its layout is known from DraftKings' help pages and open-source readers, not yet from a real file | to build Thursday (#16); needs one real file to confirm the layout. Keep only percentages and score levels, never other entrants' names |
 | Let the assumed field pile onto an obvious play (above 40% on one player) | Run 4: real chalk reached 65-71% in Weeks 10-11; our field tops out near 31% | test more once real ownership is on hand; no change on anecdotes |
+| Multi-game slates: make the default diversity rule "two lineups' simulated scores correlate at most 0.65" in place of the fixed shared-player and exposure numbers (which stay as options) | Run 5: on 4 Week 12 slates x 2 plans, "at least one lineup in the top slice" rose in 8 of 8 cells (+0.5 to +1.4 points on about 14-24%) with cash coverage unchanged. Simulated slates and the assumed field only | test more, then build Thursday (#16): one more check on Week 13's main slate with Week 13 projections, and on sets of 2-4 lineups |
+| Single-game slates: the same correlation cap | Run 5: worse on 2 of 4 games (top slice -2.3 to -2.7 points, cash coverage -7 to -10), level on the other 2: lineups from one game move together by nature | **dropped** for single games |
+| Remove the limits altogether | Run 5: top slice up a little, cash coverage down about 1 to 2.5 points everywhere | **dropped** as a default (still available by raising both limits) |
 
 ---
 
@@ -430,3 +433,65 @@ Millionaire winner at 217.65 points; a review gives the nine players, $50,000 sp
 **Decision.** Adopt: build a reader for the contest standings file (queued for Thursday), keeping only ownership
 percentages and score levels. Test more: the assumed field's flatness, once a real file is on hand. Drop: importing
 projected ownership from a website (paywalled, and blocked from here). Nothing in the app changed in this run.
+
+---
+
+## Run 5 — Mon Nov 30 2026, 7:45 PM ET — how different should the lineups in a set be?
+Sources read through search summaries only.
+
+**The published method.** Hunter, Vielma and Zaman build entries one at a time: each is the best lineup whose score
+has at least a minimum spread and is at most so correlated with the entries already built. Their goal is the chance
+that at least one entry wins, and they show two strong but highly correlated entries can be worse than a slightly
+weaker, less correlated pair ([arXiv 1604.01455](https://arxiv.org/abs/1604.01455v3)). Haugh and Singal trade mean
+against variance with a similar greedy build ([slides](https://cfe.columbia.edu/sites/default/files/content/slides/How%20to%20Play%20Fantasy%20Sports%20Strategically%20(and%20Win).pdf)).
+Commercial tools use simpler levers: a minimum number of different players between lineups and a cap on each
+player's exposure ([Stokastic](https://www.stokastic.com/articles/dfs-strategy/dfs-diversification-strategy)). Our
+builder uses those two levers, plus picking each aggressive lineup for what it adds to the set.
+
+**Question.** Is "these two lineups' simulated scores may correlate at most X" a better rule than "they may share at
+most 6 of 9 players and one player may be in at most 4 of 5"?
+
+**Test.** A trial copy of the engine with the correlation cap added (nothing in the app changed). Real Week 12
+DraftKings salaries, the v2 projections made before the games, five lineups, 12 seeds, every number on 4,000 slates
+not used for building or choosing. "Top slice" = at least one of the five lands in the top 1% of the assumed field;
+"cash" = at least one beats its cash line.
+
+*Step 1, main slate, to find a threshold* (default limits: two lineups share 3.4 players and correlate 0.38):
+
+| Rule (5 aggressive) | Top slice | vs default | Cash | Shared / correlation |
+|---|---|---|---|---|
+| Default limits (6 of 9, 4 of 5) | 14.46% | | 85.5% | 3.4 / 0.38 |
+| No limits | 15.09% | +0.63 ± 0.11 | 84.9% | 4.5 / 0.49 |
+| Correlation at most 0.35 | 12.69% | -1.77 ± 0.29 | 87.6% | 2.1 / 0.23 |
+| Correlation at most 0.5 | 14.43% | -0.03 ± 0.26 | 87.3% | 3.4 / 0.37 |
+| Correlation at most 0.65 | 15.19% | +0.73 ± 0.12 | 85.8% | 4.3 / 0.47 |
+| Default limits + correlation at most 0.5 | 13.99% | -0.48 ± 0.24 | 86.6% | 2.9 / 0.34 |
+
+Forcing lineups far apart costs a lot (the weaker lineups it lets in do not pay for themselves). The 3 + 2 plan gave
+the same picture (0.65: +0.86 ± 0.13, cash level).
+
+*Step 2, confirmation on slates the 0.65 was not chosen on* (three settings fixed beforehand; change against the
+default, top slice / cash, in points):
+
+| Slate | No limits | Correlation at most 0.65 |
+|---|---|---|
+| Early Only, 6 games (5 aggressive; 3 + 2) | +0.3 / -1.3; +0.2 / -2.0 | +0.6 / +0.3; +0.5 / -1.1 |
+| Afternoon Only, 3 games | +1.8 / -1.2; +1.4 / -1.6 | +0.5 / +0.8; +1.4 / +0.8 |
+| Sun-Mon, 10 games | +0.5 / -0.3; +0.4 / -0.3 | +0.8 / +0.1; +0.6 / +0.1 |
+| Single game SEA @ SF | +0.2 / -1.7; +0.1 / -2.1 | **-2.7 / -9.6; -2.3 / -6.8** |
+| Single game NO @ CIN | +0.1 / -1.0; +0.4 / -1.7 | **-2.5 / -2.2; -2.3 / -2.0** |
+| Single game NE @ LAC | +0.3 / -1.7; +0.3 / -4.0 | +0.1 / -0.5; +0.7 / +2.8 |
+
+- **Multi-game slates:** the correlation cap raised the top-slice rate in all 8 cells (main slate included) and left
+  cash coverage where it was. Dropping the limits altogether also raised it, but always at a cost in cash coverage.
+- **Single games:** the cap is wrong there. Lineups from one game correlate 0.5 to 0.8 whatever you do, so a 0.65 cap
+  forces in clearly weaker lineups. The shared-player limit stays.
+- **On real Week 12 results** the three settings cannot be told apart (best of five 137 to 145 points on multi-game
+  slates under each): one week is far too little.
+
+**Limits of this evidence.** Simulated slates against our own assumed field, all from one week's projections, and
+three of the four multi-game slates share games. The gain is small (about 0.7 points on 14%). It is a better
+internal trade-off, not a demonstrated gain in real contests.
+
+**Decision.** Test more, then build Thursday if it holds: one more check on Week 13's main slate with Week 13
+projections (a slate and projections this was never tuned on) and on sets of two to four lineups. Single games: drop.
