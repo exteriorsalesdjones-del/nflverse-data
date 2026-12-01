@@ -20,7 +20,9 @@ export function setWeekMarket(m) { S.weekMarket = m === "2plus_td" ? "2plus_td" 
 /* The chance shown for a player. When the slate says the model + market blend is on (slate.blend, set by the refresh
    from its backtest and weekly live check) and the player's position is covered, it is the blend of the model's chance
    with the sportsbooks' implied chance: one price per book, fresh ones before kickoff; once the game has started, the
-   last prices from the 6 hours before kickoff, so the number doesn't drift back as prices age. Otherwise the model's. */
+   last prices from the 6 hours before kickoff, so the number doesn't drift back as prices age. Otherwise the model's.
+   When slate.blend.market_input is "fair" the market side is the exchanges' no-margin chance on those same feed rows
+   (FB.blendMarket); a player without one keeps the books' raw implied chance. */
 export function blendFor(c) {
   const b = S.slate && S.slate.blend; if (!b || !b.enabled || !(b.positions || []).includes(c.pos) || !(c.p > 0)) return null;
   const now = Date.now(); const g = S.gameById[c.game_id]; const board = boardFor(c, S.slate.week, "anytime_td"); if (!board) return null;
@@ -28,7 +30,8 @@ export function blendFor(c) {
   const use = board.books.filter((x) => { const t = Date.parse(x.captured_at); return started ? t < kick && kick - t <= 6 * 3600e3 : x.fresh; });
   if (!use.length) return null;
   const implied = use.map((x) => FB.americanToProb(x.american)); const avg = implied.reduce((a, v) => a + v, 0) / implied.length;
-  return { p: FB.blendChance(c.p, implied, b.model_weight), model: c.p, implied: avg, books: use.map((x) => x.book) };
+  const mk = FB.blendMarket(use, b.market_input);   // exchanges' no-margin chance when the live check switched to it
+  return { p: FB.blendChance(c.p, mk.implieds, b.model_weight), model: c.p, implied: avg, input: mk.input, fair: mk.fair, fair_n: mk.fair_n, books: use.map((x) => x.book) };
 }
 /* Uncertainty range (slate.range) around a player's anytime chance: around the model's own chance by default, or the
    shown (model + market) chance, which sits closer to the books, so its range is narrower by the blend's model weight. */

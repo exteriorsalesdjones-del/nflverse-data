@@ -101,7 +101,15 @@ BLEND = {
         "qb_note": "QBs keep the model's chance: on 44 QB rows the blend scored worse (-13.2), so they are excluded; that choice was made after seeing the test",
         "script": "research/improvements.py"
     },
-    "auto_off": "turned off by the refresh when the live check (grades.json blend_live) has 300+ player-games and the upper end of its 90% interval is below zero"
+    "auto_off": "turned off by the refresh when the live check of the market input in use (grades.json blend_live, or blend_fair_live once the exchange input is in use) has 300+ player-games and the upper end of its 90% interval is below zero",
+    # Market input: the books' raw implied chance (margin included) until the exchanges' no-margin chance (feed fair_p)
+    # proves better on the same player-games; then build_data.blend_setting() switches to it automatically, and back
+    # again if a later check stops passing. Rule mirrors the app's adoption rule (docs/RECAL_FAIR_NOV30.md).
+    "market_input": "raw",
+    "fair_switch": {"min_n": 300, "rule": "exchange input used when grades.json blend_fair_live.vs_raw has 300+ player-games, "
+                    "the whole 90% interval of (raw blend log loss - exchange blend log loss) above zero, and no position worse; "
+                    "a player with no exchange chance keeps the raw input",
+                    "research": "research/fair_blend.py"},
 }
 
 
@@ -112,6 +120,16 @@ BLEND = {
 RANGE = {"sd_logit": 0.36, "z": 1.28, "cover": 0.80,
          "basis": "how far the model's chance typically sits from the sportsbooks' chance for the same player (407 graded player-games); about 8 in 10 fall inside"}
 ABOVE_FAIR_PTS = 0.03   # the app's "Above fair" marker: model chance at least 3 points over the price's implied chance
+
+
+# Recalibration test (research/recalibration.py, Nov 30 2026): re-fitting the model's chances on earlier weeks, four ways,
+# each week fitted only on the weeks before it. None passed the adoption rule, so the chances are used as the model gives
+# them. Kept here so the Research tab can say so beside the calibration table.
+RECAL_CHECK = {"tested": "2026-11-30", "live_n": 616, "live_weeks": [10, 11, 12], "backtest_n": 2879,
+               "best": {"name": "one fit on all earlier weeks", "gain_x1000": 0.13, "ci90_x1000": [-0.39, 0.64], "worse": ["QB", "WR"]},
+               "backtest_gain_x1000": -1.58, "fit_today": {"intercept": 0.003, "slope": 1.022},
+               "verdict": "not adopted: no version beat the model's own chances; today's fit is almost exactly 'no change'",
+               "script": "research/recalibration.py"}
 
 
 # Historical flat-bet record (research/betting_record.py; workbook prices are private, so the result is kept here
@@ -257,6 +275,47 @@ def betting(mrows: list) -> dict | None:
                     "Price move = change in the book's implied chance from its first to its last pregame price (positive = the price shortened after it was first seen)."}
 
 
+def _game_ci(gain: np.ndarray, gid: np.ndarray, seed: int) -> list:
+    games = sorted(set(gid)); idx = {g: np.where(gid == g)[0] for g in games}
+    rng = np.random.default_rng(seed); bs = []
+    for _ in range(1000):
+        pick = np.concatenate([idx[games[i]] for i in rng.integers(0, len(games), len(games))]); bs.append(gain[pick].mean())
+    return [round(float(np.percentile(bs, 5)) * 1000, 2), round(float(np.percentile(bs, 95)) * 1000, 2)]
+
+
+def fair_vs_raw(mrows: list) -> dict | None:
+    """Paired check for switching the blend's market input: on the same player-games (blend positions, a pregame feed price
+    that carried the exchanges' no-margin chance), log loss of today's blend (raw implied) minus the blend with the
+    exchange chance. Positive = exchange input better. 90% interval from resampling games. Used by
+    build_data.blend_setting() with BLEND["fair_switch"]."""
+    cfg = BLEND; pos = _positions()
+    if not pos:
+        return None
+    w = float(cfg.get("model_weight", 0.5)); keep = set(cfg.get("positions", []))
+    rows = [r for r in mrows if pos.get(r["pid"]) in keep and 0 < r["p"] < 1 and r.get("imp") is not None and 0 < r["imp"] < 1
+            and r.get("fair") is not None and 0 < r["fair"] < 1]
+    if not rows:
+        return None
+    lg = lambda p: float(np.log(min(0.999, max(0.001, p)) / (1 - min(0.999, max(0.001, p)))))
+    one = lambda p, y: -(y * np.log(min(1 - 1e-6, max(1e-6, p))) + (1 - y) * np.log(1 - min(1 - 1e-6, max(1e-6, p))))
+    bl = lambda r, k: 1 / (1 + np.exp(-(w * lg(r["p"]) + (1 - w) * lg(r[k]))))
+    gain = np.array([one(bl(r, "imp"), r["y"]) - one(bl(r, "fair"), r["y"]) for r in rows])
+    by = {}
+    for r, g in zip(rows, gain):
+        by.setdefault(pos[r["pid"]], []).append(g)
+    return {"n": len(rows), "games": len({r["game_id"] for r in rows}), "weeks": sorted({r["week"] for r in rows}),
+            "gain_x1000": round(float(gain.mean()) * 1000, 2), "ci90_x1000": _game_ci(gain, np.array([r["game_id"] for r in rows]), 23),
+            "by_pos_x1000": {k: round(float(np.mean(v)) * 1000, 2) for k, v in sorted(by.items())},
+            "note": "today's blend (books' raw implied chance) minus the blend with the exchanges' no-margin chance, log loss x1000 on the same player-games (positive = exchange input better)"}
+
+
+def fair_switch_passes(vs: dict | None) -> bool:
+    """BLEND["fair_switch"] rule on a fair_vs_raw() result."""
+    if not vs or not vs.get("ci90_x1000") or not vs.get("by_pos_x1000"):
+        return False
+    return (vs.get("n") or 0) >= BLEND["fair_switch"]["min_n"] and vs["ci90_x1000"][0] > 0 and min(vs["by_pos_x1000"].values()) >= 0
+
+
 def blend_live(mrows: list, key: str = "imp") -> dict | None:
     """Live check of the model + market blend (BLEND above) on player-games that had a price before kickoff:
     log-loss gain of the blend over the saved pregame model chance, with a 90% interval from resampling games.
@@ -359,16 +418,17 @@ def main(lines_dir: str | None = None) -> dict:
                       "best": max(a for t, a in latest.values()), "fair": fair[1] if fair else None,
                       "move_pts": float(np.mean(moves)) if moves else None})
     out["betting_backtest"] = BETTING_BACKTEST
+    out["recal_check"] = RECAL_CHECK
     if mrows:
         bl = blend_live(mrows)
         if bl:
             out["blend_live"] = bl
-        # same blend with the exchanges' no-margin chance as the market input: a side-by-side trial, not in use.
-        # Two-sided exchange prices only exist from the Nov 2026 feed onward, so this fills in week by week.
+        # same blend with the exchanges' no-margin chance as the market input, and the paired check (vs_raw) that decides
+        # whether the app uses it (BLEND["fair_switch"]). Two-sided exchange prices only exist from the Nov 2026 feed onward.
         bf = blend_live([r for r in mrows if r.get("fair") is not None], "fair")
         if bf:
             same = blend_live([r for r in mrows if r.get("fair") is not None]) or {}
-            out["blend_fair_live"] = {**bf, "raw_blend_same_rows_x1000": same.get("gain_x1000"),
+            out["blend_fair_live"] = {**bf, "raw_blend_same_rows_x1000": same.get("gain_x1000"), "vs_raw": fair_vs_raw(mrows),
                                       "note": "blend using the exchanges' no-margin chance minus model, log loss x1000 (positive = better than the model); raw_blend_same_rows = today's blend on the same player-games"}
         bet = betting(mrows)
         if bet:

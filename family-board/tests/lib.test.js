@@ -222,6 +222,18 @@ test("only full-game anytime and 2+ markets are comparable", () => {
   assert.ok(FB.blendChance(0.3, [0.4, 0.5]) > 0.3 && FB.blendChance(0.3, [0.4, 0.5]) < 0.45);
   assert.strictEqual(FB.blendChance(0.3, []), 0.3); assert.strictEqual(FB.blendChance(0.3, [NaN, 0, 1]), 0.3); assert.strictEqual(FB.blendChance(0.3, null), 0.3);
   assert.ok(close(FB.blendChance(0.2, [0.5], 1), 0.2) && close(FB.blendChance(0.2, [0.5], 0), 0.5));
+  // market input: "fair" takes the newest exchange no-margin chance on the books in use; no fair_p or "raw" -> raw implied per book
+  const bk = [{ book: "FanDuel", american: 150, captured_at: "2026-11-29T17:00:00Z", fair_p: 0.33, fair_n: 2 },
+              { book: "DraftKings", american: 170, captured_at: "2026-11-29T18:00:00Z", fair_p: 0.35, fair_n: 3 }];
+  const mf = FB.blendMarket(bk, "fair");
+  assert.deepStrictEqual([mf.input, mf.implieds, mf.fair, mf.fair_n], ["fair", [0.35], 0.35, 3]);
+  const mr = FB.blendMarket(bk, "raw");
+  assert.strictEqual(mr.input, "raw"); assert.ok(close(mr.implieds[0], 0.4) && close(mr.implieds[1], 100 / 270));
+  const mn = FB.blendMarket([{ book: "FanDuel", american: 150, captured_at: "2026-11-29T17:00:00Z" }], "fair");
+  assert.strictEqual(mn.input, "raw"); assert.ok(close(mn.implieds[0], 0.4));
+  assert.strictEqual(FB.blendMarket([{ book: "X", american: 150, fair_p: 1 }], "fair").input, "raw");   // invalid chance ignored
+  assert.deepStrictEqual(FB.blendMarket(null, "fair").implieds, []);
+  assert.ok(close(FB.blendChance(0.2, mf.implieds), 1 / (1 + Math.exp(-(0.5 * Math.log(0.25) + 0.5 * Math.log(0.35 / 0.65))))));
   // rankings: the headline chance can include the price, but value is judged on the model's own chance
   const rk = FB.weeklyRankings([{ key: "a", name: "A", chance: 0.30, valueChance: 0.20, prices: [{ american: 300, book: "FD", captured_at: new Date(Date.now() - 6e5).toISOString() }] }], Date.now());
   assert.strictEqual(rk.value.length, 0); assert.strictEqual(rk.chance[0].chance, 0.30);

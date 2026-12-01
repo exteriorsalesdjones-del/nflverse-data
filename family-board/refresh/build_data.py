@@ -711,7 +711,7 @@ def build_slate(pbp, games, injuries, players, games_out, pfr, validation):
             "referees": referee_index_safe(),
             "weather_fetched_at": wx.get("fetched_at") if wx_games else None, "windy_mph": wx.get("windy_mph", 15), "wind_study": wind_study,
             "games": out_games,
-            "missing": ["sportsbook prices (PropLine key not configured; manual import available to admins)",
+            "missing": [x for x in [price_feed_status()["missing"]] if x] + [
                         "confirmed inactives (published about 90 minutes before kickoff; not yet in nflverse injuries)",
                         "individual defender matchups (no public coverage-assignment data)"]}
 
@@ -866,7 +866,9 @@ def add_projected_totals(slate: dict, pbp: pd.DataFrame, games: pd.DataFrame) ->
 
 def blend_setting() -> dict:
     """Model + market blend for the headline chance: on per grade.BLEND (the backtest result), and switched off
-    automatically when the live check from the previous run's grades.json says it is doing worse than the model."""
+    automatically when the live check from the previous run's grades.json says it is doing worse than the model.
+    Market input: the books' raw implied chance, or the exchanges' no-margin chance once grades.json
+    blend_fair_live.vs_raw passes grade.BLEND["fair_switch"] (and back to raw if a later check stops passing)."""
     try:
         import grade
         cfg = grade.BLEND
@@ -875,14 +877,42 @@ def blend_setting() -> dict:
     out = {k: cfg[k] for k in ("enabled", "model_weight", "positions") if k in cfg}
     out["evidence"] = {k: cfg.get("evidence", {}).get(k) for k in ("test", "n", "log_loss_model", "log_loss_blend", "gain_x1000", "ci90_x1000")}
     try:
-        live = json.loads((OUT / "grades.json").read_text()).get("blend_live") or {}
+        gr = json.loads((OUT / "grades.json").read_text())
     except (OSError, ValueError):
-        live = {}
+        gr = {}
+    raw_live = gr.get("blend_live") or {}; fair_live = gr.get("blend_fair_live") or {}
+    # market input: the exchanges' no-margin chance once the paired live check passes (grade.BLEND["fair_switch"])
+    vs = fair_live.get("vs_raw")
+    use_fair = cfg.get("market_input") == "fair" or grade.fair_switch_passes(vs)
+    out["market_input"] = "fair" if use_fair else "raw"
+    out["fair_check"] = {k: vs.get(k) for k in ("n", "gain_x1000", "ci90_x1000", "by_pos_x1000")} if vs else None
+    if use_fair:
+        out["input_why"] = (f"exchange input: on {vs['n']} live player-games it beat the books' raw price in the blend" if vs and grade.fair_switch_passes(vs)
+                            else "exchange input set in grade.BLEND")
+    live = fair_live if use_fair else raw_live   # the auto-off check follows the input actually in use
     out["live"] = {k: live.get(k) for k in ("n", "gain_x1000", "ci90_x1000")} if live else None
     if live and (live.get("n") or 0) >= 300 and live.get("ci90_x1000") and live["ci90_x1000"][1] < 0:
         out["enabled"] = False; out["why"] = f"switched off: on {live['n']} live player-games the blend scored worse than the model"
         HEALTH["problems"].append("Model + market blend switched off by the live check (it scored worse than the model alone).")
     return out
+
+
+def price_feed_status(out_dir: Path | None = None) -> dict:
+    """Where sportsbook prices come from, for meta.json and slate.json. The OddsPapi feed (refresh/odds_feed.py ->
+    odds_feed.json) is the source when its last pull worked; members' uploads always remain available to admins."""
+    try:
+        f = json.loads(((out_dir or OUT) / "odds_feed.json").read_text())
+    except (OSError, ValueError):
+        f = None
+    if f and f.get("ok") and f.get("rows"):
+        books = "/".join(f.get("books") or []) or "sportsbooks"
+        return {"connected": True,
+                "source": {"name": f"OddsPapi sportsbook feed ({books})", "fields": "anytime TD prices, game lines, and the exchanges' no-margin chance; pulled on a schedule",
+                           "through_week": f.get("week"), "pulled_at": f.get("pulled_at")},
+                "not_connected": None, "missing": None}
+    why = "last pull failed; members' uploads still work" if f else "not set up; members' uploads still work"
+    return {"connected": False, "source": None, "not_connected": f"sportsbook price feed ({why})",
+            "missing": f"sportsbook prices from the feed ({why})"}
 
 
 def save_predictions(slate: dict, games_out: list) -> int:
@@ -958,9 +988,9 @@ def main() -> int:
             {"name": "nflverse weekly player stats 2026", "fields": "Last Game Usage: targets, rushing attempts, pass attempts (each checked against play-by-play)"},
             {"name": "nflverse snap counts 2026", "fields": "who played (settling picks, Last Game Usage)", "through_week": int(snaps.week.max()) if len(snaps) else None},
             {"name": "National Weather Service hourly forecast (US) and Open-Meteo (international, fallback)", "fields": "kickoff wind, temperature, rain chance; outdoor 15+ mph flagged", "through_week": slate.get("week") if slate.get("weather_fetched_at") else None},
-        ],
+        ] + [x for x in [price_feed_status()["source"]] if x],
         "not_connected": ["NFL.com official game books (blocked from this refresh environment; reconciliation uses official final scores instead)",
-                          "film (NFL+ / NFL Pro) and paid charting (PFF)", "sportsbook prices (PropLine key not configured)"],
+                          "film (NFL+ / NFL Pro) and paid charting (PFF)"] + [x for x in [price_feed_status()["not_connected"]] if x],
     }
     # who took at least one snap in each game (offense, defense or special teams), for settling picks
     pmap = players.dropna(subset=["pfr_id"]).drop_duplicates("pfr_id").set_index("pfr_id")["gsis_id"]

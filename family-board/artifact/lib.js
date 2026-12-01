@@ -390,6 +390,19 @@
     var imp = ps.reduce(function (a, b) { return a + b; }, 0) / ps.length;
     return 1 / (1 + Math.exp(-(w * lg(pModel) + (1 - w) * lg(imp))));
   }
+  /* Market input for the blend. books = the bookBoard entries in use (one per book). mode "fair" (slate.blend.market_input)
+     uses the exchanges' no-margin chance carried on the feed's rows (fair_p, the newest one), which beat the books' raw
+     price in the live check; a player with no exchange chance, or mode "raw", uses each book's raw implied chance (margin
+     included). Returns {implieds, input: "fair"|"raw", fair, fair_n}. */
+  function blendMarket(books, mode) {
+    var bs = books || [];
+    if (mode === "fair") {
+      var f = bs.filter(function (x) { return typeof x.fair_p === "number" && x.fair_p > 0 && x.fair_p < 1; })
+        .sort(function (a, b) { return (Date.parse(b.captured_at) || 0) - (Date.parse(a.captured_at) || 0); })[0];
+      if (f) return { implieds: [f.fair_p], input: "fair", fair: f.fair_p, fair_n: f.fair_n || 1 };
+    }
+    return { implieds: bs.map(function (x) { return americanToProb(x.american); }), input: "raw", fair: null, fair_n: 0 };
+  }
   /* ---------- game lines (Lines tab) ---------- */
   /* Win chances from a two-sided moneyline with the book's margin removed: each side's implied chance divided by the
      two sides' total. Both sides are posted, so this is a true no-margin number (unlike a one-sided TD price). */
@@ -677,7 +690,7 @@
     return { rows: rs, summary: summary, weeks: weeks, cumulative: cumulative, categories: categories, touchdowns: touchdowns, calibration: calibration, extremes: extremes, weekRuns: runs, smallN: SMALL_N };
   }
 
-  var api = { dashboard: dashboard, prepareRows: prepareRows, snapshotEligibility: snapshotEligibility, PRICE_FRESH_MIN: PRICE_FRESH_MIN, parseObserved: parseObserved, parseAmerican: parseAmerican, normMarket: normMarket, parseLines: parseLines, lineProblem: lineProblem, bestPrice: bestPrice, bookBoard: bookBoard, lineMoves: lineMoves, p2plus: p2plus, weeklyRankings: weeklyRankings, blendChance: blendChance, gamePickKey: gamePickKey, gamePickOffers: gamePickOffers, gradeGamePick: gradeGamePick, gamePickValid: gamePickValid, gamePickRecord: gamePickRecord, noVig: noVig, betValue: betValue, isValue: isValue, lineCosts: lineCosts, valueSummary: valueSummary, lineSummary: lineSummary, bestLines: bestLines, gradeLine: gradeLine, teamRecords: teamRecords, bestEligiblePrice: bestEligiblePrice, aboveFair: aboveFair, ABOVE_FAIR_PTS: ABOVE_FAIR_PTS, BIG_MOVE_PTS: BIG_MOVE_PTS, etToUtcMs: etToUtcMs, fmtEt: fmtEt, isLocked: isLocked, pickKey: pickKey, validatePick: validatePick,
+  var api = { dashboard: dashboard, prepareRows: prepareRows, snapshotEligibility: snapshotEligibility, PRICE_FRESH_MIN: PRICE_FRESH_MIN, parseObserved: parseObserved, parseAmerican: parseAmerican, normMarket: normMarket, parseLines: parseLines, lineProblem: lineProblem, bestPrice: bestPrice, bookBoard: bookBoard, lineMoves: lineMoves, p2plus: p2plus, weeklyRankings: weeklyRankings, blendChance: blendChance, blendMarket: blendMarket, gamePickKey: gamePickKey, gamePickOffers: gamePickOffers, gradeGamePick: gradeGamePick, gamePickValid: gamePickValid, gamePickRecord: gamePickRecord, noVig: noVig, betValue: betValue, isValue: isValue, lineCosts: lineCosts, valueSummary: valueSummary, lineSummary: lineSummary, bestLines: bestLines, gradeLine: gradeLine, teamRecords: teamRecords, bestEligiblePrice: bestEligiblePrice, aboveFair: aboveFair, ABOVE_FAIR_PTS: ABOVE_FAIR_PTS, BIG_MOVE_PTS: BIG_MOVE_PTS, etToUtcMs: etToUtcMs, fmtEt: fmtEt, isLocked: isLocked, pickKey: pickKey, validatePick: validatePick,
     americanToProb: americanToProb, americanToDecimal: americanToDecimal, probToAmerican: probToAmerican, edge: edge,
     priceFresh: priceFresh, modelValidated: modelValidated, settle: settle, suggestSlate: suggestSlate, csv: csv,
     normName: normName, normTeam: normTeam, matchOdds: matchOdds, parlayLocked: parlayLocked, settleParlay: settleParlay, parlayChance: parlayChance, chanceRange: chanceRange };
