@@ -46,12 +46,12 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | 6 | Stacking rules: QB + 1 or 2 teammates, bring-backs; effect on our simulated ceilings and on real past weeks | simulated part done Nov 29 (run 1c); real past weeks still open |
 | 7 | The assumed field: opponent-lineup models (Haugh and Singal's Dirichlet model) without real ownership | partly done Nov 29 (run 1b): field rebuilt to a realistic spread. Run 4: its combined ownership of the real Week 12 winning lineup was 107% against a published 129%; it cannot put one player above about 40% and real chalk reached 65-71% |
 | 8 | Historical salaries for a real backtest: free archives, what this environment can reach, and archiving our own each week | our own archive built Nov 30 (all 18 Week 12 DraftKings slates kept); free archives still to look for |
-| 9 | Small sets (1-5 lineups): single-entry, 3-max and 5-max strategy vs mass multi-entry | |
+| 9 | Small sets (1-5 lineups): single-entry, 3-max and 5-max strategy vs mass multi-entry | done Dec 2 (run 9): each added lineup is worth about the same as the one before; the limits only matter at five lineups; for one lineup the highest projection is as good as the tournament pick |
 | 10 | Showdown / single game: captain choice, duplication, kickers and defenses | |
 | 11 | Defense and kicker projections: what predicts them (our kicker model has no skill) | |
-| 12 | Quarterbacks and injuries: starter detection, backups stepping in, late-week news | |
+| 12 | Quarterbacks and injuries: starter detection, backups stepping in, late-week news | open. Start from run 9's by-product: in Week 12 the app projected Drew Lock as Seattle's quarterback (Sam Darnold played and had no projection) and gave 10.4 points to a Seattle running back who recorded nothing; the builder used that back in 10 of 15 afternoon-slate lineups |
 | 13 | Late swap strategy and the FLEX spot | |
-| 14 | Contest selection: rake, field size, payout shape, bankroll for a small player | |
+| 14 | Contest selection: rake, field size, payout shape, bankroll for a small player | built Dec 2 by the owner's other chat (contest finder on the DFS tab: fee bands, house cut, payout shape); not researched or tested in these runs |
 | 15 | Outcome curves: are our floors/ceilings right for stacks (lineup level), not just players | |
 | 16 | Thursday: implement the queued changes that passed their tests | |
 | 17 | Friday: re-test everything, freeze, prepare the publish list | |
@@ -81,7 +81,7 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | Change a goal's rule or the projection by position because of Week 12 | Run 3: the three goals did not separate on real results; Week 12's position gaps (QB, RB, TE) are within one week's noise and absent over 2026 Weeks 1-11 | **not now**: look again after Week 13 |
 | Read a DraftKings contest standings file: real ownership, the real spread of scores, the user's real finish | Run 4: the file exists and is free to any entrant for about 10 days; its layout is known from DraftKings' help pages and open-source readers, not yet from a real file | to build Thursday (#16); needs one real file to confirm the layout. Keep only percentages and score levels, never other entrants' names |
 | Let the assumed field pile onto an obvious play (above 40% on one player) | Run 4: real chalk reached 65-71% in Weeks 10-11; our field tops out near 31% | test more once real ownership is on hand; no change on anecdotes |
-| Multi-game slates: make the default diversity rule "two lineups' simulated scores correlate at most 0.65" in place of the fixed shared-player and exposure numbers (which stay as options) | Run 5: on 4 Week 12 slates x 2 plans, "at least one lineup in the top slice" rose in 8 of 8 cells (+0.5 to +1.4 points on about 14-24%) with cash coverage unchanged. Simulated slates and the assumed field only | test more, then build Thursday (#16): one more check on Week 13's main slate with Week 13 projections, and on sets of 2-4 lineups |
+| Multi-game slates, sets of five: replace the rule "no player in all five lineups" with "two lineups' simulated scores correlate at most 0.65" (the fixed numbers stay as options) | Run 5: on 4 Week 12 slates x 2 plans, "at least one lineup in the top slice" rose in 8 of 8 cells (+0.5 to +1.4 points on about 14-24%). Run 9, Week 13 (new slates and projections): ahead in 4 of 4 cells but by less (+0.05 to +0.44), clearly in 1; cash coverage level on average over the 12 cells (+0.1, from -1.1 to +0.8). With 2 to 4 lineups it did nothing on large slates and lost on small ones (-1.08 ± 0.24 on a 3-game slate), because the app has no exposure rule to replace there. Simulated slates and the assumed field only; real Week 12 points showed no difference either way | **adopt for sets of five on multi-game slates only, build Thursday (#16).** A small gain (about half a point of chance), not shown on real results. Sets of 2 to 4: no change |
 | Single-game slates: the same correlation cap | Run 5: worse on 2 of 4 games (top slice -2.3 to -2.7 points, cash coverage -7 to -10), level on the other 2: lineups from one game move together by nature | **dropped** for single games |
 | Remove the limits altogether | Run 5: top slice up a little, cash coverage down about 1 to 2.5 points everywhere | **dropped** as a default (still available by raising both limits) |
 | Game-script builds (owner's item A): pick a script per game; lineups built from projections multiplied by the measured lift for each role under that script; each lineup labeled | Run 6: lifts are large and stable (2021-2026, and 2026 alone). On 11 real single games a set spread over four scripts had the higher best lineup in 8, by 1 point on average: not separable from chance | **adopt, build Thursday (#16)**: run 7's larger test passed. Captain inside a script lineup by script-adjusted projection (ceiling was no better). Re-test with the app's own builder on real slates after building |
@@ -90,6 +90,7 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | Single-game slates: no defense beside the opposing quarterback at captain (owner's item B) | Run 7, 431 such lineups: without that defense -1.4 ± 0.58 real points, near-best 18.3% against 20.4% | **not a default.** Build Thursday as a switch that is off unless the owner turns it on |
 | Single-game slates: captain chosen by ceiling instead of projection (owner's item B) | Run 7, 1,538 games: lineup -1.31 ± 0.28 real points, near-best 25.9% against 27.5% (the ceiling captain is the game's top scorer a little more often, 23% against 20%) | **dropped** |
 | Learning loop (owner's item C): record winning lineups; weekly replay of the settings on every archived slate; propose a change only when 5 of the last 6 weeks agree and the pooled range is above zero; the owner applies it | Run 8, replayed over 102 past weeks: that rule proposed the truly good big change 90% of the time and the two truly bad ones 0%. "3 of the last 4 weeks" proposed a bad one 17% of the time. Judging from one contest a week, or from what winners looked like, did not work | **adopt, build Thursday (#16)** |
+| One lineup (single entry): pick it by its chance of a top finish instead of by projection | Run 9, 6 slates: the tournament pick against the highest-projection lineup, chance of the top 1%: -0.29, +0.09, +0.07, +0.13, -0.11, -0.13 points (each ± about 0.14); the "balanced" pick -0.18 on average | **no change.** For one lineup the highest projection is as good as anything the builder finds. Not claimed as a gain |
 
 ---
 
@@ -727,3 +728,100 @@ and had no defense against a quarterback captain.
 
 **Decision.** Adopt this design. Open for Thursday: where the weekly replay runs (in the page on request, or in
 the refresh), since it needs the archive file the page does not load today.
+
+---
+
+## Run 9 — Wed Dec 2 2026, 7:45 AM ET — small sets, and the Week 13 check of the score-correlation cap
+Sources read through search summaries only. The owner's items A, B and C are decided, so this run took agenda item 9
+and the check that run 5 left open.
+
+**What is written about small sets.**
+- In single-entry and 3-max contests every entrant is limited, so ownership crowds onto fewer players, and one
+  popular high-projection lineup "is your entire tournament" instead of one hedge among 150
+  ([Stokastic](https://www.stokastic.com/articles/nfl-dfs/single-entry-gpp-strategy-nfl),
+  [FantasyPros](https://www.fantasypros.com/2017/02/single-vs-multi-entry-dfs-strategy/)).
+- With a handful of lineups the usual advice is a core of players kept across lineups with the other spots changed,
+  and never the same lineup twice
+  ([FantasyPros](https://www.fantasypros.com/2020/06/should-you-enter-identical-lineups-in-a-multi-lineup-contest-fantasy-basketball),
+  [RotoWire](https://www.rotowire.com/football/article/dfs-strategy-lineup-value-stacking-diversification-96335)).
+  No source gave a number for how many players to share.
+- The academic version: your own entries compete with one another, so each new entry should be the one that adds most
+  to the set ([Haugh and Singal](https://papers.ssrn.com/abstract=3393127)); or cap each new entry's correlation with
+  the ones already built ([Hunter, Vielma and Zaman](https://arxiv.org/pdf/1604.01455)). Our builder already picks
+  each lineup by what it adds to the set (live since Version 163).
+
+**Questions.** (1) Does the 0.65 score-correlation cap from run 5 hold up on Week 13's slates, which it was not chosen
+on? (2) Does anything change for sets of 2, 3 or 4 lineups? (3) With one lineup, which should it be?
+
+**Tests** (`research/experiments/small_sets.js`, `which_limit.js`, `single_entry.js`; 12 seeds each; every number is
+judged on simulated slates not used to build or choose the lineups; "top" is the chance that at least one lineup lands
+in the top 1% of the app's assumed field; "cash" the chance that at least one is paid).
+
+*1. Week 13, five lineups, three settings fixed in advance (change against the default limits):*
+
+| Slate | Plan | Default: top / cash | No limits: top, cash | Correlation cap 0.65: top, cash |
+|---|---|---|---|---|
+| Main (11 games) | 5 aggressive | 13.60% / 83.0% | +0.02 ± 0.09, -0.0 | **+0.15 ± 0.20**, +0.3 |
+| Main (11 games) | 3 aggressive + 2 balanced | 13.28% / 82.5% | -0.13 ± 0.25, -1.5 | **+0.05 ± 0.26**, -0.7 |
+| Thu-Mon (14 games) | 5 aggressive | 15.33% / 84.4% | +0.49 ± 0.19, -0.5 | **+0.44 ± 0.17**, +0.3 |
+| Thu-Mon (14 games) | 3 aggressive + 2 balanced | 15.48% / 84.5% | +0.25 ± 0.17, -2.1 | **+0.17 ± 0.16**, -0.4 |
+
+- The cap was ahead in 4 of 4 and clearly ahead in 1. The gain is smaller than in Week 12 (+0.5 to +1.4). On the main
+  slate, the one named in advance, there was no measurable difference.
+- Over all 12 cells so far (Week 12 and 13) it was ahead in 12, by 0.57 points on average, with cash level on average (+0.1, from -1.1 to +0.8).
+  Over the 10 cells it was not chosen on: 10 of 10, +0.53.
+- Why it helps at all: at five lineups one default limit binds, "no player in all five lineups". Lifting only that
+  limit gave 15.91% top / 83.8% cash on Thu-Mon; lifting only the shared-player limit changed nothing (15.24% / 84.4%).
+  Removing the exposure rule raises the top chance and costs cash coverage; the cap gets most of the first without
+  the second.
+
+*2. Sets of 2, 3 and 4 lineups* (the cap's change in "top"):
+
+| Slate | 2 lineups | 3 lineups | 4 lineups |
+|---|---|---|---|
+| Week 13 Main (11 games) | 0.00 | +0.08 ± 0.08 | +0.09 ± 0.08 |
+| Week 13 Thu-Mon (14 games) | 0.00 | -0.31 ± 0.18 | -0.13 ± 0.11 |
+| Week 12 Main (9 games) | | +0.17 ± 0.18 | |
+| Week 12 Early Only (6 games) | | +0.11 ± 0.07 | |
+| Week 12 Sun-Mon (11 games) | | +0.02 ± 0.11 | |
+| Week 12 Afternoon Only (3 games) | | **-1.08 ± 0.24** | |
+
+- With 2 to 4 lineups the default limits never bind (the app's exposure rule only exists at five), so "no limits" and
+  the default built the same lineups in every run. The cap then has nothing to replace: it did nothing on large slates
+  and cost a point on the 3-game slate.
+- How much each lineup adds (Week 13, default; Main / Thu-Mon): one lineup 3.4% / 4.7%; two 6.3% / 7.9%; three 9.0% /
+  11.0%; four 11.3% / 13.7%; five 13.6% / 15.3%. Each added lineup is worth nearly as much as the one before, and five
+  reach 83 to 84% of the plain sum of their separate chances. These are chances against the app's assumed field,
+  which run 4 showed is more spread out than a real one. They are not chances in a real contest.
+- Mixing styles (3 aggressive + 2 balanced against 5 aggressive) made no reliable difference to top or cash.
+
+*3. One lineup: the builder's tournament pick against the highest-projection lineup* (chance of the top 1%):
+
+| Slate | Tournament pick | Highest projection | Difference | "Balanced" pick, difference |
+|---|---|---|---|---|
+| Week 13 Main | 3.39% | 3.68% | -0.29 ± 0.13 | -0.46 ± 0.17 |
+| Week 13 Thu-Mon | 4.69% | 4.60% | +0.09 ± 0.14 | -0.55 ± 0.20 |
+| Week 12 Main | 4.24% | 4.17% | +0.07 ± 0.16 | +0.02 ± 0.15 |
+| Week 12 Early Only | 4.07% | 3.94% | +0.13 ± 0.13 | +0.22 ± 0.12 |
+| Week 12 Sun-Mon | 3.57% | 3.68% | -0.11 ± 0.14 | +0.35 ± 0.10 |
+| Week 12 Afternoon Only | 8.43% | 8.55% | -0.13 ± 0.14 | -0.68 ± 0.29 |
+
+- No difference (average -0.04). For a single entry the highest-projection lineup is as good as anything the builder
+  finds. The published warning about single-entry contests is that this lineup is also the most copied; the app cannot
+  see that without real ownership (run 4), so it cannot test it.
+
+*4. Real Week 12 points* (same lineups, graded): for five lineups the cap's best lineup scored +0.7 real points on
+average over 8 cells, each within ± 2 to 6. One week cannot show a half-point difference in chance. No evidence either
+way.
+
+**By-product for item 12.** On the Week 12 afternoon slate the builder used Emanuel Wilson (Seattle running back,
+projected 10.4) in 10 of 15 lineups and he recorded no statistics. The app also projected Drew Lock as Seattle's
+quarterback at 15.2; Sam Darnold played (17.0 points) and had no projection. Wrong starters cost more than any setting
+tested here.
+
+**Decision.**
+- Score-correlation cap: build Thursday for **sets of five on multi-game slates only**, in place of "no player in all
+  five". It is a small gain (about half a point of chance, 12 of 12 cells), seen only on simulated slates. Sets of 2 to
+  4 and single games stay as they are.
+- One lineup: no change.
+- Next: item 12 (quarterbacks and injuries), starting from the Seattle miss.
