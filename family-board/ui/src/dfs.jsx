@@ -16,8 +16,13 @@ const stamp = (iso) => (iso ? FB.fmtEt(Date.parse(iso), { month: "short", day: "
 const SITE = { dk: "DraftKings", fd: "FanDuel" };
 const KINDS = [["tournament", "Tournament (top-heavy prizes)"], ["double_up", "Double-up"], ["fifty_fifty", "50/50"], ["h2h", "Head-to-head"], ["winner_take_all", "Winner takes all"]];
 const TYPE = { aggressive: ["Aggressive", "secondary"], balanced: ["Balanced", "primary"], ceiling: ["Highest ceiling", "warning"] };
-const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, result: null, entries: null, doc: null, over: {} };   // kept while you move between tabs
+export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, ctype: "all", csort: "fit", roomOnly: false };   // kept while you move between tabs
 const tick = () => new Promise((r) => setTimeout(r, 0));
+// entry fee ranges for the contest finder: [label, lowest fee, highest fee] (null = no limit)
+const FEES = [["Any fee", null, null], ["$5 or less", null, 5], ["$6 to $25", 5.01, 25], ["$26 to $100", 25.01, 100], ["$101 to $500", 100.01, 500], ["Over $500", 500.01, null]];
+const KIND_SHORT = { tournament: "Tournament", double_up: "Double-up", fifty_fifty: "50/50", h2h: "Head-to-head", winner_take_all: "Winner takes all" };
+const fromDk = (c) => ({ siteId: String(c.id), name: c.name, fee: c.fee, field: c.field, maxPerUser: c.max_per_user, kind: c.kind, source: "DraftKings lobby list", prizes: c.prizes,
+  have: U.entries ? U.entries.entries.filter((x) => x.contestId === String(c.id)).length : 0 });
 const readFile = (f) => f.text();
 
 function Sec({ id, title, sub, children, action }) {
@@ -38,7 +43,7 @@ const FileButton = ({ label, onText, accept = ".csv,.txt,text/csv,text/plain", t
 const Est = ({ children }) => <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{children}</Typography>;
 
 /* the imported DraftKings slate rows -> the same shape an uploaded file gives */
-function slateFromDk(sl, at) {
+export function slateFromDk(sl, at) {
   const q = (v) => `"${String(v).replace(/"/g, '""')}"`;
   const text = ["Position,Name + ID,Name,ID,Roster Position,Salary,Game Info,TeamAbbrev,AvgPointsPerGame,Status"].concat(sl.players.map((r) => [r[2], q(`${r[1]} (${r[0]})`), q(r[1]), r[0], r[3], r[4], q(r[6]), r[5], r[8], r[7]].join(","))).join("\n");
   return { ...DFS.readSalaryFile(text), label: sl.label, slateId: sl.id, source: "DraftKings website (automatic)", at };
@@ -58,11 +63,19 @@ export function DfsView() {
   const doc = U.doc || { contests: {}, lineups: [] };
   const persist = async (next) => { U.doc = next; re(); return saveDfsDoc("dfs", next); };
 
+  // (hooks stay above the loading return below)
+  const dkList = useMemo(() => (slate && slate.slateId && dk ? (dk.contests || []).filter((c) => c.slate === slate.slateId) : []), [slate, dk]);
+  const fits = useMemo(() => { if (!U.result || !U.result.report || !slate || U.result.slateKey !== slate.key || !dkList.length) return null;
+    const have = U.entries ? U.entries.entries.reduce((m, e) => { m[e.contestId] = (m[e.contestId] || 0) + 1; return m; }, {}) : {};
+    return DFS.contestFit(U.result, dkList, { have }); }, [U.result, dkList, U.entries]);
+
   if (proj === undefined) return <Box sx={{ p: 2, color: "text.secondary" }}>Loading DFS data…</Box>;
   const model = (proj && proj.model) || {}; const noProj = !proj || !Object.keys(proj.players || {}).length;
   const plan = Array.from({ length: U.n }, (_, i) => (U.goal === "ceiling" ? "ceiling" : i < Math.min(U.aggr, U.n) ? "aggressive" : "balanced"));
   const myForContest = contest ? doc.lineups.filter((l) => l.cid === contest.id) : [];
   const room = contest ? DFS.entryRoom(contest, (+contest.have || 0), U.n) : null;
+  // Picking an imported contest. From the ranking after a build, the lineups stay on screen (they are what was ranked).
+  const pickContest = (c, keep) => { Object.assign(contest, fromDk(c)); if (!keep) U.result = null; re(); };
 
   async function build() {
     setErr(null); setBusy([0, "Starting"]); await tick();
@@ -92,7 +105,7 @@ export function DfsView() {
 
       <SlateStep proj={proj} dk={dk} slate={slate} pool={pool} rl={rl} setSlate={setSlate} re={re} />
       {slate && pool && rl && <PoolStep pool={pool} rl={rl} re={re} />}
-      {slate && contest && rl && <ContestStep slate={slate} contest={contest} rl={rl} dk={dk} pool={pool} re={re} mine={myForContest.length} />}
+      {slate && contest && rl && <ContestStep slate={slate} contest={contest} rl={rl} list={dkList} fits={fits} pick={pickContest} re={re} mine={myForContest.length} />}
 
       {slate && contest && rl && (
         <Sec id="build" title="3. Build lineups" sub="Aggressive lineups chase a first-place score; balanced lineups aim to finish in the paid places more often; highest-ceiling lineups are simply the ones with the best 85th-percentile total on simulated slates. These are goals for the optimizer, not chances.">
@@ -126,7 +139,7 @@ export function DfsView() {
             : <Button variant="contained" size="large" onClick={build} disabled={pool.stats.matched < rl.slots.length || (room && !room.ok)} sx={{ minHeight: 48 }} data-testid="dfs-go">{U.result ? "Rebuild" : "Build"} {U.n} lineup{U.n > 1 ? "s" : ""}</Button>}
         </Sec>)}
 
-      {U.result && rl && pool && <Results res={U.result} rl={U.result.rules} pool={pool} contest={contest} slate={slate} onSave={saveLineups} download={download} re={re} saved={new Set(myForContest.map((l) => l.saved.key))} />}
+      {U.result && rl && pool && <Results res={U.result} rl={U.result.rules} pool={pool} contest={contest} slate={slate} onSave={saveLineups} download={download} re={re} saved={new Set(myForContest.map((l) => l.saved.key))} fits={fits} pick={pickContest} />}
       <Saved doc={doc} persist={persist} slate={slate} pool={pool} dk={dk} results={results} setSlate={setSlate} download={download} re={re} />
       <ReportCard results={results} site={slate ? slate.site : "dk"} />
 
@@ -243,19 +256,15 @@ function PoolStep({ pool, rl, re }) {
   );
 }
 
-function ContestStep({ slate, contest, rl, dk, pool, re, mine }) {
-  const list = slate.slateId && dk ? (dk.contests || []).filter((c) => c.slate === slate.slateId) : [];
+function ContestStep({ slate, contest, rl, list, fits, pick, re, mine }) {
   const set = (o) => { Object.assign(contest, o); U.result = null; re(); };
   const onEntries = (text) => { const ef = DFS.readEntriesFile(text); if (!ef.entries.length) { toast(ef.problems[0]); return; } U.entries = ef; const mineHere = ef.entries.filter((e) => !contest.siteId || e.contestId === String(contest.siteId));
     if (contest.siteId) set({ have: mineHere.length }); else if (new Set(ef.entries.map((e) => e.contestId)).size === 1) set({ siteId: ef.entries[0].contestId, name: contest.name || ef.entries[0].contestName, fee: contest.fee || ef.entries[0].fee || 0, have: ef.entries.length }); else re(); };
   const ef = U.entries, byContest = ef ? Object.entries(ef.entries.reduce((m, e) => { (m[e.contestId] = m[e.contestId] || { name: e.contestName, fee: e.fee, n: 0 }).n++; return m; }, {})) : [];
   const cost = (+contest.fee || 0) * U.n;
   return (
-    <Sec id="contest" title="2. Contest" sub="Field size, prizes and entry limits change which lineups make sense. Anything not imported is typed in and labelled as your entry.">
-      {list.length > 0 && <TextField select label="DraftKings contest (imported list, biggest prize pools)" value={contest.siteId && list.some((c) => String(c.id) === String(contest.siteId)) ? String(contest.siteId) : ""} slotProps={{ htmlInput: { "data-testid": "dfs-contest-pick" } }}
-        onChange={(e) => { const c = list.find((x) => String(x.id) === e.target.value); if (c) set({ siteId: String(c.id), name: c.name, fee: c.fee, field: c.field, maxPerUser: c.max_per_user, kind: c.kind, source: "DraftKings lobby list", prizes: c.prizes, have: U.entries ? U.entries.entries.filter((x) => x.contestId === String(c.id)).length : contest.have }); }}>
-        {list.map((c) => <MenuItem key={c.id} value={String(c.id)} sx={{ whiteSpace: "normal" }}>{c.name} · {money(c.fee)} · {Number(c.field).toLocaleString()} entries · max {c.max_per_user}</MenuItem>)}
-      </TextField>}
+    <Sec id="contest" title="2. Contest" sub="Find a contest by entry fee and type, or type one in. Field size, prizes and entry limits change which lineups make sense. Once you build lineups, the list ranks contests by how those lineups do in each.">
+      {list.length > 0 && <ContestFinder list={list} contest={contest} fits={fits} pick={pick} re={re} />}
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", sm: "2fr 1fr 1fr 1fr" }, gap: 1.5 }}>
         <TextField label="Contest name" value={contest.name} onChange={(e) => set({ name: e.target.value })} sx={{ gridColumn: { xs: "1 / -1", sm: "auto" } }} />
         <TextField label="Entry fee ($)" type="number" value={contest.fee} onChange={(e) => set({ fee: Math.max(0, +e.target.value) })} slotProps={{ htmlInput: { min: 0, step: "any", "data-testid": "dfs-fee" } }} />
@@ -277,6 +286,65 @@ function ContestStep({ slate, contest, rl, dk, pool, re, mine }) {
         {byContest.length > 1 && !contest.siteId ? " Pick which contest this is:" : ""}</Est>}
       {ef && byContest.length > 1 && <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>{byContest.map(([id, c]) => <Chip key={id} label={`${c.name || id} ×${c.n}`} color={contest.siteId === id ? "primary" : "default"} onClick={() => set({ siteId: id, name: c.name || contest.name, fee: c.fee || contest.fee, have: c.n })} />)}</Stack>}
     </Sec>
+  );
+}
+
+/* Contest finder: the slate's imported DraftKings contests, filtered by entry fee range and type, and ranked for the
+   lineups you built (DFS.contestFit) once there are some. Before a build it sorts by real numbers only. */
+function cutOf(c) { const x = DFS.houseCut(c); return x == null ? 1 : x; }
+const SORTS = { fit: null, cut: (a, b) => cutOf(a) - cutOf(b), field: (a, b) => a.field - b.field, fee: (a, b) => a.fee - b.fee, prizes: (a, b) => (b.prizes || 0) - (a.prizes || 0) };
+export function filterContests(list, f) {
+  return list.filter((c) => DFS.feeIn(c, f.feeLo, f.feeHi) && (f.ctype === "all" || (f.ctype === "cash") === DFS.isCash(c)) && (!f.roomOnly || !c.max_per_user || c.max_per_user >= f.n));
+}
+function ContestRow({ c, fit, best, chosen, onUse, testid }) {
+  const cut = DFS.houseCut(c);
+  return (
+    <Box sx={{ border: 1, borderColor: chosen ? "primary.main" : "divider", borderRadius: 2, p: 1, display: "flex", gap: 1, alignItems: "center" }} data-testid={testid}>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>{c.name}</Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{money(c.fee)} entry · {Number(c.field).toLocaleString()} entries · {c.max_per_user === 1 ? "single entry" : `up to ${c.max_per_user} each`} · {KIND_SHORT[c.kind] || c.kind}{cut != null ? ` · house keeps ${Math.round(cut * 100)}%` : ""}</Typography>
+        {fit && (fit.full ? <Typography variant="caption" color="warning.main" sx={{ display: "block" }}>No room: you already have the most entries this contest allows.</Typography>
+          : <Typography variant="caption" sx={{ display: "block" }} data-testid="dfs-fit-line"><b>Fit {best ? Math.max(1, Math.round(100 * fit.back / best)) : "—"}</b> · enter {fit.entries === 1 ? "your best lineup for it" : `your best ${fit.entries}`}{fit.lineups ? ` (L${fit.lineups.map((x) => x + 1).join(", L")})` : ""}: {fit.entries === 1 ? "it" : "one"} reaches the paid places on {pc(fit.anyCash)} of simulated slates and the top {pc(fit.tail)} on {pc(fit.anyTop)} · cost {money(fit.entries * (+c.fee || 0))}</Typography>)}
+      </Box>
+      {chosen ? <Chip size="small" color="primary" label="Picked" /> : <Button size="small" variant="outlined" onClick={onUse} sx={{ minHeight: 36, flexShrink: 0 }}>Use</Button>}
+    </Box>
+  );
+}
+export function ContestFinder({ list, contest, fits, pick, re }) {
+  const [more, setMore] = useState(false);
+  const set = (o) => { Object.assign(U, o); setMore(false); re(); };
+  const fitBy = fits ? Object.fromEntries(fits.map((r) => [String(r.contest.id), r])) : null;
+  const sort = U.csort === "fit" && !fitBy ? "prizes" : U.csort;
+  const rows = filterContests(list, { ...U, n: U.n });
+  if (sort === "fit") rows.sort((a, b) => { const x = fitBy[String(a.id)], y = fitBy[String(b.id)]; return (y && !y.full ? y.back : -1) - (x && !x.full ? x.back : -1); }); else rows.sort(SORTS[sort]);
+  const best = fitBy ? Math.max(0, ...rows.map((c) => { const f = fitBy[String(c.id)]; return f && !f.full ? f.back : 0; })) : 0;
+  const shown = more ? rows : rows.slice(0, 6), band = FEES.findIndex((f) => f[1] === U.feeLo && f[2] === U.feeHi);
+  const goal = U.goal === "ceiling" || U.aggr >= U.n ? "gpp" : U.aggr === 0 ? "cash" : "both";
+  return (
+    <Box sx={{ display: "grid", gap: 1 }} data-testid="dfs-finder">
+      <Typography variant="subtitle2">Find a DraftKings contest</Typography>
+      <Stack direction="row" sx={{ gap: 0.75, flexWrap: "wrap" }} role="group" aria-label="Entry fee range">
+        {FEES.map(([l, lo, hi], i) => <Chip key={l} label={l} color={band === i ? "primary" : "default"} variant={band === i ? "filled" : "outlined"} onClick={() => set({ feeLo: lo, feeHi: hi })} data-testid={`dfs-fee-${i}`} />)}
+      </Stack>
+      <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}>
+        <TextField size="small" label="Fee from ($)" type="number" value={U.feeLo == null ? "" : U.feeLo} onChange={(e) => set({ feeLo: e.target.value === "" ? null : Math.max(0, +e.target.value) })} sx={{ width: 120 }} slotProps={{ htmlInput: { min: 0, step: "any", "data-testid": "dfs-fee-lo" } }} />
+        <TextField size="small" label="Fee to ($)" type="number" value={U.feeHi == null ? "" : U.feeHi} onChange={(e) => set({ feeHi: e.target.value === "" ? null : Math.max(0, +e.target.value) })} sx={{ width: 120 }} slotProps={{ htmlInput: { min: 0, step: "any", "data-testid": "dfs-fee-hi" } }} />
+        <TextField size="small" select label="Type" value={U.ctype} onChange={(e) => set({ ctype: e.target.value })} sx={{ minWidth: 150 }}>
+          <MenuItem value="all">All types</MenuItem><MenuItem value="cash">Cash games</MenuItem><MenuItem value="gpp">Tournaments</MenuItem></TextField>
+        <TextField size="small" select label="Sort" value={sort} onChange={(e) => set({ csort: e.target.value })} sx={{ minWidth: 210 }} slotProps={{ htmlInput: { "data-testid": "dfs-sort" } }}>
+          <MenuItem value="fit" disabled={!fitBy}>Best fit for my lineups{fitBy ? "" : " (build first)"}</MenuItem><MenuItem value="cut">Lowest house cut</MenuItem>
+          <MenuItem value="field">Smallest field</MenuItem><MenuItem value="fee">Lowest entry fee</MenuItem><MenuItem value="prizes">Biggest prize pool</MenuItem></TextField>
+        <FormControlLabel control={<Switch size="small" checked={U.roomOnly} onChange={(e) => set({ roomOnly: e.target.checked })} />} label={`Takes all ${U.n} of my lineups`} />
+      </Stack>
+      <Est>{rows.length} of {list.length} imported contests on this slate match.{" "}
+        {fitBy ? "Fit compares contests for the lineups you built: on simulated slates against the assumed field, it is the prize money each contest would pay those lineups per dollar of entry fees, with the best one at 100. A real field is stronger, so use it to compare contests, not as a return."
+          : goal === "cash" ? "Balanced lineups suit cash games (double-ups and 50/50s, where about half the field is paid). Build your lineups to rank these contests for them."
+          : goal === "gpp" ? "Aggressive and highest-ceiling lineups suit tournaments, where a small top slice wins most of the money. Smaller fields and lower entry limits give them a better shot. Build your lineups to rank these contests for them."
+          : "Aggressive lineups suit tournaments; balanced ones suit cash games (double-ups, 50/50s). Build your lineups to rank these contests for them."}</Est>
+      {shown.map((c) => <ContestRow key={c.id} c={c} fit={fitBy && fitBy[String(c.id)]} best={best} chosen={String(contest.siteId) === String(c.id)} onUse={() => pick(c, !!fitBy)} testid="dfs-contest-row" />)}
+      {!rows.length && <Alert severity="info" sx={{ borderRadius: 2 }}>No imported contest on this slate matches. The import keeps each slate's biggest contests, so try a wider range, or type a contest's details below.</Alert>}
+      {rows.length > shown.length && <Button size="small" onClick={() => setMore(true)} sx={{ justifySelf: "start" }}>Show {rows.length - shown.length} more</Button>}
+    </Box>
   );
 }
 
@@ -304,7 +372,7 @@ function LineupCard({ lu, i, rl, children }) {
   );
 }
 
-function Results({ res, rl, pool, contest, slate, onSave, download, re, saved }) {
+function Results({ res, rl, pool, contest, slate, onSave, download, re, saved, fits, pick }) {
   const L = res.lineups, expo = DFS.exposure(L), ov = DFS.overlap(L), teams = DFS.teamExposure(L);
   const avg = (t, f) => { const a = L.filter((l) => l.type === t); return a.length ? a.reduce((s, l) => s + f(l), 0) / a.length : null; };
   const A = { proj: avg("aggressive", (l) => l.proj), ceil: avg("aggressive", (l) => l.sim.p85), cash: avg("aggressive", (l) => l.sim.cash), top: avg("aggressive", (l) => l.sim.top1) }, B = { proj: avg("balanced", (l) => l.proj), ceil: avg("balanced", (l) => l.sim.p85), cash: avg("balanced", (l) => l.sim.cash), top: avg("balanced", (l) => l.sim.top1) };
@@ -319,6 +387,9 @@ function Results({ res, rl, pool, contest, slate, onSave, download, re, saved })
       {L.length < U.n && <Alert severity="warning" sx={{ borderRadius: 2 }}>Only {L.length} of the {U.n} lineups you asked for could be built.</Alert>}
       {warn.map((w, i) => <Alert key={i} severity="warning" sx={{ borderRadius: 2 }}>{w}</Alert>)}
       <Est>{res.fieldNote}</Est>
+      {res.contest && (res.contest.siteId || res.contest.name) && (String(res.contest.siteId || "") !== String(contest.siteId || "") || res.contest.name !== contest.name) &&
+        <Alert severity="info" sx={{ borderRadius: 2 }} data-testid="dfs-built-for">These lineups were built for {res.contest.name || "the contest you had before"}. Rebuild to tune them for {contest.name || "this contest"}: its paid places and top slice are different.</Alert>}
+      <BestContests fits={fits} contest={contest} pick={pick} n={L.length} />
       {L.map((l, i) => <LineupCard key={l.key} lu={l} i={i} rl={rl} />)}
       <Box data-testid="dfs-set"><Typography variant="subtitle1" sx={{ fontWeight: 700 }}>The set as a whole</Typography>
         <Typography variant="body2">Entry cost: {money((+contest.fee || 0) * L.length)} ({L.length} × {money(contest.fee)}){contest.name ? ` in ${contest.name}` : ""}.</Typography>
@@ -341,6 +412,22 @@ function Results({ res, rl, pool, contest, slate, onSave, download, re, saved })
       <Est>{slate.site === "dk" ? "DraftKings: on a computer, open Lineups → Upload Lineups and choose the downloaded file (the upload page does not work on a phone); to change entries you already made, use Edit Entries → upload the filled entries file. " : "FanDuel: open Upcoming → Upload / CSV Edit and choose the downloaded file. "}
         On a phone, type the lineups in by hand from the tables above. The app cannot see your {SITE[slate.site]} account: an entry exists only after {SITE[slate.site]} confirms it.</Est>
     </Sec>
+  );
+}
+
+/* The top three imported contests for the lineups just built, inside your fee range and type filters. */
+export function BestContests({ fits, contest, pick, n }) {
+  if (!fits) return null;
+  const ok = new Set(filterContests(fits.map((r) => r.contest), { ...U, n }).map((c) => String(c.id)));
+  const top = fits.filter((r) => !r.full && ok.has(String(r.contest.id))), best = top.length ? top[0].back : 0;
+  const range = FEES.find((f) => f[1] === U.feeLo && f[2] === U.feeHi), feeTxt = U.feeLo == null && U.feeHi == null ? "" : range ? ` (${range[0]})` : ` ($${U.feeLo == null ? 0 : U.feeLo} to ${U.feeHi == null ? "any" : "$" + U.feeHi})`;
+  return (
+    <Box sx={{ display: "grid", gap: 0.75 }} data-testid="dfs-best-contests">
+      <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Best contests for these lineups{feeTxt}</Typography>
+      {top.slice(0, 3).map((r) => <ContestRow key={r.contest.id} c={r.contest} fit={r} best={best} chosen={String(contest.siteId) === String(r.contest.id)} onUse={() => pick(r.contest, true)} testid="dfs-best-row" />)}
+      {!top.length && <Typography variant="body2">No imported contest in your fee range and type has room for these lineups. Widen the range in step 2.</Typography>}
+      <Est>Ranked by Fit (see step 2). Change the fee range or type in step 2 and this list follows.</Est>
+    </Box>
   );
 }
 

@@ -354,7 +354,7 @@
   function evaluate(lineups, field, sim, paid, tail, cache) { var n = sim.n, F = field.length, fsort = cache && cache.fsort, s, i, out = [], hits = [], cashes = [];
     if (!fsort) { var fs = field.map(function (l) { return scoreVec(l, sim); }); fsort = new Array(n);
       for (s = 0; s < n; s++) { var col = new Float32Array(F); for (i = 0; i < F; i++) col[i] = fs[i][s]; fsort[s] = col.sort(); } if (cache) cache.fsort = fsort; }
-    lineups.forEach(function (lu) { var v = scoreVec(lu, sim), cash = 0, top1 = 0, top10 = 0, sum = 0, hit = new Uint8Array(n), ch = new Uint8Array(n);
+    lineups.forEach(function (lu) { var v = scoreVec(lu, sim); if (cache && cache.keep) (cache.vecs = cache.vecs || []).push(v); var cash = 0, top1 = 0, top10 = 0, sum = 0, hit = new Uint8Array(n), ch = new Uint8Array(n);
       for (s = 0; s < n; s++) { var c2 = fsort[s], lo = 0, hi = F, x = v[s]; while (lo < hi) { var md = (lo + hi) >> 1; if (c2[md] <= x) lo = md + 1; else hi = md; }
         var pct = (F - lo) / F; if (pct < paid) { cash++; ch[s] = 1; } if (pct < tail) { top1++; hit[s] = 1; } if (pct < 0.1) top10++; sum += x; }
       var sorted = Array.prototype.slice.call(v).sort(function (a, b) { return a - b; });
@@ -483,14 +483,56 @@
     if (loosened) warn.push("The overlap or exposure limits were loosened for at least one lineup: with this slate" + (nLock ? " and your locks" : "") + " no lineup fits them as set.");
     chosen = chosen.map(function (l, i) { return [slotOf[i], l]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
     // ---- report on fresh slates: the numbers shown were not used to build or choose anything
-    var rp = evaluate(chosen.concat([order[0]]), field, simulate(poolObj.players, model, nR, seed + 2, keep), paid, tail), anyTop = 0, anyCash = 0;
+    var rpc = { keep: 1 }, rp = evaluate(chosen.concat([order[0]]), field, simulate(poolObj.players, model, nR, seed + 2, keep), paid, tail, rpc), anyTop = 0, anyCash = 0;
     chosen.forEach(function (l, j) { l.simChosenOn = l.sim; l.sim = rp.metrics[j]; l.floor = l.sim.p15; l.ceil = l.sim.p85; });
     for (s = 0; s < nR; s++) { var t1 = 0, c1 = 0; for (i = 0; i < chosen.length; i++) { if (rp.hits[i][s]) t1 = 1; if (rp.cashes[i][s]) c1 = 1; } anyTop += t1; anyCash += c1; }
     var reference = Object.assign({}, order[0], { sim: rp.metrics[chosen.length] }); reference.ceil = reference.sim.p85; reference.floor = reference.sim.p15;
     progress(1, "Done");
     return { lineups: chosen, warnings: warn, candidates: order.length, sims: nG + nS + nR, reportSims: nR, ms: Date.now() - t0, set: { anyTop: anyTop / nR, anyCash: anyCash / nR, tail: tail, paid: paid },
       fieldNote: "Finish rates, floors and ceilings are measured on " + nR + " simulated slates that were NOT used to build or choose the lineups, against an assumed field of " + field.length + " other lineups built from the same projections with their own opinions and short lists. That field is an assumption" + (useOwn ? " (your ownership file steers lineups away from popular players but does not build the field)" : " (no ownership data)") + ", so treat them as a way to rank lineups, not as real odds.",
-      reference: reference, fieldLineups: settings.debugField ? field : undefined }; }
+      reference: reference, fieldLineups: settings.debugField ? field : undefined,
+      // kept for ranking contests (contestFit): each chosen lineup's score on the report slates and the field's sorted scores
+      report: { vecs: (rpc.vecs || []).slice(0, chosen.length), fsort: rpc.fsort, field: field.length, sims: nR } }; }
+
+  /* ------------------------------------------------------------------------------------ choosing a contest */
+  /* The house's cut: share of the entry money that is not paid back as prizes. Null when fee, field or prizes are unknown. */
+  function houseCut(c) { var f = +c.fee || 0, N = +c.field || 0, p = +c.prizes || 0; return f > 0 && N > 0 && p > 0 ? Math.max(0, 1 - p / (f * N)) : null; }
+  var CASH_KINDS = { double_up: 1, fifty_fifty: 1, h2h: 1 };
+  function isCash(c) { return !!CASH_KINDS[c.kind]; }
+  /* Entry fee filter: lo and hi in dollars, either may be null (no limit). */
+  function feeIn(c, lo, hi) { var f = +c.fee || 0; return (lo === null || lo === undefined || f >= lo) && (hi === null || hi === undefined || f <= hi); }
+  /* Prize money per entry, in multiples of the fee, for a finish whose share of the field lies in each of F+1 equal bands
+     (band j = beaten by j of the F assumed field lineups). The payout shape is the contest's table, or the typical shape
+     for its structure, scaled so a random entrant gets back what the contest really pays out (prize pool / entry money). */
+  function bandPayouts(contest, F) { var f = payoutCurve(contest), N = Math.max(+contest.field || 1000, 2), out = new Float64Array(F + 1), j, m, k, a, b, sum, mean = 0, ret;
+    for (j = 0; j <= F; j++) { a = j / (F + 1); b = (j + 1) / (F + 1); m = Math.max(20, Math.min(j < 3 ? 3000 : 600, Math.ceil((b - a) * N))); sum = 0;
+      for (k = 0; k < m; k++) sum += f(a + (k + 0.5) * (b - a) / m); out[j] = sum / m; mean += out[j] / (F + 1); }
+    ret = contest.table && contest.table.length ? null : houseCut(contest); ret = ret === null ? null : 1 - ret;
+    if (ret !== null && mean > 0) for (j = 0; j <= F; j++) out[j] *= ret / mean;
+    return { band: out, payback: ret !== null ? ret : mean }; }
+  /* Ranks contests for a built set of lineups. For each contest: how many of the lineups it takes (entry limit minus the
+     entries you already have there), which of them to enter (the best ones for that contest), how often at least one of
+     them reaches its paid places and its top slice on the report slates, and the prize money per $1 of entry fees they
+     would get back against the ASSUMED field. That last number is what the list is sorted by; it compares contests for
+     these lineups and is not a real expected return (a real field is stronger than the assumed one).
+     opts: { have: {contestId: entries you already have}, n: lineups you want to enter (default all) } */
+  function contestFit(res, contests, opts) { opts = opts || {}; var R = res && res.report; if (!R || !R.fsort || !R.vecs || !R.vecs.length) return [];
+    var F = R.field, nS = R.sims, L = R.vecs.length, want = Math.min(opts.n || L, L), beat = [], i, s, out = [];
+    // band index on every report slate for each lineup = how many field lineups scored above it there
+    for (i = 0; i < L; i++) { var v = R.vecs[i], bi = new Uint16Array(nS); for (s = 0; s < nS; s++) { var c2 = R.fsort[s], lo = 0, hi = F, x = v[s]; while (lo < hi) { var md = (lo + hi) >> 1; if (c2[md] <= x) lo = md + 1; else hi = md; } bi[s] = F - lo; } beat.push(bi); }
+    (contests || []).forEach(function (c) { var max = c.max_per_user ? +c.max_per_user : c.maxPerUser ? +c.maxPerUser : null, have = (opts.have && opts.have[String(c.id)]) || 0,
+        k = max === null ? want : Math.max(0, Math.min(want, max - have)), N = Math.max(+c.field || 1000, 2), paid = paidShare(c), tail = Math.min(0.15, Math.max(0.01, 1 / Math.sqrt(N))),
+        bp = bandPayouts(c, F), row = { contest: c, entries: k, limit: max, have: have, paid: paid, tail: tail, cut: houseCut(c), payback: bp.payback, cash: isCash(c) };
+      if (!k) { row.full = true; out.push(row); return; }
+      var ev = [];
+      for (i = 0; i < L; i++) { var t = 0, b = beat[i]; for (s = 0; s < nS; s++) t += bp.band[b[s]]; ev.push([t / nS, i]); }
+      ev.sort(function (x, y) { return y[0] - x[0]; }); var use = ev.slice(0, k).map(function (e) { return e[1]; });
+      var anyCash = 0, anyTop = 0, cashOne = 0, cashCut = paid * (F + 1) - 0.5, topCut = tail * (F + 1) - 0.5;
+      for (s = 0; s < nS; s++) { var mn = F + 1; use.forEach(function (u) { if (beat[u][s] < mn) mn = beat[u][s]; }); if (mn < cashCut) anyCash++; if (mn < topCut) anyTop++; }
+      use.forEach(function (u) { for (s = 0; s < nS; s++) if (beat[u][s] < cashCut) cashOne++; });
+      row.lineups = use; row.back = ev.slice(0, k).reduce(function (t, e) { return t + e[0]; }, 0) / k; row.anyCash = anyCash / nS; row.anyTop = anyTop / nS; row.cashEach = cashOne / (nS * k);
+      out.push(row); });
+    return out.sort(function (a, b) { return (b.back || -1) - (a.back || -1); }); }
 
   /* ------------------------------------------------------------------------------------------ the set as a whole */
   function exposure(lineups) { var m = {}, n = lineups.length; lineups.forEach(function (l, i) { l.slots.forEach(function (x) { var p = x.player, e = m[p.id] = m[p.id] || { id: p.id, name: p.name, pos: p.pos, team: p.team, count: 0, captain: 0, lineups: [] }; e.count++; if (x.captain) e.captain++; e.lineups.push(i + 1); }); });
@@ -624,7 +666,7 @@
 
   var api = { RULES: RULES, SCORING: SCORING, PROBS: PROBS, rules: rules, normName: normName, normTeam: normTeam, points: points, pOver: pOver, outcomeCurve: outcomeCurve, atProb: atProb, parseCsv: parseCsv, parseGame: parseGame,
     readSalaryFile: readSalaryFile, readEntriesFile: readEntriesFile, readProjectionFile: readProjectionFile, cellId: cellId, buildPool: buildPool, simulate: simulate, solve: solve, toSlots: toSlots, validateLineup: validateLineup,
-    payoutCurve: payoutCurve, paidShare: paidShare, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
+    payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
     lateSwap: lateSwap, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, gradeLineup: gradeLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
   if (typeof module !== "undefined") module.exports = api; else root.DFS = api;
 })(this);

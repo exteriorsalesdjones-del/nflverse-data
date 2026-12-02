@@ -9,7 +9,8 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
 2. **Players and projections.** Open "Review" to see every player's projection, floor, ceiling, usage and status, and
    to lock a player into every lineup or exclude him. Upload a projections file (any CSV with a player column and a
    projection and/or ownership column) to compare it with the app's numbers or to build from it.
-3. **Contest.** Pick an imported DraftKings contest or type the details: fee, field size, entries per person, prize
+3. **Contest.** Find an imported DraftKings contest with the contest finder (entry fee range, cash games or
+   tournaments, "takes all my lineups", sorted by house cut, field, fee or prize pool) or type the details: fee, field size, entries per person, prize
    structure, late swap, how many entries you already have. Uploading your entries file (DraftKings "DKEntries.csv" or
    FanDuel's entries template) counts your existing entries and lets the app fill new lineups into it.
 4. **Build.** Choose one to five lineups and the goal: an aggressive / balanced split (five defaults to 3 and 2) or
@@ -69,6 +70,25 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
   share at most 6 of 9 players and a player is in at most 4 of 5; single game 4 of 6 with no exposure cap).
 - **Value play** = cheaper than most at the position AND a real projected role AND a ceiling that is high for the
   price. A low salary alone never qualifies.
+
+## Contest finder (added Dec 2 2026)
+- **Filters:** entry fee range (preset chips: $5 or less, $6 to $25, $26 to $100, $101 to $500, over $500, or your own
+  from/to), type (cash games = double-ups, 50/50s, head-to-heads; tournaments = the rest), and "takes all my lineups"
+  (entry limit at least the number you are building). The house cut is 1 - prize pool / (fee x field), from the lobby list.
+- **Ranking for built lineups** (`DFS.contestFit`): after a build, every imported contest on the slate is scored for those
+  lineups on the same 1,500 report slates and assumed field the lineup numbers use. For each contest: how many of the
+  lineups it takes (entry limit minus the entries your uploaded entries file already has there), the best ones for it,
+  how often at least one reaches its paid places and its top slice, and the prize money it would pay them per $1 of
+  entry fees against the assumed field (the contest's payout shape, or the typical one for its structure, scaled so a
+  random entrant gets back what the contest really pays out). "Fit" is that number with the best contest in the list at
+  100. A finish between two field lineups is spread evenly over that band of a large field, so beating all 150 assumed
+  lineups is not counted as first place in a 100,000-entry contest. The assumed field is weaker than a real one and
+  rewards tournaments more than cash games, so Fit compares contests; it is not a return.
+- "Best contests for these lineups" (top three in your fee range and type) sits above the built lineups. Picking one there
+  keeps the lineups on screen and says they were built for the earlier contest until you rebuild.
+- **Import:** `pick_contests` in `refresh/dfs.py` keeps each slate's 40 biggest prize pools plus the 12 biggest of every
+  fee band and the 15 biggest cash games (Dec 2; before that only the 40 biggest, so the Main slate had no cash games).
+- Tests: `tests/dfs.test.js` "choosing a contest", `tests/test_dfs.py` "the 40 biggest prize pools plus ...".
 
 ## The weekly archive and grading (added Nov 30 2026)
 DraftKings replaces its slates every week and the refresh replaces the projections, so nothing was left to check a

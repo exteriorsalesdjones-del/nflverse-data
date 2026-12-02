@@ -449,6 +449,29 @@ def dk_slate_rows(text: str) -> list[list]:
     return rows
 
 
+FEE_BANDS = ((0, 5), (5, 25), (25, 100), (100, 500), (500, float("inf")))   # entry fee bands the DFS tab filters on: (low, high]
+CASH_KINDS = ("double_up", "fifty_fifty", "h2h")
+
+
+def pick_contests(lst: list[dict], per_slate: int = 40, per_band: int = 12, cash: int = 15) -> list[dict]:
+    """Which of a slate's lobby contests to keep: the biggest prize pools (as before), plus the biggest of every entry fee
+    band and of the cash games (double-ups, 50/50s, head-to-heads), so the page's fee and type filters have contests to
+    show at every price. Biggest prize pool first; each contest kept once."""
+    by_pool = sorted(lst, key=lambda c: -(c.get("prizes") or 0))
+    keep, seen = [], set()
+    def take(rows, n):
+        for c in rows:
+            if n <= 0:
+                break
+            if c.get("id") not in seen:
+                seen.add(c.get("id")); keep.append(c); n -= 1
+    take(by_pool, per_slate)
+    for lo, hi in FEE_BANDS:
+        take([c for c in by_pool if (lo < (c.get("fee") or 0) <= hi) or (lo == 0 and not c.get("fee"))], per_band)
+    take([c for c in by_pool if c.get("kind") in CASH_KINDS], cash)
+    return sorted(keep, key=lambda c: -(c.get("prizes") or 0))
+
+
 def dk_fetch(outdir: Path = OUT, get=_get, sleep=time.sleep, now: datetime | None = None, max_slates: int = 30, per_slate: int = 40) -> dict:
     now = now or datetime.now(timezone.utc)
     lobby = json.loads(get(f"{DK}/lobby/getcontests?sport=NFL"))
@@ -475,8 +498,8 @@ def dk_fetch(outdir: Path = OUT, get=_get, sleep=time.sleep, now: datetime | Non
             cs.setdefault(c["dg"], []).append({"id": c.get("id"), "name": c.get("n"), "fee": c.get("a"), "field": c.get("m"), "entered": c.get("nt"), "max_per_user": c.get("mec"),
                                                "prizes": c.get("po"), "kind": kind, "guaranteed": a.get("IsGuaranteed") == "true"})
     contests = []
-    for dg, lst in cs.items():       # the biggest prize pools of each slate, cash games included
-        lst.sort(key=lambda c: -(c.get("prizes") or 0)); contests += [dict(c, slate=dg) for c in lst[:per_slate]]
+    for dg, lst in cs.items():
+        contests += [dict(c, slate=dg) for c in pick_contests(lst, per_slate)]
     doc = {"fetched_at": now.isoformat(timespec="seconds"), "source": "DraftKings website (lobby list and salary export)", "slates": slates, "contests": contests, "failed": failed,
            "not_imported": "payout tables (DraftKings' api host refuses cloud access): enter the payout shape by hand"}
     if not slates:

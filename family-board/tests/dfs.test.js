@@ -361,3 +361,29 @@ test("results: no stat line in a graded game is zero; the captain's points are m
   assert.strictEqual(D.gradeLineup({ slots: [slot("QB", "Quinn Back", "QB", "AAA", null)] }, RES, "dk", 1).unknown, 1);
   assert.deepStrictEqual(D.gradeLineup({ slots: [slot("QB", "Quinn Back", "QB", "AAA", t)] }, null, "dk", 1).counted, 0, "no results file: nothing is scored");
 });
+
+test("choosing a contest: house cut, fee filter, payouts scaled to the real prize pool, and a ranking for built lineups", async () => {
+  assert.ok(Math.abs(D.houseCut({ fee: 20, field: 100, prizes: 1700 }) - 0.15) < 1e-9); assert.strictEqual(D.houseCut({ fee: 0, field: 100, prizes: 10 }), null);
+  assert.ok(D.feeIn({ fee: 5 }, 0, 5) && !D.feeIn({ fee: 5.5 }, 0, 5) && D.feeIn({ fee: 600 }, 500.01, null) && D.feeIn({ fee: 3 }, null, null));
+  assert.ok(D.isCash({ kind: "double_up" }) && !D.isCash({ kind: "tournament" }));
+  // a random entrant gets back what the contest pays out; better finishes pay more
+  const gpp = { kind: "tournament", fee: 20, field: 100000, prizes: 1700000 }, bp = D.bandPayouts(gpp, 150);
+  const mean = bp.band.reduce((t, x) => t + x, 0) / bp.band.length; assert.ok(Math.abs(mean - 0.85) < 1e-6, String(mean)); assert.ok(bp.band[0] > bp.band[5] && bp.band[5] >= bp.band[100]);
+  assert.strictEqual(bp.band[150], 0, "the bottom of the field is not paid");
+  const du = D.bandPayouts({ kind: "double_up", fee: 10, field: 100, prizes: 900 }, 150); assert.ok(Math.abs(du.band[0] - 2) < 1e-6 && du.band[150] === 0);
+  const pool = poolOf(main), rl = D.rules("dk:classic");
+  const res = await D.generate(pool, M, { rules: rl, contest: { kind: "tournament", field: 10000 }, plan: ["aggressive", "aggressive", "balanced"], genSims: 200, sims: 300, reportSims: 400, candidates: 80, seed: 9 });
+  assert.strictEqual(res.report.vecs.length, 3); assert.strictEqual(res.report.fsort.length, 400); assert.strictEqual(res.report.sims, 400);
+  const list = [
+    { id: 1, name: "Big GPP", fee: 20, field: 100000, max_per_user: 150, prizes: 1700000, kind: "tournament" },
+    { id: 2, name: "Single entry", fee: 20, field: 500, max_per_user: 1, prizes: 8500, kind: "tournament" },
+    { id: 3, name: "Double up", fee: 5, field: 200, max_per_user: 1, prizes: 900, kind: "double_up" },
+    { id: 4, name: "Full already", fee: 5, field: 200, max_per_user: 2, prizes: 900, kind: "double_up" }];
+  const fit = D.contestFit(res, list, { have: { 4: 2 } }), by = Object.fromEntries(fit.map((r) => [r.contest.id, r]));
+  assert.strictEqual(by[1].entries, 3); assert.strictEqual(by[2].entries, 1, "a single-entry contest takes one lineup"); assert.ok(by[4].full, "no room left where you already have the maximum");
+  assert.strictEqual(fit[fit.length - 1].contest.id, 4, "a full contest ranks last");
+  fit.filter((r) => !r.full).forEach((r) => { assert.ok(r.back > 0 && r.anyCash >= 0 && r.anyCash <= 1 && r.anyTop <= r.anyCash + 1e-9, JSON.stringify(r)); assert.strictEqual(r.lineups.length, r.entries); });
+  assert.ok(by[3].cashEach > by[1].cashEach, "a double-up's cash line is easier to reach than a big tournament's");
+  for (let i = 1; i < fit.length - 1; i++) assert.ok(fit[i - 1].back >= fit[i].back, "sorted by prize money back per $1");
+  assert.deepStrictEqual(D.contestFit({}, list), [], "no built lineups, no ranking");
+});

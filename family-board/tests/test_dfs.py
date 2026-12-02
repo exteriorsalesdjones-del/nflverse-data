@@ -45,6 +45,15 @@ check("DraftKings import: a slate whose salary file fails is reported, the other
 c = {x["id"]: x for x in doc["contests"]}
 check("DraftKings import: contests carry fee, field size, entry limit, prize pool and prize structure", set(c) == {1, 2} and c[1]["max_per_user"] == 150 and c[1]["kind"] == "tournament" and c[2]["kind"] == "double_up" and c[1]["fee"] == 20 and c[1]["slate"] == 11)
 check("DraftKings import: only the DraftKings website is contacted, and never an account page", all(u.startswith("https://www.draftkings.com/") for u in calls) and not any("login" in u or "account" in u for u in calls))
+# contests kept per slate: the biggest prize pools, plus every fee band and the cash games
+big = [{"id": i, "fee": 1000, "prizes": 10_000_000 - i, "kind": "tournament"} for i in range(60)]
+small = [{"id": 100 + i, "fee": f, "prizes": 1000 - i, "kind": k} for i, (f, k) in enumerate([(1, "tournament"), (3, "double_up"), (10, "tournament"), (50, "fifty_fifty"), (200, "h2h"), (0.25, "tournament")] * 4)]
+kept = D.pick_contests(big + small, per_slate=40, per_band=2, cash=3)
+ids = {c["id"] for c in kept}
+fees = lambda lo, hi: sum(1 for c in kept if lo < c["fee"] <= hi)
+check("DraftKings import: the 40 biggest prize pools plus the biggest of each fee band and the cash games, each once",
+      set(range(40)) <= ids and fees(0, 5) >= 2 and fees(5, 25) >= 2 and fees(25, 100) >= 2 and fees(100, 500) >= 2 and len(ids) == len(kept)
+      and sum(1 for c in kept if c["kind"] in D.CASH_KINDS) >= 3 and kept == sorted(kept, key=lambda c: -c["prizes"]), str(len(kept)))
 try:
     D.dk_fetch(tmp, get=lambda u, timeout=45: json.dumps({"DraftGroups": [], "Contests": []}).encode(), sleep=lambda s: None); ok = False
 except RuntimeError:
