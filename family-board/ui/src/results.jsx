@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { Alert, Box, Button, Card, CardContent, Chip, MenuItem, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   TextField, ToggleButton, ToggleButtonGroup, Typography, useTheme } from "@mui/material";
-import { FB, useStore, nameOf, resultRows, toast } from "./store.js";
+import { FB, useStore, nameOf, resultRows, scoreRows, toast } from "./store.js";
 
 const pct1 = (x) => (x == null || isNaN(x) ? "—" : (x * 100).toFixed(1) + "%");
 const OUT = { hit: "Hit", miss: "Miss", void: "Void", pending: "Pending", review: "Needs review" };
@@ -93,6 +93,40 @@ function CalibrationPlot({ bins }) {
   );
 }
 
+/* The scoreboard: how every TD pick, game pick and saved slip has done, week by week: hit rate and return at the price
+   taken (1 unit a pick). Beside it, the honest baseline: what backing every priced TD player returned that week. */
+const KINDS = [["td", "TD picks"], ["line", "Game picks"], ["slip", "Slips"]];
+const u2 = (u) => (u == null ? "—" : `${u >= 0 ? "+" : "−"}${Math.abs(u).toFixed(2)}`);
+const roiTxt = (r) => (r == null ? "—" : `${r >= 0 ? "+" : "−"}${Math.abs(r * 100).toFixed(0)}%`);
+const recTxt = (t) => (t ? `${t.wins}-${t.losses}${t.pushes ? `-${t.pushes}` : ""}` : "—");
+export function Scoreboard() {
+  const S = useStore(); const [who, setWho] = useState("all");
+  const rows = useMemo(() => scoreRows(who === "me" ? S.uid : null), [S.allPicks, S.parlaysAll, S.tds, S.played, S.locks, S.extrasLoaded, S.gameById, S.bets, who, S.uid]);
+  const sb = useMemo(() => FB.scoreboard(rows), [rows]);
+  const base = S.grades && S.grades.betting && (S.grades.betting.rules || []).find((r) => r.key === "all");
+  const t = sb.total;
+  return (
+    <Section title="Scoreboard" note="Hit rate = wins out of settled picks. Return = units won or lost at the price recorded with each pick, 1 unit a pick (a TD pick saved without a price counts for hit rate only). Pushes and voids return the stake.">
+      {S.uid && <ToggleButtonGroup exclusive size="small" value={who} onChange={(e, v) => v && setWho(v)} sx={{ "& .MuiToggleButton-root": { minHeight: 44, px: 2, textTransform: "none" } }}>
+        <ToggleButton value="all">Everyone</ToggleButton><ToggleButton value="me">Me</ToggleButton>
+      </ToggleButtonGroup>}
+      {!rows.length ? <Typography variant="body2" color="text.secondary">Nothing to score yet. Picks, game picks and slips show here once their games start.</Typography> : <>
+        <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+          <Stat label="Hit rate" value={pct1(t.hitRate)} sub={`${recTxt(t)} of ${t.settled} settled`} />
+          <Stat label="Return" value={`${u2(t.units)}u`} sub={`${t.priced} priced`} />
+          <Stat label="Per unit" value={roiTxt(t.roi)} sub={t.small ? "small sample" : "at prices taken"} />
+        </Box>
+        <SimpleTable caption="Scoreboard by kind" head={["Kind", "Record", "Hit rate", "Return", "Per unit", "Open"]}
+          rows={KINDS.filter(([k]) => sb.kinds[k]).map(([k, l]) => { const x = sb.kinds[k]; return [l, recTxt(x), pct1(x.hitRate), u2(x.units), roiTxt(x.roi), x.pending + x.review]; })} />
+        <SimpleTable caption="Scoreboard by week" head={["Week", ...KINDS.map(([, l]) => l), "Return", "Running", ...(base ? ["Every priced TD player"] : [])]}
+          rows={sb.weeks.slice().reverse().map((w) => [w.week, ...KINDS.map(([k]) => { const x = w.kinds[k]; return x ? `${recTxt(x)}${x.settled ? ` · ${pct1(x.hitRate)}` : ""}${x.priced ? ` · ${u2(x.units)}u` : ""}` : "—"; }),
+            u2(w.all.units), u2(w.cumUnits), ...(base ? [base.by_week && base.by_week[String(w.week)] ? roiTxt(base.by_week[String(w.week)].roi) + " per unit" : "—"] : [])])} />
+        {base && <Typography variant="caption" color="text.secondary">Baseline: one unit on every TD scorer the books priced, weeks {S.grades.betting.weeks.join(", ")}: {roiTxt(base.roi)} per unit over {base.n} bets. That's what the books' margin costs; beating it is the bar.</Typography>}
+      </>}
+    </Section>
+  );
+}
+
 export function ResultsDashboard() {
   const S = useStore();
   const { rows: all, drafts } = useMemo(() => resultRows(), [S.allPicks, S.tds, S.played, S.locks, S.extrasLoaded, S.gameById]);
@@ -136,6 +170,7 @@ export function ResultsDashboard() {
   if (!all.length) {
     return (
       <Stack spacing={1.5}>
+        <Scoreboard />
         <Alert severity="info" sx={{ borderRadius: 2 }}>
           <b>No submitted picks yet.</b> The results dashboard fills in as picks are made and games are graded.{drafts ? ` ${drafts} draft pick${drafts > 1 ? "s are" : " is"} saved but not submitted, so not counted.` : ""} Model backtest results are on the TDs tab ("How this works"), kept separate from family picks.
         </Alert>
@@ -144,6 +179,8 @@ export function ResultsDashboard() {
   }
   return (
     <Stack spacing={1.5}>
+      <Scoreboard />
+      <Typography variant="h6" component="h3">TD picks in detail</Typography>
       {/* 1. scope, filters, freshness */}
       <Section title="Scope" note={`Submitted family picks only (drafts, parlays and the model backtest are not included). Outcomes from the reconciled touchdown log, refreshed ${S.meta ? FB.fmtEt(Date.parse(S.meta.refreshed_at), { month: "short", day: "numeric" }) + " ET" : "—"}${latest ? `; latest week in this view: ${wkLabel(latest, multiSeason)}` : ""}.`}>
         <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>

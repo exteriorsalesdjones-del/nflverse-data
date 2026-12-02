@@ -62,6 +62,14 @@ Artifact: https://claude.ai/artifact/6vni4HxfKfykT45J3F5SoD
      `value_log` inside `odds_feed.json`, followed to kickoff (closing line value) and graded from the final score.
    - ~2 requests plus one per game still to kick off, per pull. Only games that haven't kicked off are requested.
      The slots tried are kept in `odds_feed.json` under `schedule`, so always fetch the published file before running.
+2c. Props page and bet slip (`refresh/bets.py`, after the feed step, and also on an odds-only run):
+   - Fetch the published `data/bets.json` into `artifact/data/` first (it holds the props archive). If it does not
+     exist yet, carry on: the script says the archive starts again from this week. On an odds-only run also fetch
+     `data/dfs.json`, `data/bets.json` and `src/refresh/bets.py.txt`.
+   - `python3 refresh/bets.py`. It makes no feed requests, prints one line (`bets: ...` or `bets FAILED (previous file
+     kept): ...`) and always exits 0. Publish `data/bets.json` with the other data files.
+   - It needs the weekly player stats in the cache (`stats_player_week_<season>.parquet`) to settle prop legs; without
+     them it keeps the stats already published.
 3. `python3 -m pytest -q tests` is not needed; run `node --test tests/lib.test.js`
    only when `artifact/lib.js` changed.
 4. Republish the data files to the artifact (same URL), with `files` mapping every

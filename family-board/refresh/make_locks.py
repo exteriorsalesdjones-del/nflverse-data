@@ -88,7 +88,7 @@ def main(picks_dir: str, out_dir: str, existing: list[str]) -> list[str]:
         for uid, items in parlays.items():
             for pid, par in items.items():
                 if first_game(par) == gid:
-                    fpar.setdefault(uid, {})[pid] = [l["gsis_id"] for l in par.get("legs", [])]
+                    fpar.setdefault(uid, {})[pid] = [l.get("leg_id") or l["gsis_id"] for l in par.get("legs", [])]  # leg id: player for a TD leg, leg_id for a line or prop leg (lib.js legId)
         # game picks made before kickoff, as they stand now: a later change no longer matches and does not count
         fgame = {}
         for uid, items in game_picks.items():

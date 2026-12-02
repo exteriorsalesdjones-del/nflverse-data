@@ -1,0 +1,47 @@
+{
+ "n": 211,
+ "games": 4,
+ "over_rate": 0.559,
+ "by_stat": {
+  "rec": 77,
+  "rec_yds": 76,
+  "rush_yds": 34,
+  "rush_att": 12,
+  "pass_td": 4,
+  "pass_yds": 4,
+  "pass_att": 2,
+  "pass_cmp": 2
+ },
+ "log_loss": {
+  "sharp": 0.6944,
+  "model": 0.7204,
+  "coin": 0.6931
+ },
+ "sharp_vs_coin": {
+  "gain_x1000": -1.2,
+  "ci90_x1000": [
+   -10.3,
+   7.8
+  ]
+ },
+ "model_vs_coin": {
+  "gain_x1000": -27.2,
+  "ci90_x1000": [
+   -57.2,
+   -0.6
+  ]
+ },
+ "model_vs_sharp": {
+  "gain_x1000": -26.0,
+  "ci90_x1000": [
+   -48.3,
+   -5.7
+  ]
+ },
+ "model_edge_5pts_flat_bets": {
+  "n": 117,
+  "units": -9.31,
+  "roi": -0.08
+ },
+ "note": "gain = log loss of the second minus the first, x1000 (positive = first is better). Thin: one week, a handful of games."
+}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Box, Button, ButtonBase, Card, CardContent, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
-import { FB, useStore, ensureLineHistory, focusGame, clearFocusLine, setViewWeek, myGamePicks, setGamePick, gamePickRows, nameOf } from "./store.js";
+import { FB, useStore, ensureLineHistory, focusGame, clearFocusLine, setViewWeek, myGamePicks, setGamePick, gamePickRows, nameOf, addLineLeg, inSlip } from "./store.js";
 import { WeekPicker, pickWeek, DayJump, byDay, dayHeadingSx, windowOf } from "./shared.jsx";
 export { windowOf };
 import { Icon, P } from "./icons.jsx";
@@ -135,6 +135,43 @@ function PickRow({ g, books }) {
     </Box>
   );
 }
+/* Each side's chance with the book's margin removed (sharp books and exchanges at the same number), next to the best
+   price, with a button to put that side on the bet slip. The chance is a fair price, not an edge: in testing the
+   moneyline chance was no better than the spread turned into a win chance, and spread and total chances were no better
+   than 50% at picking sides (research/line_chances.py). */
+const fairOf = (books, market, side, o) => {
+  const m = o && books.find((b) => b.book === o.book); if (!m) return null;
+  const rec = market === "ml" ? m.ml && m.ml.fair : m.fair && m.fair[market];
+  return rec && rec[side] != null ? rec[side] : null;
+};
+function ChancesRow({ g, books }) {
+  useStore(); const offers = FB.gamePickOffers(books);
+  if (!Object.keys(offers).length) return null;
+  const rows = [["spread", "Spread", [["away", g.away], ["home", g.home]]], ["total", "Total", [["over", "Over"], ["under", "Under"]]], ["ml", "To win", [["away", g.away], ["home", g.home]]]];
+  return (
+    <Box data-testid="chances-row" sx={{ display: "grid", gap: 0.75, borderTop: 1, borderColor: "divider", pt: 1 }}>
+      <Typography variant="subtitle2" component="h5">Fair chances · add to your bet slip</Typography>
+      {rows.map(([market, label, sides]) => (
+        <Box key={market} sx={{ display: "grid", gridTemplateColumns: "56px 1fr 1fr", gap: 0.75, alignItems: "center" }}>
+          <Typography variant="caption" color="text.secondary">{label}</Typography>
+          {sides.map(([side, name]) => {
+            const o = offers[`${market}_${side}`]; const p = fairOf(books, market, side, o); const on = inSlip(FB.lineLegId(g.game_id, market, side));
+            const text = market === "ml" ? name : market === "total" ? `${name} ${o ? num1(o.line) : ""}` : `${name} ${o ? ln(o.line) : ""}`;
+            return (
+              <Button key={side} variant={on ? "contained" : "outlined"} color="secondary" disabled={!o} onClick={() => addLineLeg(g, market, side, o, p)} aria-pressed={on}
+                aria-label={`${on ? "Remove" : "Add"} ${text} ${on ? "from" : "to"} your bet slip${p != null ? `, fair chance ${pct(p)}` : ""}${o ? `, ${am(o.american)} at ${o.book}` : ""}`}
+                sx={{ minHeight: 48, px: 0.5, lineHeight: 1.15, display: "flex", flexDirection: "column", fontSize: 13 }}>
+                <span>{on ? "✓ " : "+ "}{text}</span>
+                <Box component="span" sx={{ fontSize: 12, fontWeight: 400 }}>{p != null ? `${pct(p)} fair · ` : ""}{o ? `${am(o.american)} ${BK[o.book] || o.book}` : "no line"}</Box>
+              </Button>
+            );
+          })}
+        </Box>
+      ))}
+      <Typography variant="caption" color="text.secondary">Fair = the sharp books' and exchanges' chance with their margin removed, at the same number. Tested on 2023 to 2026 closing lines: the moneyline chance is far better than "home team wins" but no better than the spread turned into a win chance; spread and total chances sit near 50% and did no better than a coin flip at picking sides. So these are fair prices, not edges.</Typography>
+    </Box>
+  );
+}
 /* After kickoff: what I picked in this game and how it finished. */
 function MyPicksLine({ g }) {
   const S = useStore(); const rows = gamePickRows().filter((r) => r.uid === S.uid && r.pick.game_id === g.game_id);
@@ -191,6 +228,7 @@ function GameCard({ g, books, rec, current, mode, sharp, startOpen, all }) {
           {books.length ? <LinesTable g={g} books={books} mode={mode} />
             : <Typography variant="body2" color="text.secondary">{current ? "No lines from the feed for this game yet." : "No sportsbook lines were saved for this game (the feed started in Week 11)."}</Typography>}
           {current && !started && books.length > 0 && <PickRow g={g} books={books} />}
+          {current && !started && books.length > 0 && <ChancesRow g={g} books={books} />}
           {started && <MyPicksLine g={g} />}
           {books.length > 0 && <Typography variant="caption" color="text.secondary">The smaller number beside each line is its price in American odds.{books.length > 1 && Object.keys(FB.bestLines(books)).length > 0 ? " ✓ = the better book for that side (a better number first, then a better price)." : ""}</Typography>}
           {s && s.home_win != null && <Typography variant="caption" color="text.secondary">Win chance is the {fairMl ? "sharp books'" : ""} moneyline with the book's margin removed ({g.away} {pct(1 - s.home_win)}, {g.home} {pct(s.home_win)}).</Typography>}

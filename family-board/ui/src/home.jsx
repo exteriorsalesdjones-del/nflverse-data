@@ -110,10 +110,10 @@ export function HomeView() {
           <Stack direction="row" sx={{ gap: 1 }}>
             <Tile n={tdPicks.length} label={`TD pick${tdPicks.length === 1 ? "" : "s"}`} onClick={go(tdPicks.length ? "picks" : "week")} />
             <Tile n={gPicks.length} label={`Game pick${gPicks.length === 1 ? "" : "s"}`} onClick={go("gamelines")} />
-            <Tile n={parlays.length} label={`Parlay${parlays.length === 1 ? "" : "s"}`} onClick={go("parlays")} />
+            <Tile n={parlays.length} label={`Slip${parlays.length === 1 ? "" : "s"}`} onClick={go("slip")} />
           </Stack>
-          {S.draft.length > 0 && <ButtonBase onClick={go("parlays")} sx={{ justifyContent: "space-between", px: 1.5, minHeight: 48, borderRadius: 2.5, bgcolor: "secondary.main", color: "secondary.contrastText", fontSize: 15, fontWeight: 700 }}>
-            <span>Parlay in progress · {S.draft.length} leg{S.draft.length > 1 ? "s" : ""}</span><span>Finish it ›</span></ButtonBase>}
+          {S.draft.length > 0 && <ButtonBase onClick={go("slip")} sx={{ justifyContent: "space-between", px: 1.5, minHeight: 48, borderRadius: 2.5, bgcolor: "secondary.main", color: "secondary.contrastText", fontSize: 15, fontWeight: 700 }}>
+            <span>Bet slip in progress · {S.draft.length} leg{S.draft.length > 1 ? "s" : ""}</span><span>Finish it ›</span></ButtonBase>}
           {mine.length > 0 ? (
             <MyWeekList rows={mine} max={6} />
           ) : open.length > 0 ? (
@@ -164,7 +164,7 @@ export function HomeView() {
 
       <Section id="moves" title="Price moves" more="All prices" onMore={go("uploads")}>
         {moves.length ? <>
-          <Note>{moves.length} player{moves.length > 1 ? "s'" : "'s"} anytime TD price{moves.length > 1 ? "s have" : " has"} moved since first seen this week{bigMoves ? ` (${bigMoves} by a lot)` : ""}. ▲ pays more now, ▼ pays less.</Note>
+          <Note>{moves.length} player{moves.length > 1 ? "s'" : "'s"} anytime TD price{moves.length > 1 ? "s have" : " has"} moved since first seen this week{bigMoves ? ` (${bigMoves} by a lot)` : ""}. ▲ pays more now, ▼ pays less. A move usually follows news, so the newer price is the better guide: in Weeks 10 to 12, players whose price got 2+ points longer scored 19% of the time, against the 30% their opening price implied.</Note>
           <List label="Biggest price moves">
             {moves.slice(0, 5).map((m) => (
               <Box component="li" key={m.gsis_id} sx={{ ...rowSx, py: 0 }}>
@@ -189,7 +189,7 @@ export function HomeView() {
       <Box component="nav" aria-label="More pages">
         <Typography variant="overline" color="text.secondary" component="h3" sx={{ display: "block", px: 0.5 }}>More</Typography>
         <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(3, 1fr)" } }}>
-          {[["parlays", "Parlays"], ["uploads", "Prices"], ["picks", "My picks"], ["touchdowns", "TD Log"], ["defense", "Defense"], ["research", "Stats & tests"]].map(([h, l]) =>
+          {[["slip", "Bet slip"], ["props", "Props"], ["uploads", "Prices"], ["picks", "My picks"], ["touchdowns", "TD Log"], ["defense", "Defense"], ["research", "Stats & tests"]].map(([h, l]) =>
             <Button key={h} variant="outlined" size="large" href={`#${h}`} sx={{ justifyContent: "space-between", bgcolor: "background.paper" }} endIcon={<Icon d={P.chevron} />}>{l}</Button>)}
         </Box>
       </Box>

@@ -187,6 +187,13 @@ export function ensureLineHistory() {
   if (!lineHistPromise) lineHistPromise = loadJson("odds_feed_history.json").then((d) => { S.lineHistory = d; emit(); }).catch(() => { S.lineHistory = null; lineHistPromise = null; emit(); });
   return lineHistPromise;
 }
+/* Player props, the props check and final stats for prop legs (refresh/bets.py). Optional: a missing file leaves the
+   Props page empty and prop legs pending. */
+let betsPromise = null;
+export function ensureBets() {
+  if (!betsPromise) betsPromise = loadJson("bets.json").then((d) => { S.bets = d; emit(); }).catch(() => { S.bets = null; betsPromise = null; emit(); });
+  return betsPromise;
+}
 /* Lines tab -> TD's tab: open that game's card and bring it into view. */
 export function focusGame(gameId) { S.focusGame = gameId; location.hash = "week"; emit(); }
 export function clearFocusGame() { S.focusGame = null; }
@@ -922,49 +929,142 @@ export const myParlays = () => (S.parlaysAll[S.uid] && S.parlaysAll[S.uid].items
 export function addLeg(c, market = "anytime_td", msg = null) {
   const name = c.full_name || c.player; const g = S.gameById[c.game_id];
   if (g && FB.isLocked(g, Date.now())) { toast(`${name}'s game has kicked off. It can't be added.`); return false; }
-  const cur = S.draft.find((l) => l.gsis_id === c.gsis_id);
-  if (cur) { const m = cur.market || "anytime_td"; toast(m === market ? `${name} is already in your parlay.` : `${name} is already in your parlay as ${MARKETS[m]}. Remove that leg first.`); return false; }
+  const cur = S.draft.find((l) => FB.legKind(l) === "td" && l.gsis_id === c.gsis_id);
+  if (cur) { const m = cur.market || "anytime_td"; toast(m === market ? `${name} is already in your slip.` : `${name} is already in your slip as ${MARKETS[m]}. Remove that leg first.`); return false; }
   const two = market === "2plus_td";
   S.draft = S.draft.concat([{ gsis_id: c.gsis_id, player: name, team: c.team, pos: c.pos, game_id: c.game_id, market, p: two ? FB.p2plus(c.p) : c.p, p_anytime: c.p,
     p_matchup: two ? null : (c.p_matchup ?? null), matchup_pct: two ? null : (c.matchup_pct ?? null) }]);
-  saveDraft(); toast(msg || `Added ${name} to your parlay (${S.draft.length} leg${S.draft.length > 1 ? "s" : ""}).`);
+  saveDraft(); toast(msg || `Added ${name} to your slip (${S.draft.length} leg${S.draft.length > 1 ? "s" : ""}).`);
   return true;
 }
-export const inDraft = (gsis, market) => S.draft.some((l) => l.gsis_id === gsis && (!market || (l.market || "anytime_td") === market));
+export const inDraft = (gsis, market) => S.draft.some((l) => FB.legKind(l) === "td" && l.gsis_id === gsis && (!market || (l.market || "anytime_td") === market));
+export const inSlip = (id) => S.draft.some((l) => FB.legId(l) === id);
 export function toggleLeg(c, market = "anytime_td", msg = null) {
-  if (inDraft(c.gsis_id, market)) { removeLeg(c.gsis_id); toast(`Removed ${c.full_name || c.player} from your parlay.`); } else addLeg(c, market, msg);
+  if (inDraft(c.gsis_id, market)) { removeLeg(c.gsis_id); toast(`Removed ${c.full_name || c.player} from your slip.`); } else addLeg(c, market, msg);
 }
-export function removeLeg(gsis) { S.draft = S.draft.filter((l) => l.gsis_id !== gsis); saveDraft(); }
+export function removeLeg(id) { S.draft = S.draft.filter((l) => FB.legId(l) !== id); saveDraft(); }
+const legCount = () => `${S.draft.length} leg${S.draft.length > 1 ? "s" : ""}`;
+export const LINE_MKT = { spread: "Spread", total: "Total", ml: "Moneyline" };
+export const STAT_LABEL = { rec: "Receptions", rec_yds: "Receiving yards", rush_yds: "Rushing yards", rush_att: "Rush attempts",
+  pass_yds: "Passing yards", pass_att: "Pass attempts", pass_cmp: "Completions", pass_td: "Passing TDs" };
+const fmtA = (a) => (a > 0 ? "+" : "") + a;
+/* What a leg says, in words: "Patrick Mahomes scores a TD", "KC -3.5", "Over 47.5 (BUF at KC)", "Travis Kelce Over 54.5 receiving yards". */
+export function legText(l) {
+  const k = FB.legKind(l);
+  if (k === "td") return `${l.player} ${(l.market || "anytime_td") === "2plus_td" ? "scores 2+ TDs" : "scores a TD"}`;
+  if (k === "prop") return `${l.player} ${l.side === "over" ? "Over" : "Under"} ${l.line} ${(STAT_LABEL[l.stat] || l.stat).toLowerCase()}`;
+  const team = l.side === "home" ? l.home : l.away;
+  if (l.market === "ml") return `${team} to win`;
+  if (l.market === "spread") return `${team} ${l.line > 0 ? "+" : ""}${l.line}`;
+  return `${l.side === "over" ? "Over" : "Under"} ${l.line} (${l.away} at ${l.home})`;
+}
+/* A spread, total or moneyline side. offer = {line, american, book} (the best price, FB.gamePickOffers); p = the
+   no-margin chance of that side. One leg per game and market: the other side is swapped out. */
+export function addLineLeg(g, market, side, offer, p) {
+  if (!g || !offer) return false;
+  if (FB.isLocked(g, Date.now())) { toast(`${g.away} at ${g.home} has kicked off. It can't be added.`); return false; }
+  const leg = { kind: "line", leg_id: FB.lineLegId(g.game_id, market, side), game_id: g.game_id, week: g.week, away: g.away, home: g.home, market, side,
+    line: offer.line == null ? null : offer.line, american: offer.american, book: offer.book, p: p > 0 && p < 1 ? p : null, captured_at: offer.captured_at || null };
+  if (inSlip(leg.leg_id)) { removeLeg(leg.leg_id); toast(`Removed ${legText(leg)} from your slip.`); return false; }
+  const swapped = S.draft.some((l) => FB.legKind(l) === "line" && l.game_id === g.game_id && l.market === market);
+  S.draft = S.draft.filter((l) => !(FB.legKind(l) === "line" && l.game_id === g.game_id && l.market === market)).concat([leg]);
+  saveDraft(); toast(`${swapped ? "Switched to" : "Added"} ${legText(leg)} (${fmtA(leg.american)} at ${leg.book}). Slip: ${legCount()}.`);
+  return true;
+}
+/* A player prop side from data/bets.json. p = the sharp books' no-margin chance of that side (the headline); model_p =
+   the app's projection chance (untested, kept for grading). One leg per player and stat: the other side is swapped out. */
+export function addPropLeg(r, side) {
+  const g = S.gameById[r.g]; const offer = r[side];
+  if (!g || !offer) return false;
+  if (FB.isLocked(g, Date.now())) { toast(`${g.away} at ${g.home} has kicked off. It can't be added.`); return false; }
+  const over = r.rf != null && r.rl === r.l ? r.rf : r.f;
+  const leg = { kind: "prop", leg_id: FB.propLegId(r.g, r.id || r.fid, r.s, side, r.l), game_id: r.g, week: g.week, gsis_id: r.id || null, player: r.p, team: r.t || null, pos: r.pos || null,
+    stat: r.s, side, line: r.l, american: offer.a, book: offer.b, p: over == null ? null : side === "over" ? over : 1 - over,
+    model_p: r.model == null ? null : side === "over" ? r.model : 1 - r.model, captured_at: r.at || null };
+  if (inSlip(leg.leg_id)) { removeLeg(leg.leg_id); toast(`Removed ${legText(leg)} from your slip.`); return false; }
+  const same = (l) => FB.legKind(l) === "prop" && l.game_id === r.g && (l.gsis_id || l.player) === (leg.gsis_id || leg.player) && l.stat === r.s;
+  const swapped = S.draft.some(same);
+  S.draft = S.draft.filter((l) => !same(l)).concat([leg]);
+  saveDraft(); toast(`${swapped ? "Switched to" : "Added"} ${legText(leg)} (${fmtA(leg.american)} at ${leg.book}). Slip: ${legCount()}.`);
+  return true;
+}
+export function clearSlip() { S.draft = []; saveDraft(); }
+/* The price a leg pays: a TD leg's best current price (or the one saved with it), a line or prop leg's own price. */
+export function legPrice(l, week) {
+  if (FB.legKind(l) !== "td") return { american: l.american, book: l.book };
+  if (l.price && l.price.american != null) return { american: l.price.american, book: l.price.book };
+  const pr = priceFor(l, week || (S.slate && S.slate.week), l.market || "anytime_td");
+  return pr ? { american: pr.american, book: pr.book } : null;
+}
 export function setDraft(legs) { S.draft = legs.map((c) => ({ gsis_id: c.gsis_id, player: c.full_name || c.player, team: c.team, pos: c.pos, game_id: c.game_id, p: c.p, p_matchup: c.p_matchup ?? null, matchup_pct: c.matchup_pct ?? null })); saveDraft(); }
 export async function saveParlay(name) {
-  if (!S.uid || !S.db) { toast("Sign in to Claude to save parlays."); return false; }
+  if (!S.uid || !S.db) { toast("Sign in to Claude to save slips."); return false; }
   const legs = S.draft.filter((l) => S.gameById[l.game_id]);
-  if (legs.length < 2) { toast("A parlay needs at least 2 legs."); return false; }
+  if (legs.length < 2) { toast("A slip needs at least 2 legs."); return false; }
   if (FB.parlayLocked(legs, S.gameById, Date.now())) { toast("One of these games has started. Remove it to save."); return false; }
   const id = "p" + Date.now().toString(36); const now = new Date().toISOString();
-  const parlay = { id, name: name || `${legs.length}-leg parlay`, week: S.slate.week, status: "submitted", created_at: now,
-    legs: legs.map((l) => ({ ...l, market: l.market || "anytime_td", price: priceRecord(priceFor(l, S.slate.week, l.market || "anytime_td"), l.market || "anytime_td") })),
-    model_p: FB.parlayChance(legs).p };
-  if (!(await changeMine("parlays", (items) => { items[id] = parlay; }, "Your access is view-only, so parlays can't be saved."))) return false;
-  S.draft = []; saveDraft(); toast("Parlay saved. It locks when its first game kicks off."); return true;
+  const parlay = { id, name: name || `${legs.length}-leg slip`, week: S.slate.week, status: "submitted", created_at: now,
+    legs: legs.map((l) => FB.legKind(l) === "td"
+      ? { ...l, market: l.market || "anytime_td", price: priceRecord(priceFor(l, S.slate.week, l.market || "anytime_td"), l.market || "anytime_td") }
+      : { ...l, price: { american: l.american, book: l.book, market: l.kind === "line" ? l.market : l.stat, captured_at: l.captured_at || null, recorded_at: now } }),
+    model_p: FB.slipChance(legs).p, model_p_trimmed: FB.slipChance(legs).trimmed };
+  if (!(await changeMine("parlays", (items) => { items[id] = parlay; }, "Your access is view-only, so slips can't be saved."))) return false;
+  S.draft = []; saveDraft(); toast("Slip saved. It locks when its first game kicks off."); return true;
 }
 export async function deleteParlay(id) {
   const p = myParlays()[id]; if (!p) return;
-  if (FB.parlayLocked(p.legs, S.gameById, Date.now())) { toast("This parlay is locked."); return; }
-  if (await changeMine("parlays", (items) => { delete items[id]; }, "Your access is view-only, so parlays can't be changed.")) toast("Parlay removed.");
+  if (FB.parlayLocked(p.legs, S.gameById, Date.now())) { toast("This slip is locked."); return; }
+  if (await changeMine("parlays", (items) => { delete items[id]; }, "Your access is view-only, so slips can't be changed.")) toast("Slip removed.");
+}
+/* One prop leg's final number: from data/bets.json stats; a player who played (snap counts) but has no stat line
+   recorded none (0); a player who didn't play is void. undefined = not known yet. */
+function propStat(l) {
+  const g = S.gameById[l.game_id]; const b = S.bets;
+  if (!g || g.status !== "final" || !b || !l.gsis_id) return { value: undefined };
+  const st = b.stats && b.stats[l.game_id] && b.stats[l.game_id][l.gsis_id];
+  const i = (b.stat_keys || []).indexOf(l.stat);
+  if (st && i >= 0) return { value: st[i], played: true };
+  if (b.stats_through_week == null || b.stats_through_week < g.week) return { value: undefined };
+  const pl = S.played[l.game_id];
+  if (!pl) return { value: undefined };
+  return pl.indexOf(l.gsis_id) === -1 ? { value: null, played: false } : { value: 0, played: true };
+}
+export function settleLeg(l) {
+  const g = S.gameById[l.game_id]; const k = FB.legKind(l);
+  if (k === "line") return FB.gradeGamePick({ market: l.market, side: l.side, line: l.line, american: l.american }, g).state;
+  if (k === "prop") { const v = propStat(l); return FB.gradePropLeg(l, g, v.value, v.played).state; }
+  return reconGate(l.game_id, FB.settle({ key: "leg", gsis_id: l.gsis_id, status: "submitted", market: l.market || "anytime_td" }, g, S.tds.filter((t) => t.game_id === l.game_id), S.played[l.game_id], { leg: { gsis_id: l.gsis_id, status: "submitted" } }, Date.now())).state;
 }
 export function settleParlayFor(uid, par) {
-  const legStates = par.legs.map((l) => {
-    const g = S.gameById[l.game_id];
-    return reconGate(l.game_id, FB.settle({ key: "leg", gsis_id: l.gsis_id, status: "submitted", market: l.market || "anytime_td" }, g, S.tds.filter((t) => t.game_id === l.game_id), S.played[l.game_id], { leg: { gsis_id: l.gsis_id, status: "submitted" } }, Date.now())).state;
-  });
+  const legStates = par.legs.map(settleLeg);
   const res = FB.settleParlay(legStates);
+  res.units = FB.slipUnits(par.legs.map((l) => ({ american: l.price ? l.price.american : l.american })), legStates, res.state);
   if (FB.parlayLocked(par.legs, S.gameById, Date.now())) {
     const first = par.legs.map((l) => S.gameById[l.game_id]).filter(Boolean).sort((a, b) => FB.etToUtcMs(a.kickoff_et) - FB.etToUtcMs(b.kickoff_et))[0];
     const lock = first && S.locks[first.game_id];
     if (!lock) return { ...res, state: res.state === "pending" ? "pending" : "needs_review", why: "Waiting for the kickoff snapshot.", legStates };
     const frozen = lock.parlays && lock.parlays[uid] && lock.parlays[uid][par.id];
-    if (!frozen || frozen.join(",") !== par.legs.map((l) => l.gsis_id).join(",")) return { state: "needs_review", why: "Not in the kickoff snapshot: changed after the first game started.", legStates };
+    if (!frozen || frozen.join(",") !== par.legs.map(FB.legId).join(",")) return { state: "needs_review", why: "Not in the kickoff snapshot: changed after the first game started.", legStates };
   }
   return { ...res, legStates };
+}
+
+/* ---------- scoreboard (Pick Hub > Results): hit rate and return by week, for TD picks, game picks and slips ----------
+   uid: one member, or null for everyone. Return is at the price recorded with each pick: a TD pick without a saved
+   price counts for hit rate only. */
+export function scoreRows(uid = null) {
+  const rows = []; const season = (gid) => +String(gid).slice(0, 4) || (S.meta && S.meta.season);
+  resultRows().rows.forEach((r) => { if (uid && r.uid !== uid) return;
+    rows.push({ season: r.season, week: r.week, kind: "td", state: r.state === "needs_review" ? "needs_review" : r.state, american: r.price ? r.price.american : null }); });
+  gamePickRows().forEach((r) => { if (uid && r.uid !== uid) return; if (!r.started) return;
+    rows.push({ season: season(r.game.game_id), week: r.game.week, kind: "line", state: r.state, units: r.state === "win" || r.state === "loss" || r.state === "push" ? r.units : undefined }); });
+  for (const [u, d] of Object.entries(S.parlaysAll)) {
+    if (uid && u !== uid) continue;
+    for (const par of Object.values((d && d.items) || {})) {
+      if (par.status !== "submitted" || !(par.legs || []).length) continue;
+      const r = settleParlayFor(u, par);
+      rows.push({ season: season(par.legs[0].game_id), week: par.week, kind: "slip", state: r.state, units: r.units == null ? undefined : r.units });
+    }
+  }
+  return rows;
 }

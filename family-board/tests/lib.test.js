@@ -625,3 +625,79 @@ test("parlay chance flags same-team legs separately from same-game legs", () => 
   const b = FB.parlayChance([{ p: 0.5, game_id: "g", team: "KC" }, { p: 0.4, game_id: "g", team: "KC" }]);
   assert.strictEqual(b.sameTeam, true); assert.ok(Math.abs(b.p - 0.2) < 1e-9);
 });
+
+/* ---------- bet slip and scoreboard (Dec 2026) ---------- */
+test("legId: td legs keep the player id, other kinds use leg_id", () => {
+  assert.strictEqual(FB.legId({ gsis_id: "00-1" }), "00-1");
+  assert.strictEqual(FB.legId({ kind: "line", leg_id: FB.lineLegId("2026_13_A_B", "ml", "home") }), "L|2026_13_A_B|ml|home");
+  assert.strictEqual(FB.propLegId("g", "00-1", "rec_yds", "over", 54.5), "P|g|00-1|rec_yds|over|54.5");
+  assert.strictEqual(FB.legKind({}), "td");
+});
+test("slipChance: multiplies legs; flags same game and same team; trim only for same-team TD legs", () => {
+  const a = { game_id: "g1", team: "KC", pos: "WR", p: 0.4 }, b = { game_id: "g1", team: "KC", pos: "TE", p: 0.3 };
+  const c = { kind: "line", game_id: "g2", p: 0.6 };
+  const r = FB.slipChance([a, b, c]);
+  assert.ok(Math.abs(r.p - 0.072) < 1e-12);
+  assert.ok(r.sameTeam && r.sameGame);
+  assert.ok(Math.abs(r.trimmed - 0.072 * 0.78) < 1e-12);
+  const q = FB.slipChance([{ game_id: "g1", team: "KC", pos: "QB", p: 0.1 }, a, b]);
+  assert.ok(Math.abs(q.trimmed / q.p - Math.pow((0.85 + 0.85 + 0.78) / 3, 2)) < 1e-12);
+  const s = FB.slipChance([c, { kind: "prop", game_id: "g2", p: 0.5 }]);
+  assert.ok(s.sameGame && !s.sameTeam && s.trimmed === null);
+  const m = FB.slipChance([a, { kind: "prop", game_id: "g3" }]);
+  assert.strictEqual(m.p, null); assert.strictEqual(m.missing, 1);
+  assert.strictEqual(FB.slipChance([]).p, null);
+});
+test("slipPayout: multiplies the legs' prices; null when any price is missing", () => {
+  const r = FB.slipPayout([{ american: 100 }, { american: -200 }]);
+  assert.ok(Math.abs(r.decimal - 3) < 1e-12); assert.strictEqual(r.american, 200);
+  assert.strictEqual(FB.slipPayout([{ american: 100 }, {}]), null);
+  assert.strictEqual(FB.slipPayout([{ american: -300 }]).american, -300);
+});
+test("gradePropLeg: over/under, push on the line, void if not played, pending until final and stats", () => {
+  const g = { status: "final" }, leg = { side: "over", line: 54.5 };
+  assert.strictEqual(FB.gradePropLeg(leg, g, 60).state, "win");
+  assert.strictEqual(FB.gradePropLeg(leg, g, 40).state, "loss");
+  assert.strictEqual(FB.gradePropLeg({ side: "under", line: 54.5 }, g, 40).state, "win");
+  assert.strictEqual(FB.gradePropLeg({ side: "over", line: 5 }, g, 5).state, "push");
+  assert.strictEqual(FB.gradePropLeg(leg, g, null, false).state, "void");
+  assert.strictEqual(FB.gradePropLeg(leg, g, null).state, "pending");
+  assert.strictEqual(FB.gradePropLeg(leg, { status: "scheduled" }, 60).state, "pending");
+});
+test("settleParlay: pushed legs drop out like void legs", () => {
+  assert.strictEqual(FB.settleParlay(["win", "push"]).state, "win");
+  assert.strictEqual(FB.settleParlay(["push", "void"]).state, "void");
+  assert.strictEqual(FB.settleParlay(["push", "loss"]).state, "loss");
+});
+test("slipUnits: win pays counted legs' prices, loss -1, void 0", () => {
+  const legs = [{ american: 100 }, { american: 150 }, { american: -110 }];
+  assert.ok(Math.abs(FB.slipUnits(legs, ["win", "win", "push"], "win") - 4) < 1e-12);
+  assert.strictEqual(FB.slipUnits(legs, ["win", "loss", "win"], "loss"), -1);
+  assert.strictEqual(FB.slipUnits(legs, ["void", "void", "push"], "void"), 0);
+  assert.strictEqual(FB.slipUnits([{ american: 100 }, {}], ["win", "win"], "win"), null);
+  assert.strictEqual(FB.slipUnits(legs, ["pending"], "pending"), null);
+});
+test("scoreboard: hit rate and return by week and by kind", () => {
+  const rows = [
+    { season: 2026, week: 12, kind: "td", state: "win", american: 200 },
+    { season: 2026, week: 12, kind: "td", state: "loss", american: 150 },
+    { season: 2026, week: 12, kind: "td", state: "win" },              // no price: counted for hit rate, not return
+    { season: 2026, week: 12, kind: "line", state: "push", american: -110 },
+    { season: 2026, week: 13, kind: "slip", state: "win", units: 5 },
+    { season: 2026, week: 13, kind: "line", state: "pending", american: -110 },
+    { season: 2026, week: 11, kind: "td", state: "void" },
+  ];
+  const s = FB.scoreboard(rows);
+  assert.deepStrictEqual(s.weeks.map((w) => w.week), [11, 12, 13]);
+  const w12 = s.weeks[1];
+  assert.strictEqual(w12.all.settled, 3); assert.strictEqual(w12.all.wins, 2);
+  assert.strictEqual(w12.all.priced, 3); assert.ok(Math.abs(w12.all.units - 1) < 1e-12);
+  assert.ok(Math.abs(w12.kinds.td.hitRate - 2 / 3) < 1e-12);
+  assert.strictEqual(w12.kinds.line.pushes, 1); assert.strictEqual(w12.kinds.line.hitRate, null);
+  assert.strictEqual(s.weeks[2].all.pending, 1);
+  assert.ok(Math.abs(s.weeks[2].cumUnits - 6) < 1e-12);
+  assert.strictEqual(s.kinds.slip.roi, 5);
+  assert.strictEqual(s.total.n, 7); assert.strictEqual(s.total.voids, 1);
+  assert.ok(Math.abs(s.total.roi - 6 / 4) < 1e-12);
+  assert.ok(s.total.small);
+});

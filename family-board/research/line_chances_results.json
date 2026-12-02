@@ -1,0 +1,329 @@
+{
+ "note": "Closing prices from nflverse schedules. Gain = baseline log loss minus no-margin chance log loss, per game x1000 (positive = the books' chance is better).",
+ "development_2023_2025": {
+  "moneyline": {
+   "n": 815,
+   "log_loss": 0.6081,
+   "baselines": {
+    "home team win rate": {
+     "log_loss": 0.6896,
+     "gain_x1000": 81.54,
+     "ci90_x1000": [
+      61.46,
+      101.0
+     ]
+    },
+    "spread turned into a win chance": {
+     "log_loss": 0.6082,
+     "gain_x1000": 0.09,
+     "ci90_x1000": [
+      -3.12,
+      3.23
+     ]
+    }
+   },
+   "calibration": [
+    {
+     "band": "0.09-0.38",
+     "n": 167,
+     "pred": 0.288,
+     "actual": 0.275
+    },
+    {
+     "band": "0.38-0.50",
+     "n": 161,
+     "pred": 0.437,
+     "actual": 0.379
+    },
+    {
+     "band": "0.50-0.60",
+     "n": 162,
+     "pred": 0.561,
+     "actual": 0.593
+    },
+    {
+     "band": "0.60-0.71",
+     "n": 163,
+     "pred": 0.657,
+     "actual": 0.681
+    },
+    {
+     "band": "0.71-0.93",
+     "n": 162,
+     "pred": 0.797,
+     "actual": 0.79
+    }
+   ],
+   "home_rate": 0.547,
+   "spread_sd": 12.78
+  },
+  "spread": {
+   "n": 797,
+   "log_loss": 0.6936,
+   "baselines": {
+    "50% each side": {
+     "log_loss": 0.6931,
+     "gain_x1000": -0.44,
+     "ci90_x1000": [
+      -1.79,
+      0.87
+     ]
+    }
+   },
+   "calibration": [
+    {
+     "band": "0.47-0.49",
+     "n": 183,
+     "pred": 0.485,
+     "actual": 0.53
+    },
+    {
+     "band": "0.49-0.50",
+     "n": 300,
+     "pred": 0.499,
+     "actual": 0.453
+    },
+    {
+     "band": "0.50-0.51",
+     "n": 235,
+     "pred": 0.508,
+     "actual": 0.557
+    },
+    {
+     "band": "0.51-0.53",
+     "n": 79,
+     "pred": 0.52,
+     "actual": 0.456
+    }
+   ],
+   "no_margin_range": [
+    0.474,
+    0.522
+   ]
+  },
+  "total": {
+   "n": 811,
+   "log_loss": 0.6933,
+   "baselines": {
+    "50% each side": {
+     "log_loss": 0.6931,
+     "gain_x1000": -0.17,
+     "ci90_x1000": [
+      -0.98,
+      0.63
+     ]
+    },
+    "earlier seasons' over rate": {
+     "log_loss": 0.6943,
+     "gain_x1000": 1.01,
+     "ci90_x1000": [
+      -1.38,
+      3.37
+     ]
+    }
+   },
+   "calibration": [
+    {
+     "band": "0.47-0.50",
+     "n": 232,
+     "pred": 0.493,
+     "actual": 0.483
+    },
+    {
+     "band": "0.50-0.50",
+     "n": 296,
+     "pred": 0.5,
+     "actual": 0.524
+    },
+    {
+     "band": "0.50-0.50",
+     "n": 175,
+     "pred": 0.504,
+     "actual": 0.549
+    },
+    {
+     "band": "0.50-0.52",
+     "n": 108,
+     "pred": 0.513,
+     "actual": 0.444
+    }
+   ]
+  }
+ },
+ "holdout_2026": {
+  "moneyline": {
+   "n": 177,
+   "log_loss": 0.6072,
+   "baselines": {
+    "home team win rate": {
+     "log_loss": 0.6948,
+     "gain_x1000": 87.58,
+     "ci90_x1000": [
+      45.18,
+      129.17
+     ]
+    },
+    "spread turned into a win chance": {
+     "log_loss": 0.6088,
+     "gain_x1000": 1.64,
+     "ci90_x1000": [
+      -5.41,
+      8.22
+     ]
+    }
+   },
+   "calibration": [
+    {
+     "band": "0.17-0.38",
+     "n": 37,
+     "pred": 0.302,
+     "actual": 0.216
+    },
+    {
+     "band": "0.38-0.50",
+     "n": 34,
+     "pred": 0.431,
+     "actual": 0.353
+    },
+    {
+     "band": "0.50-0.61",
+     "n": 35,
+     "pred": 0.566,
+     "actual": 0.6
+    },
+    {
+     "band": "0.61-0.73",
+     "n": 39,
+     "pred": 0.676,
+     "actual": 0.692
+    },
+    {
+     "band": "0.73-0.91",
+     "n": 32,
+     "pred": 0.803,
+     "actual": 0.719
+    }
+   ],
+   "home_rate": 0.546,
+   "spread_sd": 12.75
+  },
+  "spread": {
+   "n": 171,
+   "log_loss": 0.6931,
+   "baselines": {
+    "50% each side": {
+     "log_loss": 0.6931,
+     "gain_x1000": 0.01,
+     "ci90_x1000": [
+      -3.3,
+      3.32
+     ]
+    }
+   },
+   "calibration": [
+    {
+     "band": "0.47-0.49",
+     "n": 46,
+     "pred": 0.483,
+     "actual": 0.391
+    },
+    {
+     "band": "0.49-0.50",
+     "n": 23,
+     "pred": 0.495,
+     "actual": 0.522
+    },
+    {
+     "band": "0.50-0.50",
+     "n": 49,
+     "pred": 0.502,
+     "actual": 0.429
+    },
+    {
+     "band": "0.50-0.51",
+     "n": 24,
+     "pred": 0.51,
+     "actual": 0.542
+    },
+    {
+     "band": "0.51-0.53",
+     "n": 29,
+     "pred": 0.519,
+     "actual": 0.414
+    }
+   ],
+   "no_margin_range": [
+    0.478,
+    0.526
+   ]
+  },
+  "total": {
+   "n": 178,
+   "log_loss": 0.6937,
+   "baselines": {
+    "50% each side": {
+     "log_loss": 0.6931,
+     "gain_x1000": -0.53,
+     "ci90_x1000": [
+      -3.1,
+      2.03
+     ]
+    },
+    "earlier seasons' over rate": {
+     "log_loss": 0.6947,
+     "gain_x1000": 1.0,
+     "ci90_x1000": [
+      -2.67,
+      4.81
+     ]
+    }
+   },
+   "calibration": [
+    {
+     "band": "0.48-0.49",
+     "n": 51,
+     "pred": 0.486,
+     "actual": 0.588
+    },
+    {
+     "band": "0.49-0.50",
+     "n": 29,
+     "pred": 0.495,
+     "actual": 0.517
+    },
+    {
+     "band": "0.50-0.50",
+     "n": 28,
+     "pred": 0.5,
+     "actual": 0.429
+    },
+    {
+     "band": "0.50-0.51",
+     "n": 53,
+     "pred": 0.508,
+     "actual": 0.472
+    },
+    {
+     "band": "0.51-0.53",
+     "n": 17,
+     "pred": 0.518,
+     "actual": 0.706
+    }
+   ]
+  }
+ },
+ "holdout_2026_weeks": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12
+ ]
+}

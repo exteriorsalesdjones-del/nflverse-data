@@ -138,13 +138,13 @@
   function settleParlay(legResults) {
     var s = legResults || [];
     if (!s.length) return { state: "needs_review", why: "No legs." };
-    if (s.indexOf("loss") !== -1) return { state: "loss", why: "A leg didn't score." };
+    if (s.indexOf("loss") !== -1) return { state: "loss", why: "A leg lost." };
     if (s.indexOf("draft") !== -1) return { state: "draft", why: "Not submitted." };
     if (s.indexOf("needs_review") !== -1) return { state: "needs_review", why: "A leg needs review." };
     if (s.indexOf("pending") !== -1) return { state: "pending", why: "Games still to play." };
-    var live = s.filter(function (x) { return x !== "void"; });
-    if (!live.length) return { state: "void", why: "No leg's player played." };
-    return { state: "win", why: live.length === s.length ? "Every leg scored." : "Every leg that played scored (" + (s.length - live.length) + " void leg dropped)." };
+    var live = s.filter(function (x) { return x !== "void" && x !== "push"; });
+    if (!live.length) return { state: "void", why: "No leg counted (every leg void or pushed)." };
+    return { state: "win", why: live.length === s.length ? "Every leg won." : "Every leg that counted won (" + (s.length - live.length) + " void or pushed leg dropped)." };
   }
   /* Model chance that every leg scores. Legs are multiplied as independent; same-game and same-team legs are flagged.
      (Tested Nov 2026, research/parlay_corr.py: teammates both scored a little less often than multiplying says, about
@@ -690,7 +690,117 @@
     return { rows: rs, summary: summary, weeks: weeks, cumulative: cumulative, categories: categories, touchdowns: touchdowns, calibration: calibration, extremes: extremes, weekRuns: runs, smallN: SMALL_N };
   }
 
-  var api = { dashboard: dashboard, prepareRows: prepareRows, snapshotEligibility: snapshotEligibility, PRICE_FRESH_MIN: PRICE_FRESH_MIN, parseObserved: parseObserved, parseAmerican: parseAmerican, normMarket: normMarket, parseLines: parseLines, lineProblem: lineProblem, bestPrice: bestPrice, bookBoard: bookBoard, lineMoves: lineMoves, p2plus: p2plus, weeklyRankings: weeklyRankings, blendChance: blendChance, blendMarket: blendMarket, gamePickKey: gamePickKey, gamePickOffers: gamePickOffers, gradeGamePick: gradeGamePick, gamePickValid: gamePickValid, gamePickRecord: gamePickRecord, noVig: noVig, betValue: betValue, isValue: isValue, lineCosts: lineCosts, valueSummary: valueSummary, lineSummary: lineSummary, bestLines: bestLines, gradeLine: gradeLine, teamRecords: teamRecords, bestEligiblePrice: bestEligiblePrice, aboveFair: aboveFair, ABOVE_FAIR_PTS: ABOVE_FAIR_PTS, BIG_MOVE_PTS: BIG_MOVE_PTS, etToUtcMs: etToUtcMs, fmtEt: fmtEt, isLocked: isLocked, pickKey: pickKey, validatePick: validatePick,
+  /* ================= Bet slip and scoreboard (Dec 2026; tested in tests/lib.test.js) =================
+     A slip leg is one of three kinds:
+       td:   {kind:"td", gsis_id, game_id, team, pos, market, p}                       (older parlay legs have no kind: td)
+       line: {kind:"line", leg_id, game_id, market:"spread"|"total"|"ml", side, line, american, book, p (no-margin chance)}
+       prop: {kind:"prop", leg_id, game_id, gsis_id, stat, side:"over"|"under", line, american, book, p (sharp no-margin chance)}
+     A leg's id is what the kickoff snapshot freezes: a td leg's player id, otherwise its leg_id. */
+  function legKind(l) { return (l && l.kind) || "td"; }
+  function legId(l) { return l ? l.leg_id || l.gsis_id : null; }
+  function lineLegId(gameId, market, side) { return "L|" + gameId + "|" + market + "|" + side; }
+  function propLegId(gameId, gsis, stat, side, line) { return "P|" + gameId + "|" + gsis + "|" + stat + "|" + side + "|" + line; }
+  /* Same-team touchdown pairs scored together less often than multiplying says (research/parlay_corr.py, measured on
+     2025): QB with a teammate .85, two RBs .77, RB with a pass catcher .82, two pass catchers .78. The 2025 adjustment
+     did not improve 2026 log loss, so the slip's headline chance stays plain multiplication and this trim is shown as a
+     labelled second figure only. */
+  var SAME_TEAM_PAIR = { qb: 0.85, rb_rb: 0.77, rb_rec: 0.82, rec_rec: 0.78 };
+  function pairFactor(a, b) {
+    var pa = (a.pos || "").toUpperCase(), pb = (b.pos || "").toUpperCase();
+    if (pa === "QB" || pb === "QB") return SAME_TEAM_PAIR.qb;
+    if (pa === "RB" && pb === "RB") return SAME_TEAM_PAIR.rb_rb;
+    if (pa === "RB" || pb === "RB") return SAME_TEAM_PAIR.rb_rec;
+    return SAME_TEAM_PAIR.rec_rec;
+  }
+  /* Chance every leg wins, multiplying legs as independent. Flags: sameTeam (two TD legs from one team), sameGame (two legs
+     of any kind from one game: they move together, so the plain product is rough), missing (legs with no chance).
+     trimmed = the product after the 2025 same-team TD trim (one factor per extra teammate, the average pair factor). */
+  function slipChance(legs) {
+    legs = legs || [];
+    var p = 1, missing = 0, games = {}, groups = {}, sameGame = false;
+    legs.forEach(function (l) {
+      if (l.p > 0 && l.p < 1) p *= l.p; else missing++;
+      if (games[l.game_id]) sameGame = true; games[l.game_id] = 1;
+      if (legKind(l) === "td" && l.team) { var k = l.game_id + "|" + l.team; (groups[k] = groups[k] || []).push(l); }
+    });
+    var trim = 1, sameTeam = false;
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k]; if (g.length < 2) return; sameTeam = true;
+      var fs = []; for (var i = 0; i < g.length; i++) for (var j = i + 1; j < g.length; j++) fs.push(pairFactor(g[i], g[j]));
+      trim *= Math.pow(fs.reduce(function (a, b) { return a + b; }, 0) / fs.length, g.length - 1);
+    });
+    var ok = legs.length && !missing;
+    return { p: ok ? p : null, trimmed: ok && sameTeam ? p * trim : null, sameTeam: sameTeam, sameGame: sameGame, missing: missing, legs: legs.length };
+  }
+  /* What the legs' own prices multiply to (each leg's price as recorded). Not a sportsbook's parlay price: books price
+     same-game parlays their own way. null when any leg has no price. */
+  function slipPayout(legs) {
+    legs = legs || []; if (!legs.length) return null;
+    var d = 1;
+    for (var i = 0; i < legs.length; i++) { var x = americanToDecimal(legs[i].american); if (!isFinite(x)) return null; d *= x; }
+    return { decimal: d, american: d >= 2 ? Math.round((d - 1) * 100) : Math.round(-100 / (d - 1)) };
+  }
+  /* A prop leg against the player's final stat. stat: the number, or null/undefined when not known yet; played: false when
+     the player didn't play (void, the same house rule as touchdown legs). */
+  function gradePropLeg(leg, game, stat, played) {
+    if (!leg || !game || game.status !== "final") return { state: "pending", why: "Game not final." };
+    if (played === false) return { state: "void", why: "Did not play (house rule: void)." };
+    if (stat == null || !isFinite(stat)) return { state: "pending", why: "Final, waiting for the player's stats." };
+    if (stat === leg.line) return { state: "push", why: "Landed on the line (" + stat + ")." };
+    var over = stat > leg.line;
+    return { state: over === (leg.side === "over") ? "win" : "loss", why: "Finished with " + stat + "." };
+  }
+  /* A slip's units at its legs' recorded prices: win pays the product of the winning legs' prices less the stake,
+     loss costs 1, void returns the stake. Push and void legs drop out (the house rule). null when a needed price is missing. */
+  function slipUnits(legs, states, result) {
+    if (result === "loss") return -1;
+    if (result === "void") return 0;
+    if (result !== "win") return null;
+    var d = 1;
+    for (var i = 0; i < legs.length; i++) {
+      if (states[i] === "void" || states[i] === "push") continue;
+      var x = americanToDecimal(legs[i].american); if (!isFinite(x)) return null; d *= x;
+    }
+    return d - 1;
+  }
+  /* The scoreboard: hit rate and return by week for each kind of pick.
+     rows: [{season, week, kind ("td"|"line"|"slip"), state, american (price taken) or units}]
+     A settled bet is a win or a loss; pushes and voids are counted but return the stake. Return is in units of 1 per bet,
+     over the settled bets with a recorded price (priced). roi = units / bets priced and settled (pushes included). */
+  function scoreTally() { return { n: 0, wins: 0, losses: 0, pushes: 0, voids: 0, pending: 0, review: 0, priced: 0, units: 0 }; }
+  function scoreAdd(t, r) {
+    t.n++;
+    var s = r.state;
+    if (s === "win") t.wins++; else if (s === "loss") t.losses++; else if (s === "push") t.pushes++; else if (s === "void") t.voids++;
+    else if (s === "needs_review") t.review++; else t.pending++;
+    if (s !== "win" && s !== "loss" && s !== "push") return;
+    var u = typeof r.units === "number" && isFinite(r.units) ? r.units : null;
+    if (u == null) { if (s === "loss" || s === "push") u = s === "loss" ? -1 : 0; else { var d = americanToDecimal(r.american); u = isFinite(d) ? d - 1 : null; } }
+    if (u == null) return;
+    t.priced++; t.units += u;
+  }
+  function scoreFinish(t) {
+    t.settled = t.wins + t.losses; t.hitRate = t.settled ? t.wins / t.settled : null;
+    t.roi = t.priced ? t.units / t.priced : null; t.small = t.settled < SMALL_N; return t;
+  }
+  function scoreboard(rows) {
+    var weeks = {}, kinds = {}, total = scoreTally();
+    (rows || []).forEach(function (r) {
+      var k = (r.season || 0) * 100 + (r.week || 0), kind = r.kind || "td";
+      var w = weeks[k] = weeks[k] || { season: r.season, week: r.week, all: scoreTally(), kinds: {} };
+      scoreAdd(w.all, r); scoreAdd(w.kinds[kind] = w.kinds[kind] || scoreTally(), r);
+      scoreAdd(kinds[kind] = kinds[kind] || scoreTally(), r); scoreAdd(total, r);
+    });
+    var list = Object.keys(weeks).map(Number).sort(function (a, b) { return a - b; }).map(function (k) {
+      var w = weeks[k]; scoreFinish(w.all); Object.keys(w.kinds).forEach(function (x) { scoreFinish(w.kinds[x]); }); return w;
+    });
+    var run = 0; list.forEach(function (w) { run += w.all.units; w.cumUnits = run; });
+    Object.keys(kinds).forEach(function (x) { scoreFinish(kinds[x]); });
+    return { weeks: list, kinds: kinds, total: scoreFinish(total), smallN: SMALL_N };
+  }
+
+  var api = { legKind: legKind, legId: legId, lineLegId: lineLegId, propLegId: propLegId, SAME_TEAM_PAIR: SAME_TEAM_PAIR, slipChance: slipChance, slipPayout: slipPayout, gradePropLeg: gradePropLeg, slipUnits: slipUnits, scoreboard: scoreboard,
+    dashboard: dashboard, prepareRows: prepareRows, snapshotEligibility: snapshotEligibility, PRICE_FRESH_MIN: PRICE_FRESH_MIN, parseObserved: parseObserved, parseAmerican: parseAmerican, normMarket: normMarket, parseLines: parseLines, lineProblem: lineProblem, bestPrice: bestPrice, bookBoard: bookBoard, lineMoves: lineMoves, p2plus: p2plus, weeklyRankings: weeklyRankings, blendChance: blendChance, blendMarket: blendMarket, gamePickKey: gamePickKey, gamePickOffers: gamePickOffers, gradeGamePick: gradeGamePick, gamePickValid: gamePickValid, gamePickRecord: gamePickRecord, noVig: noVig, betValue: betValue, isValue: isValue, lineCosts: lineCosts, valueSummary: valueSummary, lineSummary: lineSummary, bestLines: bestLines, gradeLine: gradeLine, teamRecords: teamRecords, bestEligiblePrice: bestEligiblePrice, aboveFair: aboveFair, ABOVE_FAIR_PTS: ABOVE_FAIR_PTS, BIG_MOVE_PTS: BIG_MOVE_PTS, etToUtcMs: etToUtcMs, fmtEt: fmtEt, isLocked: isLocked, pickKey: pickKey, validatePick: validatePick,
     americanToProb: americanToProb, americanToDecimal: americanToDecimal, probToAmerican: probToAmerican, edge: edge,
     priceFresh: priceFresh, modelValidated: modelValidated, settle: settle, suggestSlate: suggestSlate, csv: csv,
     normName: normName, normTeam: normTeam, matchOdds: matchOdds, parlayLocked: parlayLocked, settleParlay: settleParlay, parlayChance: parlayChance, chanceRange: chanceRange };

@@ -7,7 +7,7 @@ import {
 import {
   FB, useStore, setViewWeek, gamePickRows, effAttr, effCand, slateCands, myItems, priceFor, settlePick, nameOf, addPick, removePick, setPickStatus,
   rangeFor, exportCsv, freeze, saveReview, setOverride, toast, allLineRows, MARKETS, parseLinesCsv, uploadLines, deleteLines, readLinesShot, readLinesShots, MAX_SHOTS,
-  addLeg, removeLeg, setDraft, toggleLeg, inDraft, refFor, crewIndex, setReferees, parseRefText, markInactive, matchLine, ensureExtras, setShotReview, confirmShot, clearSkipped, resetUploadScreen, ensurePregame, setWeekMarket, chanceFor, boardFor, weekMoves, weekRankings, refreshLines, allLineRows as allRows, manualRefresh, liveStatus, blendFor, state, clearFocusGame, saveFeedKey, removeFeedKey, saveParlay, deleteParlay, myParlays, settleParlayFor,
+  addLeg, removeLeg, setDraft, toggleLeg, inDraft, refFor, crewIndex, setReferees, parseRefText, markInactive, matchLine, ensureExtras, setShotReview, confirmShot, clearSkipped, resetUploadScreen, ensurePregame, setWeekMarket, chanceFor, boardFor, weekMoves, weekRankings, refreshLines, allLineRows as allRows, manualRefresh, liveStatus, blendFor, state, clearFocusGame, saveFeedKey, removeFeedKey, saveParlay, deleteParlay, myParlays, settleParlayFor, legText, legPrice,
 } from "./store.js";
 import { visuallyHidden } from "@mui/utils";
 import { WeekPicker, pickWeek, DayJump, byDay, dayHeadingSx, gamePickText } from "./shared.jsx";
@@ -27,7 +27,7 @@ const kick = (g) => { const k = FB.etToUtcMs(g.kickoff_et); return isNaN(k) ? g.
 export const STATUS = { verified_individual: "Verified", probable_individual: "Probable", shared: "Shared", team_unit: "Team or unit", unknown: "Unknown" };
 const STATUS_COLOR = { verified_individual: "success", probable_individual: "primary", shared: "secondary", team_unit: "warning", unknown: "default" };
 const TYPE = { passing: "Passing", rushing: "Rushing", interception_return: "Interception return", fumble_return: "Fumble return", fumble_recovery: "Fumble recovery", kickoff_return: "Kickoff return", punt_return: "Punt return", blocked_punt_return: "Blocked punt return", blocked_kick_return: "Blocked kick return", other_return: "Other return", other: "Other" };
-const RESULT = { win: ["Won", "success"], loss: ["Lost", "error"], void: ["Void", "default"], pending: ["Pending", "warning"], needs_review: ["Review", "secondary"], draft: ["Draft", "default"] };
+const RESULT = { win: ["Won", "success"], loss: ["Lost", "error"], push: ["Push", "default"], void: ["Void", "default"], pending: ["Pending", "warning"], needs_review: ["Review", "secondary"], draft: ["Draft", "default"] };
 
 const ageTxt = (m) => (m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`);
 const RANK_COLOR = { best: "success.main" };   // only the best price is marked; with two books "worst" was just noise
@@ -328,8 +328,8 @@ function ParlayButton({ c, locked, size, msg }) {
   return (
     <Button variant={on ? "contained" : "outlined"} color="secondary" disabled={(locked || c.quality === "unavailable") && !on}
       onClick={(e) => { e.stopPropagation(); toggleLeg({ ...c, game_id: c.game_id }, mk, msg); }}
-      sx={{ minWidth: 0, minHeight: 44, px: 1, flexShrink: 0, fontSize: 13, lineHeight: 1.1 }} aria-label={on ? `Remove ${c.full_name || c.player} from parlay` : `Add ${c.full_name || c.player} to parlay`}>
-      {on ? "✓ Parlay" : "+ Parlay"}
+      sx={{ minWidth: 0, minHeight: 44, px: 1, flexShrink: 0, fontSize: 13, lineHeight: 1.1 }} aria-label={on ? `Remove ${c.full_name || c.player} from bet slip` : `Add ${c.full_name || c.player} to bet slip`}>
+      {on ? "✓ Slip" : "+ Slip"}
     </Button>
   );
 }
@@ -434,7 +434,7 @@ function PlayerSheet({ c, onClose }) {
         {locked ? <Typography variant="body2" color="text.secondary">This game has kicked off. Picks are locked.</Typography>
           : c.quality === "unavailable" ? <Typography variant="body2" color="text.secondary">Not available to pick this week.</Typography>
           : <Stack direction="row" sx={{ gap: 1 }}>
-              <Button size="large" variant="outlined" color="secondary" onClick={() => addLeg({ ...c, game_id: g.game_id }, mk)} sx={{ flex: 1, px: 1 }}>Add to parlay{two ? " (2+)" : ""}</Button>
+              <Button size="large" variant="outlined" color="secondary" onClick={() => addLeg({ ...c, game_id: g.game_id }, mk)} sx={{ flex: 1, px: 1 }}>Add to slip{two ? " (2+)" : ""}</Button>
               <Box sx={{ flex: 1, display: "flex", "& > button": { flex: 1 } }}><PickButton c={c} g={g} locked={locked} size="large" /></Box>
             </Stack>}
         {!S.uid && !locked && <Typography variant="caption" color="text.secondary">Sign in to Claude to pick.</Typography>}
@@ -494,7 +494,7 @@ function Slates() {
             <Typography variant="body2">{s.legs.map(legTxt).join(" · ") || "—"}</Typography>
             {m && s.legs.length > 0 && <Typography variant="caption" color="text.secondary">Boosts: {s.legs.map((l) => `+${Math.round(l.matchup_pct)}%`).join(", ")}</Typography>}
             {rule === "team" && <Typography variant="caption" color="text.secondary">{s.jointNote}</Typography>}
-            {s.legs.length >= 2 && <Box><Button variant="outlined" onClick={() => { setDraft(s.legs); toast(`Loaded ${s.legs.length} legs into your builder.`); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Use in my builder</Button></Box>}
+            {s.legs.length >= 2 && <Box><Button variant="outlined" onClick={() => { setDraft(s.legs); toast(`Loaded ${s.legs.length} legs into your slip.`); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Use in my slip</Button></Box>}
           </Box>
         );
       })}
@@ -1074,25 +1074,35 @@ export function BoardView({ mine: startMine }) {
     </Stack>
   );
 }
+const KIND_LABEL = { td: "TD", line: "Game line", prop: "Prop" };
+const units = (u) => (u == null ? "" : `${u >= 0 ? "+" : "−"}${Math.abs(u).toFixed(2)}u`);
+function legSub(l, g) {
+  const k = FB.legKind(l); const where = g && g.away ? `${g.away} at ${g.home}` : "";
+  if (k === "td") return `${l.team || ""} · ${where}${l.market === "2plus_td" ? " · 2+ TDs" : ""}`;
+  if (k === "prop") return `${l.team || ""} · ${where}`;
+  return where;
+}
 function ParlayCard({ uid, par, r, onDelete }) {
-  const S = useStore(); const ch = FB.parlayChance(par.legs);
+  const S = useStore(); const ch = FB.slipChance(par.legs); const kinds = new Set(par.legs.map(FB.legKind));
+  const pay = FB.slipPayout(par.legs.map((l) => ({ american: l.price ? l.price.american : l.american })));
   return (
     <Card variant="outlined" sx={{ borderRadius: 2 }}><CardContent sx={{ p: 1.5, "&:last-child": { pb: 1.5 }, display: "grid", gap: 0.5 }}>
       <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
         <Typography sx={{ fontWeight: 700, flex: 1, minWidth: 0 }} noWrap>{uid ? `${nameOf(uid)} · ` : ""}{par.name}</Typography>
+        {r.units != null && (r.state === "win" || r.state === "loss") && <Num sx={{ fontWeight: 700, color: r.units >= 0 ? "success.main" : "error.main" }}>{units(r.units)}</Num>}
         <Result r={r} />
       </Stack>
-      <Typography variant="caption" color="text.secondary">Week {par.week} · {par.legs.length} legs · model chance all score {odds1(ch.p)}{ch.sameTeam ? " (has same-team legs: slightly high)" : ch.sameGame ? " (has same-game legs)" : ""}</Typography>
+      <Typography variant="caption" color="text.secondary">Week {par.week} · {par.legs.length} legs{kinds.size > 1 || !kinds.has("td") ? ` (${[...kinds].map((k) => KIND_LABEL[k]).join(", ")})` : ""} · chance all win {odds1(ch.p)}{pay ? ` · legs' prices multiplied ${am(pay.american)}` : ""}{ch.sameTeam ? " · same-team TD legs: a bit high" : ch.sameGame ? " · same-game legs: rough" : ""}</Typography>
       {par.legs.map((l, i) => {
-        const st = r.legStates ? r.legStates[i] : "pending"; const g = S.gameById[l.game_id] || {};
+        const st = r.legStates ? r.legStates[i] : "pending"; const g = S.gameById[l.game_id] || {}; const pr = l.price ? l.price.american : l.american;
         return (
-          <Stack key={l.gsis_id} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-            <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }} noWrap>{l.player} <Typography component="span" variant="caption" color="text.secondary">{l.team} · {g.away} at {g.home}{l.market === "2plus_td" ? " · 2+ TDs" : ""}</Typography></Typography>
+          <Stack key={FB.legId(l) || i} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+            <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }} noWrap>{legText(l)} <Typography component="span" variant="caption" color="text.secondary">{legSub(l, g)}{pr != null ? ` · ${am(pr)}` : ""}</Typography></Typography>
             <Chip size="small" variant="outlined" color={RESULT[st] ? RESULT[st][1] : "default"} label={RESULT[st] ? RESULT[st][0] : st} />
           </Stack>
         );
       })}
-      {onDelete && <Box><Button onClick={onDelete}>Delete parlay</Button></Box>}
+      {onDelete && <Box><Button onClick={onDelete}>Delete slip</Button></Box>}
     </CardContent></Card>
   );
 }
@@ -1128,53 +1138,81 @@ function MyParlays() {
   if (!list.length) return null;
   return (
     <Box>
-      <Typography variant="overline" color="text.secondary">My parlays</Typography>
+      <Typography variant="overline" color="text.secondary">My slips</Typography>
       <Stack spacing={1}>{list.map((par) => <ParlayCard key={par.id} par={par} r={settleParlayFor(S.uid, par)}
         onDelete={FB.parlayLocked(par.legs, S.gameById, Date.now()) ? null : () => deleteParlay(par.id)} />)}</Stack>
     </Box>
   );
 }
 
-/* =========================== PARLAYS =========================== */
+/* =========================== BET SLIP =========================== */
+/* One slip for touchdown, game-line and prop legs. Each leg shows its chance next to its price; the slip shows the
+   chance every leg wins and what the legs' prices multiply to. Saved slips lock at the first kickoff and are graded. */
+function SlipLeg({ l, now }) {
+  const S = useStore(); const g = S.gameById[l.game_id] || {}; const k = FB.legKind(l);
+  const pr = legPrice(l, g.week); const v = pr && l.p ? FB.betValue(l.p, pr.american) : null;
+  const what = k === "td" ? (l.market === "2plus_td" ? "model chance (estimate)" : "model chance") : k === "line" ? "no-margin chance" : "sharp no-margin chance";
+  return (
+    <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography sx={{ fontWeight: 600 }} noWrap>{legText(l)} <Chip size="small" variant="outlined" label={KIND_LABEL[k]} sx={{ height: 20, ml: 0.5 }} /></Typography>
+        <Typography variant="caption" color="text.secondary" component="div">{legSub(l, g)}{FB.isLocked(g, now) ? " · started" : ""}</Typography>
+        <Typography variant="caption" component="div"><Num>{pct(l.p)}</Num> {what}{pr ? <> · price <Num>{am(pr.american)}</Num> {pr.book} (<Num>{pct1(FB.americanToProb(pr.american))}</Num>)</> : " · no price yet"}
+          {v != null && <> · <Num sx={{ color: v >= 0 ? "success.main" : "text.secondary" }}>{v >= 0 ? "+" : "−"}{Math.abs(v * 100).toFixed(1)}%</Num> per unit at that chance</>}
+          {k === "prop" && l.model_p != null && <Typography component="span" variant="caption" color="text.secondary"> · app projection {pct(l.model_p)} (untested)</Typography>}</Typography>
+        {k === "td" && isWindy(g) && <Chip size="small" color="warning" variant="outlined" label={`Wind ${Math.round(g.weather.wind_mph)} mph`} sx={{ height: 20, mt: 0.25 }} />}
+      </Box>
+      <Button onClick={() => removeLeg(FB.legId(l))} sx={{ minHeight: 44 }}>Remove</Button>
+    </Stack>
+  );
+}
 export function ParlaysView() {
   const S = useStore(); const [name, setName] = useState(""); const [pick, setPick] = useState(null);
   const now = Date.now();
   const openGames = S.slate.games.filter((g) => !FB.isLocked(g, now));
   const options = openGames.flatMap((g) => g.teams.flatMap((t) => t.candidates.map(effCand))).filter((c) => c.quality !== "unavailable")
     .sort((a, b) => b.p - a.p).map((c) => ({ ...c, label: `${c.full_name || c.player} · ${c.pos || ""} ${c.team} · ${pct(c.p)}` }));
-  const legs = S.draft; const ch = FB.parlayChance(legs);
+  const legs = S.draft; const ch = FB.slipChance(legs);
+  const priced = legs.map((l) => { const pr = legPrice(l); return { american: pr ? pr.american : null }; });
+  const pay = FB.slipPayout(priced); const ev = ch.p != null && pay ? ch.p * pay.decimal - 1 : null;
   const stale = legs.filter((l) => FB.isLocked(S.gameById[l.game_id], now));
+  const tdOnly = legs.every((l) => FB.legKind(l) === "td");
+  const crossSame = ch.sameGame && !legs.every((l) => FB.legKind(l) === "td") && (() => { const by = {}; legs.forEach((l) => { (by[l.game_id] = by[l.game_id] || []).push(FB.legKind(l)); }); return Object.values(by).some((ks) => ks.length > 1 && ks.some((x) => x !== "td")); })();
   return (
     <Stack spacing={1.5}>
-      <H2>Parlays</H2>
+      <H2>Bet slip</H2>
       <DbNote />
       <Card variant="outlined" sx={{ borderRadius: 2 }}><CardContent sx={{ display: "grid", gap: 1.25, p: 1.5, "&:last-child": { pb: 1.5 } }}>
-        <Typography variant="h6" component="h3">Build a parlay</Typography>
+        <Typography variant="h6" component="h3">Your slip</Typography>
         <Autocomplete options={options} value={pick} onChange={(e, v) => { if (v) { addLeg(v); setPick(null); } }} getOptionLabel={(o) => o.label}
-          isOptionEqualToValue={(a, b) => a.gsis_id === b.gsis_id} renderInput={(p) => <TextField {...p} label="Add a player (open games)" />} />
-        {!legs.length && <Typography variant="body2" color="text.secondary">Add players here, from a player's row or details on TD Picks, or load a suggested slate below.</Typography>}
-        {legs.map((l) => { const g = S.gameById[l.game_id] || {}; return (
-          <Stack key={l.gsis_id} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-            <Box sx={{ flex: 1, minWidth: 0 }}><Typography sx={{ fontWeight: 600 }} noWrap>{l.player} <Typography component="span" variant="caption" color="text.secondary">{l.pos} {l.team}</Typography></Typography>
-              <Typography variant="caption" color="text.secondary">{g.away} at {g.home} · {l.market === "2plus_td" ? <b>2+ TDs</b> : "Anytime TD"} · {pct(l.p)}{l.market === "2plus_td" ? " est." : ""}{l.p_matchup != null && l.matchup_pct >= 8 ? ` → ${pct(l.p_matchup)} matchup` : ""}{FB.isLocked(g, now) ? " · started" : ""}</Typography>
-              {isWindy(g) && <Chip size="small" color="warning" variant="outlined" label={`Wind ${Math.round(g.weather.wind_mph)} mph`} sx={{ height: 20, ml: 0.5 }} />}</Box>
-            <Button onClick={() => removeLeg(l.gsis_id)} sx={{ minHeight: 44 }}>Remove</Button>
-          </Stack>); })}
+          isOptionEqualToValue={(a, b) => a.gsis_id === b.gsis_id} renderInput={(p) => <TextField {...p} label="Add a TD scorer (open games)" />} />
+        <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
+          <Button variant="outlined" href="#gamelines">Add a spread, total or moneyline</Button>
+          <Button variant="outlined" href="#props">Add a player prop</Button>
+        </Stack>
+        {!legs.length && <Typography variant="body2" color="text.secondary">Add TD scorers here or from TD Picks, game lines from Lines, and props from Lines › Props. Or load a suggested TD slate below.</Typography>}
+        {legs.map((l) => <SlipLeg key={FB.legId(l)} l={l} now={now} />)}
         {legs.length > 0 && <>
-          <Typography variant="body2"><b>Chance every leg scores:</b> {odds1(ch.p)}{ch.p ? ` · fair odds ${am(FB.probToAmerican(ch.p))}` : ""}</Typography>
-          {legs.some((l) => l.p_matchup != null) && Math.abs(ch.pMatchup - ch.p) > 1e-4 && <Typography variant="body2" color="text.secondary">With matchups: {odds1(ch.pMatchup)} · fair odds {am(FB.probToAmerican(ch.pMatchup))} (research only)</Typography>}
-          {ch.sameTeam ? <Alert severity="info" sx={{ borderRadius: 2 }}>Two legs are on the same team. Teammates share their team's touchdowns, so both scoring happens a little less often than this estimate: about 9% less often in 2026 games (4.6% of pairs vs 5.0% expected). That gap was too small to be sure of, so the number above is not adjusted.</Alert>
-            : ch.sameGame && <Alert severity="info" sx={{ borderRadius: 2 }}>Two legs are in the same game on opposite teams. In testing those pairs scored together about as often as this estimate says.</Alert>}
-          {stale.length > 0 && <Alert severity="warning" sx={{ borderRadius: 2 }}>{stale.map((l) => l.player).join(", ")} {stale.length > 1 ? "are" : "is"} in a game that has started. Remove to save.</Alert>}
-          <Typography variant="caption" color="text.secondary">Locks when its first game kicks off. If a player doesn't play, that leg is dropped and the rest still count. Sportsbook parlay odds are never quoted here.</Typography>
+          <Box sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25, display: "grid", gap: 0.5 }}>
+            <Typography variant="body2"><b>Chance every leg wins:</b> <Num>{odds1(ch.p)}</Num>{ch.p ? <> · fair odds <Num>{am(FB.probToAmerican(ch.p))}</Num></> : ch.missing ? ` · ${ch.missing} leg${ch.missing > 1 ? "s have" : " has"} no chance yet` : ""}</Typography>
+            {ch.trimmed != null && <Typography variant="body2" color="text.secondary">After the same-team trim: <Num>{odds1(ch.trimmed)}</Num> · fair odds <Num>{am(FB.probToAmerican(ch.trimmed))}</Num></Typography>}
+            <Typography variant="body2"><b>Legs' prices multiplied:</b> {pay ? <><Num>{am(pay.american)}</Num> (pays <Num>{(pay.decimal - 1).toFixed(2)}</Num> per unit)</> : "not every leg has a price yet"}</Typography>
+            {ev != null && <Typography variant="body2" color="text.secondary">At these chances that's <Num sx={{ color: ev >= 0 ? "success.main" : "text.secondary" }}>{ev >= 0 ? "+" : "−"}{Math.abs(ev * 100).toFixed(0)}%</Num> per unit on average. Each leg's price carries the book's margin, so a slip stacks them.</Typography>}
+          </Box>
+          {legs.some((l) => l.p_matchup != null) && tdOnly && (() => { const pc = FB.parlayChance(legs); return Math.abs(pc.pMatchup - pc.p) > 1e-4 ? <Typography variant="body2" color="text.secondary">With matchups: {odds1(pc.pMatchup)} · fair odds {am(FB.probToAmerican(pc.pMatchup))} (research only)</Typography> : null; })()}
+          {ch.sameTeam && <Alert severity="info" sx={{ borderRadius: 2 }}>Two TD legs are on the same team. Teammates share their team's touchdowns, so both scoring happens less often than multiplying says. The trim uses what was measured on 2025 games (QB with a teammate 85%, two RBs 77%, RB with a pass catcher 82%, two pass catchers 78% of the multiplied chance). It didn't improve 2026 forecasts in testing, so the headline number stays unadjusted.</Alert>}
+          {crossSame && <Alert severity="warning" sx={{ borderRadius: 2 }}>Some legs are in the same game, like a team's moneyline and its QB's passing yards. Those move together, so the chance above, which multiplies them as unrelated, is rough. Sportsbooks price same-game parlays their own way, so their price will differ from the multiplied one.</Alert>}
+          {!ch.sameTeam && !crossSame && ch.sameGame && <Alert severity="info" sx={{ borderRadius: 2 }}>Two TD legs are in the same game on opposite teams. In testing those pairs scored together about as often as multiplying says.</Alert>}
+          {stale.length > 0 && <Alert severity="warning" sx={{ borderRadius: 2 }}>{stale.map(legText).join(", ")}: the game has started. Remove to save.</Alert>}
+          <Typography variant="caption" color="text.secondary">How chances are made: TD legs use the app's model, game lines and props use the sharpest books' price with the margin removed. In testing none of these beat the closing price on its own, so treat any edge shown as research. Locks when its first game kicks off. A void leg (player didn't play) or a push drops out and the rest still count. Nothing here places a bet.</Typography>
           <TextField label="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
           <Stack direction="row" sx={{ gap: 1 }}>
-            <Button variant="contained" size="large" sx={{ flex: 1 }} disabled={legs.length < 2 || !S.uid || stale.length > 0} onClick={async () => { if (await saveParlay(name)) setName(""); }}>Save parlay ({legs.length} legs)</Button>
+            <Button variant="contained" size="large" sx={{ flex: 1 }} disabled={legs.length < 2 || !S.uid || stale.length > 0} onClick={async () => { if (await saveParlay(name)) setName(""); }}>Save slip ({legs.length} legs)</Button>
             <Button size="large" onClick={() => setDraft([])}>Clear</Button>
           </Stack>
         </>}
       </CardContent></Card>
-      <Fold title="Suggested slates" summary="Highest chance or best matchup" defaultExpanded><Slates /></Fold>
+      <Fold title="Suggested TD slates" summary="Highest chance or best matchup"><Slates /></Fold>
       <MyParlays />
     </Stack>
   );
@@ -1506,7 +1544,7 @@ function LineMoves({ week, market }) {
   return (
     <Card variant="outlined" sx={{ borderRadius: 2 }}><CardContent sx={{ display: "grid", gap: 0.75 }}>
       <Typography variant="h6" component="h3">Line moves · {moves.length}{big ? ` (${big} big)` : ""}</Typography>
-      <Typography variant="caption" color="text.secondary">Since the first price uploaded this week for each book. ▲ green = pays more now, ▼ red = pays less. Big = 2+ points of implied chance.</Typography>
+      <Typography variant="caption" color="text.secondary">Since the first price uploaded this week for each book. ▲ green = pays more now, ▼ red = pays less. Big = 2+ points of implied chance. A move usually follows news, so the newer price is the better guide: in Weeks 10 to 12, players whose price got 2+ points longer scored 19% of the time, against the 30% their opening price implied.</Typography>
       <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none", display: "grid", gap: 0.5 }}>
         {shown.map((m) => (
           <Box component="li" key={`${m.gsis_id}|${m.book}`} sx={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", columnGap: 1, py: 0.5, borderBottom: 1, borderColor: "divider" }}>
@@ -1584,7 +1622,7 @@ function WeeklyRankings({ onOpen }) {
             {view !== "chance" && <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}><PriceUsed b={x.best} />{x.stale && <> · <StaleTag /></>}</Typography>}
           </ButtonBase>
           <Stack direction="row" sx={{ gap: 1, mt: 0.5 }}>
-            <ParlayButton c={c} locked={locked} msg="Added to parlay." />
+            <ParlayButton c={c} locked={locked} msg="Added to your slip." />
             <PickButton c={c} g={g} locked={locked} />
           </Stack>
         </Box>

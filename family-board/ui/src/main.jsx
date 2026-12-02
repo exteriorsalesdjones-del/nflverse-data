@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AppBar, Box, BottomNavigation, BottomNavigationAction, Button, ButtonBase, Container, CssBaseline, IconButton, Paper, Snackbar, Stack, ThemeProvider, Toolbar, Typography, createTheme, Alert } from "@mui/material";
-import { FB, useStore, loadData, connect, setToast, myItems, ensureExtras, allLineRows } from "./store.js";
+import { FB, useStore, loadData, connect, setToast, myItems, ensureExtras, ensureBets, allLineRows } from "./store.js";
+import { PropsView } from "./props.jsx";
 import { Icon, P } from "./icons.jsx";
 import { ResearchView } from "./research.jsx";
 import { HomeView } from "./home.jsx";
@@ -12,12 +13,14 @@ import { WeekView, TouchdownsView, BoardView, AdminView, ParlaysView, LinesView,
 /* Five destinations. Every older page still has its own address (#parlays, #uploads, #touchdowns, ...) and now lives
    inside one of them: SECTION says which tab a page belongs to, SUBNAV lists the pages inside a tab. */
 const TABS = [["home", "Home", P.home], ["week", "TD Picks", P.week], ["gamelines", "Lines", P.lines], ["board", "Pick Hub", P.board], ["research", "Research", P.analysis], ["dfs", "DFS", P.dfs]];
-const ROUTES = ["home", "week", "parlays", "uploads", "lines", "defense", "touchdowns", "board", "picks", "admin", "analysis", "research", "gamelines", "dfs"];
-const SECTION = { home: "home", week: "week", parlays: "week", uploads: "week", lines: "week", gamelines: "gamelines", board: "board", picks: "board",
+const ROUTES = ["home", "week", "parlays", "slip", "props", "uploads", "lines", "defense", "touchdowns", "board", "picks", "admin", "analysis", "research", "gamelines", "dfs"];
+const SECTION = { home: "home", week: "week", parlays: "board", slip: "board", uploads: "week", lines: "week", gamelines: "gamelines", props: "gamelines", board: "board", picks: "board",
   research: "research", analysis: "research", touchdowns: "research", defense: "research", dfs: "dfs" };
-const SUBNAV = { week: ["TD Picks pages", [["week", "Players"], ["parlays", "Parlays"], ["uploads", "Prices"]]],
+const SUBNAV = { week: ["TD Picks pages", [["week", "Players"], ["uploads", "Prices"]]],
+  gamelines: ["Lines pages", [["gamelines", "Games"], ["props", "Props"]]],
+  board: ["Pick Hub pages", [["board", "Picks"], ["slip", "Bet slip"]]],
   research: ["Research pages", [["research", "Stats & tests"], ["touchdowns", "TD Log"], ["defense", "Defense"]]] };
-const PAGE = { lines: "uploads", analysis: "research" };   // older addresses for the same page
+const PAGE = { lines: "uploads", analysis: "research", parlays: "slip", picks: "board" };   // older addresses for the same page
 
 /* Pages inside a tab: plain links styled as underlined tabs (the current one is marked for screen readers). */
 function SubNav({ label, items, value, notes }) {
@@ -96,10 +99,10 @@ function makeTheme(mode) {
 
 const hashTab = () => { const t = (location.hash || "#home").slice(1); return ROUTES.includes(t) ? t : "home"; };
 
-function SlateBar() {
+function SlateBar({ showPicks }) {
   const S = useStore();
   if (!S.slate) return null;
-  const mine = S.uid ? Object.values(myItems()).filter((p) => p.week === S.slate.week && p.status === "submitted") : [];
+  const mine = S.uid && showPicks ? Object.values(myItems()).filter((p) => p.week === S.slate.week && p.status === "submitted") : [];
   const legs = S.draft.length;
   if (!mine.length && !legs) return null;
   const bar = { justifyContent: "space-between", px: 2, py: 1.25, borderRadius: 3, boxShadow: 3, minHeight: 48 };
@@ -109,9 +112,9 @@ function SlateBar() {
         <Typography sx={{ fontWeight: 700 }} noWrap>{legs ? "" : `My week ${S.slate.week} slate · `}{mine.length} pick{mine.length > 1 ? "s" : ""}</Typography>
         {!legs && <Typography variant="body2" noWrap sx={{ opacity: 0.9, ml: 1, maxWidth: "55%" }}>{mine.map((p) => p.player.split(" ").slice(-1)[0]).join(", ")}</Typography>}
       </ButtonBase>}
-      {legs > 0 && <ButtonBase onClick={() => { location.hash = "parlays"; }} sx={{ ...bar, flex: 1, minWidth: 0, bgcolor: "secondary.main", color: "secondary.contrastText" }}>
-        <Typography sx={{ fontWeight: 700 }} noWrap>Parlay · {legs} leg{legs > 1 ? "s" : ""}</Typography>
-        {!mine.length && <Typography variant="body2" sx={{ opacity: 0.9, ml: 1 }}>Build ›</Typography>}
+      {legs > 0 && <ButtonBase onClick={() => { location.hash = "slip"; }} sx={{ ...bar, flex: 1, minWidth: 0, bgcolor: "secondary.main", color: "secondary.contrastText" }}>
+        <Typography sx={{ fontWeight: 700 }} noWrap>Bet slip · {legs} leg{legs > 1 ? "s" : ""}</Typography>
+        {!mine.length && <Typography variant="body2" sx={{ opacity: 0.9, ml: 1 }}>Open ›</Typography>}
       </ButtonBase>}
     </Stack>
   );
@@ -126,16 +129,16 @@ function App() {
     const on = () => { setTab(hashTab()); setMsg(null); window.scrollTo(0, 0); };
     window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on);
   }, []);
-  useEffect(() => { if (["home", "touchdowns", "defense", "board", "picks", "admin"].includes(tab)) ensureExtras(); }, [tab]);
+  useEffect(() => { if (["home", "touchdowns", "defense", "board", "picks", "admin", "slip", "parlays"].includes(tab)) ensureExtras(); if (["props", "slip", "parlays", "board", "picks"].includes(tab)) ensureBets(); }, [tab]);
   // prices older than 2 hours for games kicking off in the next 24 hours (worth refreshing before lock)
   const soon = new Set(S.slate ? S.slate.games.filter((g) => { const k = FB.etToUtcMs(g.kickoff_et) - Date.now(); return k > 0 && k < 864e5; })
     .flatMap((g) => g.teams.flatMap((t) => t.candidates.map((c) => c.gsis_id))) : []);
   const stale = S.slate ? allLineRows(S.slate.week).filter((r) => soon.has(r.gsis_id) && !FB.priceFresh(r, Date.now())).length : 0;
   const tabs = TABS; const navValue = SECTION[tab] || false; const sub = SUBNAV[navValue]; const page = PAGE[tab] || tab;
-  const subNotes = { parlays: S.draft.length ? [S.draft.length, `${S.draft.length} leg${S.draft.length > 1 ? "s" : ""} in your parlay`] : null,
+  const subNotes = { slip: S.draft.length ? [S.draft.length, `${S.draft.length} leg${S.draft.length > 1 ? "s" : ""} in your bet slip`] : null,
     uploads: stale > 0 ? [stale > 99 ? "99+" : stale, `${stale} price${stale > 1 ? "s" : ""} over 2 hours old for games in the next day`, theme.palette.warning.main] : null };
   const fresh = S.meta && `Updated ${FB.fmtEt(Date.parse(S.meta.refreshed_at), { month: "short", day: "numeric" })} ET${(Date.now() - Date.parse(S.meta.refreshed_at)) / 3600e3 > 36 ? " · may be out of date" : ""}`;
-  const View = { home: HomeView, week: WeekView, parlays: ParlaysView, uploads: LinesView, lines: LinesView, defense: DefenseView, touchdowns: TouchdownsView, board: BoardView, picks: () => <BoardView mine />, admin: AdminView, analysis: ResearchView, research: ResearchView, gamelines: GameLinesView, dfs: DfsView }[tab];
+  const View = { home: HomeView, week: WeekView, parlays: ParlaysView, slip: ParlaysView, props: PropsView, uploads: LinesView, lines: LinesView, defense: DefenseView, touchdowns: TouchdownsView, board: BoardView, picks: () => <BoardView mine />, admin: AdminView, analysis: ResearchView, research: ResearchView, gamelines: GameLinesView, dfs: DfsView }[tab];
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
@@ -156,7 +159,7 @@ function App() {
         {S.meta && <Typography variant="caption" color="text.secondary" sx={{ display: { xs: "block", sm: "none" }, mt: 3, textAlign: "center" }}>{fresh}</Typography>}
       </Container>
       <Box component="nav" aria-label="Main" id="main-nav" sx={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 1100 }}>
-        {tab === "week" && <Box sx={{ px: "max(12px, env(safe-area-inset-left, 0px))", pb: 1, maxWidth: 900, mx: "auto" }}><SlateBar /></Box>}
+        {["week", "gamelines", "props"].includes(tab) && <Box sx={{ px: "max(12px, env(safe-area-inset-left, 0px))", pb: 1, maxWidth: 900, mx: "auto" }}><SlateBar showPicks={tab === "week"} /></Box>}
         <Paper elevation={8} square sx={{ pb: "env(safe-area-inset-bottom, 0px)" }}>
           <BottomNavigation showLabels value={navValue} onChange={(e, v) => { location.hash = v; }} sx={{ height: 60, maxWidth: 900, mx: "auto" }}>
             {tabs.map(([k, l, d]) => <BottomNavigationAction key={k} value={k} label={l} icon={<Icon d={d} />} />)}
