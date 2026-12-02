@@ -1,0 +1,229 @@
+{
+ "seasons": "2021-2026 regular season",
+ "quarterbacks": {
+  "team_games": 2880,
+  "last_game_rule_wrong": 0.1188,
+  "with_reports_wrong": 0.0983,
+  "wrong_per_week_of_32_teams": {
+   "last game": 3.8,
+   "with reports": 3.14
+  },
+  "of_the_last_game_misses": {
+   "n": 342,
+   "old starter listed Out or Doubtful": 0.211,
+   "old starter off the active list (reserve, practice squad, released)": 0.094,
+   "old starter Questionable": 0.132,
+   "no report at all on the old starter": 0.582
+  },
+  "of_the_misses_left_with_reports": {
+   "n": 283,
+   "the real starter had started in the last eight games (a return)": 0.41,
+   "the real starter had not (new starter)": 0.59
+  },
+  "by_season_wrong_with_reports": {
+   "2021": 0.1063,
+   "2022": 0.102,
+   "2023": 0.1035,
+   "2024": 0.1035,
+   "2025": 0.0938,
+   "2026": 0.0706
+  },
+  "first_week_of_season_wrong (last game of the season before)": 0.552
+ },
+ "players_the_builder_would_use": {
+  "player_weeks": 12884,
+  "did_not_play": 0.0807,
+  "by_flag": {
+   "listed Out or Doubtful": {
+    "n": 426,
+    "share_of_all": 0.0331,
+    "played": 0.002,
+    "points_vs_usual_all": 0.001,
+    "points_vs_usual_when_played": 0.422,
+    "share_of_the_no_shows": 0.409
+   },
+   "listed Questionable": {
+    "n": 734,
+    "share_of_all": 0.057,
+    "played": 0.738,
+    "points_vs_usual_all": 0.609,
+    "points_vs_usual_when_played": 0.815,
+    "share_of_the_no_shows": 0.185
+   },
+   "no flag": {
+    "n": 11548,
+    "share_of_all": 0.8963,
+    "played": 0.979,
+    "points_vs_usual_all": 0.915,
+    "points_vs_usual_when_played": 0.932,
+    "share_of_the_no_shows": 0.237
+   },
+   "off the active list (reserve, practice squad, released)": {
+    "n": 176,
+    "share_of_all": 0.0137,
+    "played": 0.0,
+    "points_vs_usual_all": 0.0,
+    "points_vs_usual_when_played": null,
+    "share_of_the_no_shows": 0.169
+   }
+  },
+  "by_flag_rb_wr_te": {
+   "listed Out or Doubtful": {
+    "n": 332,
+    "share_of_all": 0.0329,
+    "played": 0.003,
+    "points_vs_usual_all": 0.001,
+    "points_vs_usual_when_played": 0.422,
+    "share_of_the_no_shows": 0.45
+   },
+   "listed Questionable": {
+    "n": 649,
+    "share_of_all": 0.0642,
+    "played": 0.766,
+    "points_vs_usual_all": 0.631,
+    "points_vs_usual_when_played": 0.812,
+    "share_of_the_no_shows": 0.207
+   },
+   "no flag": {
+    "n": 8983,
+    "share_of_all": 0.8891,
+    "played": 0.988,
+    "points_vs_usual_all": 0.903,
+    "points_vs_usual_when_played": 0.913,
+    "share_of_the_no_shows": 0.152
+   },
+   "off the active list (reserve, practice squad, released)": {
+    "n": 140,
+    "share_of_all": 0.0139,
+    "played": 0.0,
+    "points_vs_usual_all": 0.0,
+    "points_vs_usual_when_played": null,
+    "share_of_the_no_shows": 0.19
+   }
+  },
+  "by_position": {
+   "QB": {
+    "n": 2780,
+    "did_not_play": 0.1097,
+    "no_flag_did_not_play": 0.0526,
+    "questionable_n": 85,
+    "questionable_played": 0.529
+   },
+   "RB": {
+    "n": 3430,
+    "did_not_play": 0.0708,
+    "no_flag_did_not_play": 0.0098,
+    "questionable_n": 217,
+    "questionable_played": 0.765
+   },
+   "TE": {
+    "n": 1625,
+    "did_not_play": 0.0708,
+    "no_flag_did_not_play": 0.0156,
+    "questionable_n": 80,
+    "questionable_played": 0.75
+   },
+   "WR": {
+    "n": 5049,
+    "did_not_play": 0.0747,
+    "no_flag_did_not_play": 0.0132,
+    "questionable_n": 352,
+    "questionable_played": 0.77
+   }
+  },
+  "rb_wr_te": {
+   "player_weeks": 10104,
+   "did_not_play": 0.0727,
+   "no_flag_no_shows_per_week": 1.17
+  },
+  "no_flag_no_shows_roster_status": {
+   "ACT": 209,
+   "INA": 38
+  },
+  "no_flag_no_shows_per_week": 2.57,
+  "questionable_per_week": 7.65,
+  "questionable_discount_rb_wr_te": {
+   "fit_no_flag_2021_2024": 0.877,
+   "fit_questionable_2021_2024": 0.604,
+   "discount": 0.689,
+   "train_n": 503,
+   "test_n": 146,
+   "test_squared_error_removed": 0.156,
+   "test_90pct_range": [
+    0.0588,
+    0.2588
+   ],
+   "test_points_vs_no_flag_level": 0.723,
+   "test_played": 0.753,
+   "by_season_points_vs_no_flag_level": {
+    "2021": 0.704,
+    "2022": 0.688,
+    "2023": 0.723,
+    "2024": 0.77,
+    "2025": 0.814,
+    "2026": 0.578
+   }
+  }
+ },
+ "after_missing_games_rb_wr_te": {
+  "played his team's last game": {
+   "player_weeks": 10104,
+   "share_with_no_flag": 0.888,
+   "no_flag_n": 8972,
+   "no_flag_played": 0.988,
+   "no_flag_points_vs_usual": 0.904,
+   "questionable_n": 649,
+   "questionable_played": 0.766,
+   "questionable_points_vs_usual": 0.631
+  },
+  "missed 1 game": {
+   "player_weeks": 646,
+   "share_with_no_flag": 0.322,
+   "no_flag_n": 208,
+   "no_flag_played": 0.913,
+   "no_flag_points_vs_usual": 0.776,
+   "questionable_n": 122,
+   "questionable_played": 0.713,
+   "questionable_points_vs_usual": 0.589
+  },
+  "missed 2 games": {
+   "player_weeks": 344,
+   "share_with_no_flag": 0.198,
+   "no_flag_n": 68,
+   "no_flag_played": 0.853,
+   "no_flag_points_vs_usual": 0.716,
+   "questionable_n": 53,
+   "questionable_played": 0.642,
+   "questionable_points_vs_usual": 0.506
+  },
+  "missed 3 or more": {
+   "player_weeks": 488,
+   "share_with_no_flag": 0.16,
+   "no_flag_n": 78,
+   "no_flag_played": 0.897,
+   "no_flag_points_vs_usual": 0.766,
+   "questionable_n": 66,
+   "questionable_played": 0.712,
+   "questionable_points_vs_usual": 0.47
+  },
+  "listed Out the week before (still on the team)": {
+   "n": 408,
+   "played": 0.407,
+   "points_vs_usual": 0.316,
+   "this_week": {
+    "listed Out or Doubtful": {
+     "n": 202,
+     "played": 0.0
+    },
+    "listed Questionable": {
+     "n": 105,
+     "played": 0.629
+    },
+    "no flag": {
+     "n": 101,
+     "played": 0.99
+    }
+   }
+  }
+ }
+}

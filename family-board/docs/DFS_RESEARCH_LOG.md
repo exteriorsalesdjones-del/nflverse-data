@@ -49,7 +49,7 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | 9 | Small sets (1-5 lineups): single-entry, 3-max and 5-max strategy vs mass multi-entry | done Dec 2 (run 9): each added lineup is worth about the same as the one before; the limits only matter at five lineups; for one lineup the highest projection is as good as the tournament pick |
 | 10 | Showdown / single game: captain choice, duplication, kickers and defenses | |
 | 11 | Defense and kicker projections: what predicts them (our kicker model has no skill) | |
-| 12 | Quarterbacks and injuries: starter detection, backups stepping in, late-week news | open. Start from run 9's by-product: in Week 12 the app projected Drew Lock as Seattle's quarterback (Sam Darnold played and had no projection) and gave 10.4 points to a Seattle running back who recorded nothing; the builder used that back in 10 of 15 afternoon-slate lineups |
+| 12 | Quarterbacks and injuries: starter detection, backups stepping in, late-week news | done Dec 2 (run 10): players listed Out keep a full projection unless the salary file removes them; Questionable players score about 70% of normal (tested); the weekend's injury report reaches the app only on Sunday morning. Run 9's Seattle quarterback note is corrected there |
 | 13 | Late swap strategy and the FLEX spot | |
 | 14 | Contest selection: rake, field size, payout shape, bankroll for a small player | built Dec 2 by the owner's other chat (contest finder on the DFS tab: fee bands, house cut, payout shape); not researched or tested in these runs |
 | 15 | Outcome curves: are our floors/ceilings right for stacks (lineup level), not just players | |
@@ -91,6 +91,12 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | Single-game slates: captain chosen by ceiling instead of projection (owner's item B) | Run 7, 1,538 games: lineup -1.31 ± 0.28 real points, near-best 25.9% against 27.5% (the ceiling captain is the game's top scorer a little more often, 23% against 20%) | **dropped** |
 | Learning loop (owner's item C): record winning lineups; weekly replay of the settings on every archived slate; propose a change only when 5 of the last 6 weeks agree and the pooled range is above zero; the owner applies it | Run 8, replayed over 102 past weeks: that rule proposed the truly good big change 90% of the time and the two truly bad ones 0%. "3 of the last 4 weeks" proposed a bad one 17% of the time. Judging from one contest a week, or from what winners looked like, did not work | **adopt, build Thursday (#16)** |
 | One lineup (single entry): pick it by its chance of a top finish instead of by projection | Run 9, 6 slates: the tournament pick against the highest-projection lineup, chance of the top 1%: -0.29, +0.09, +0.07, +0.13, -0.11, -0.13 points (each ± about 0.14); the "balanced" pick -0.18 on average | **no change.** For one lineup the highest projection is as good as anything the builder finds. Not claimed as a gain |
+| Take a player out of the lineup pool when this week's injury report lists him Out or Doubtful, whatever the salary file says | Run 10: 332 such player-weeks 2021-2026, 0.3% played. Today only the salary file's tag removes a player; in Week 12 eleven players the app's own data listed Out carried full projections (up to 20.5 points) | **adopt, build Thursday (#16)** |
+| Count a Questionable running back, receiver or tight end at 70% of his projection, labeled, with a switch | Run 10: fitted on 2021-2024 (503 player-weeks: 0.69 of the usual level); checked on 2025-2026 (146): 15.6% of squared error removed (90% range 5.9% to 25.9%), 75% played, 72% of the usual points | **adopt, build Thursday (#16)** |
+| Say which week's report a status comes from; show last week's "Out" as "out last week, no new report yet" instead of "Out" | Run 10: early in the week the app carries last week's report. Of 408 players listed Out the week before and still on the team, 41% played the next game (32% of their usual points) | **adopt the label, build Thursday (#16).** A number to count such a player at: test more (not checked out of sample) |
+| Page: withdraw a quarterback's projection whenever DraftKings prices a teammate quarterback higher (today only when 12% higher), and name the source truthfully | Run 10, Week 12: DraftKings' dearest quarterback was the main passer on 24 of 24 teams, including all 5 where the gap was under 12% (Seattle's Lock slipped through at 10%). This week the file says "DraftKings salaries" for San Francisco and the Chargers while projecting the other quarterback | **adopt, build Thursday (#16)**; one week of evidence, re-check on Week 13 |
+| Flag a player who has missed his team's recent games ("has not played since Week 7") | Run 10: back with no flag after 1, 2, 3+ missed games (208, 68, 78 player-weeks) they scored 78%, 72%, 77% of their average against 90% for players who had not missed; 85-91% played | **adopt the flag, build Thursday (#16).** A discount: test more (small samples) |
+| One full refresh on Saturday morning | Run 10: game statuses for Sunday's teams are published Friday afternoon, after the Friday 8:40 AM refresh; the next full refresh is Sunday about 10 AM ET. A lineup built on Saturday sees no Out or Questionable tags from the report | **owner's decision** (it changes a scheduled task) |
 
 ---
 
@@ -825,3 +831,104 @@ tested here.
   4 and single games stay as they are.
 - One lineup: no change.
 - Next: item 12 (quarterbacks and injuries), starting from the Seattle miss.
+
+---
+
+## Run 10 — Wed Dec 2 2026, 1:45 PM ET — quarterbacks and injuries (item 12)
+Sources read through search summaries only.
+
+**What is written.**
+- Final injury report: Questionable players played 70.7% of the time and Doubtful players 6.9% in one count
+  ([Footballguys 2025](https://www.footballguys.com/article/2025-chance-to-play-questionable-vs-doubtful)), 71% and
+  5.9% in the one before
+  ([Footballguys 2024](https://www.footballguys.com/article/2024-injury-index-chance-to-play-questionable-vs-doubtful)).
+  Older studies (2008-2009, before "probable" was dropped) gave about 50%
+  ([TeamRankings](https://www.teamrankings.com/blog/nfl/nfl-injury-analysis-how-often-do-hurt-players-actually-play-1-of-4)).
+- Teams name their inactive players about 90 minutes before kickoff
+  ([ESPN](https://africa.espn.com/fantasy/football/story/_/page/FFSundayInactives-46881279/nfl-fantasy-football-espn-injured-inactives-watchlist-week-10-2025-november-9)).
+  No free feed of inactives reaches the app before the game.
+
+**Questions.** How often is the expected starter wrong? How often does a player the builder would use not play, and
+how much of that do the free reports say in advance? What does the app do with those reports today?
+
+**Tests** (`research/starters_noshows.py`; 2021-2026 regular seasons; nflverse weekly statistics, final injury reports
+and weekly rosters; results in `research/starters_noshows_results.json`).
+
+*1. Quarterbacks* (2,880 team games; each team's first game of a season left out). "Main passer" is the quarterback who
+threw most of the team's passes.
+
+| Way of naming him in advance | Wrong | Teams a week |
+|---|---|---|
+| Whoever threw the most passes last game (the app's last resort) | 11.9% | 3.8 of 32 |
+| The same, skipping anyone listed Out or Doubtful or off the active list | 9.8% | 3.1 of 32 |
+| DraftKings' dearest quarterback, Week 12 only (24 teams, file of Sunday 12:37 PM ET) | 0 of 24 | |
+| On those 24 teams: last game 4 wrong; with reports 1 wrong (Seattle) | | |
+
+- The free reports explain less than half of quarterback changes: of the 342 misses, the old starter was listed Out or
+  Doubtful in 21%, was off the active list in 9%, Questionable in 13%, and had nothing against his name in 58%.
+- Of the misses left, 41% were a starter coming back and 59% a new starter. Neither shows in a report. Prices do show
+  it, but there is no free salary history, so the DraftKings rule has one week of evidence.
+
+*2. Running backs, receivers and tight ends the builder would use* (averaged 8+ PPR points over four games and played
+the team's last game; 10,104 player-weeks). 7.3% did not play the next game.
+
+| That week's report or roster | Share of players | Played | Points against his four-game average | Share of all who sat |
+|---|---|---|---|---|
+| Listed Out or Doubtful | 3.3% | 0.3% | 0% | 45% |
+| Off the active list (reserve, practice squad, released) | 1.4% | 0% | 0% | 19% |
+| Listed Questionable | 6.4% | 76.6% | 63% (81% when he played) | 21% |
+| No flag | 88.9% | 98.8% | 90% (91% when he played) | 15% |
+
+- 85% of the players who sat carried a flag beforehand. A usable player with no flag sits about 1.2 times a week
+  across the league. Questionable quarterbacks played 53% of the time (85 cases).
+
+*3. A discount for Questionable players* (running backs, receivers, tight ends). Fitted on 2021-2024 (503
+player-weeks): 0.69 of what the same average predicts for a player with no flag. Checked on 2025-2026 (146
+player-weeks): squared error down 15.6% (90% range 5.9% to 25.9%); they scored 72% of the no-flag level and 75%
+played. By season 0.70, 0.69, 0.72, 0.77, 0.81, 0.58.
+
+*4. After missed games.*
+- Back with no flag after missing 1, 2, or 3+ of the team's games (208, 68, 78 player-weeks): 91%, 85%, 90% played
+  and they scored 78%, 72%, 77% of their average, against 90% for players who had not missed. Small samples.
+- Listed Out the week before and still on the team (408): 41% played the next game, at 32% of their usual points.
+  When the new report came: Out or Doubtful again (202) 0% played; Questionable (105) 63%; no flag (101) 99%.
+
+*5. What the app did in Week 12* (projections on hand, 332 players). Twenty players projected for 5+ points recorded
+nothing: 199 of 2,621 projected points (7.6%).
+- 11 were listed Out in the app's own data and still had a full projection (Kenneth Walker III 20.5, Parker
+  Washington 16.5, Bhayshul Tuten 15.4). The page takes a player out of the pool only when the salary file marks him
+  out; the app's own report only adds a note. DraftKings had marked 10 of the 11 by Sunday 12:37 PM ET; the eleventh
+  played Thursday and was not in that file.
+- 4 were Questionable and all four sat (Tee Higgins, Brock Bowers, Denzel Boston, Josh Jacobs).
+- 5 had no flag: Drew Lock (see the correction below), Emanuel Wilson (had not played since Week 7; his Week 2-7
+  workload was still projected in full), Ryan Flournoy, Darnell Washington, Efton Chism III.
+
+*6. What the app has this week* (Tuesday Dec 1 refresh).
+- Ten players are projected for 3+ points while the app's data says Out, and the salary file marks none of them out
+  (nine show Q on DraftKings, Kenneth Walker III shows nothing: 19.2 points, and Kansas City plays Thursday). That
+  "Out" is last week's: the refresh uses the newest report week it has, and on a Tuesday that is the week before.
+  Walker practiced in full this week.
+- San Francisco and the Chargers: the app projects Mac Jones and DJ Uiagalelei because last week's report listed
+  Brock Purdy and Justin Herbert Out. DraftKings prices Purdy ($6,900) and Herbert ($5,200) as the starters, both
+  tagged Q. The file names "DraftKings salaries" as the source for both teams, which is not what happened. With a
+  DraftKings file loaded the page withdraws Jones and Uiagalelei and warns, so neither can be used by mistake.
+- Timing: from Friday's refresh the new week's rows replace last week's, but game statuses for Sunday's teams are
+  published Friday afternoon, after the 8:40 AM refresh. The next full refresh is Sunday about 10 AM ET. **A lineup
+  built on Saturday sees no Out or Questionable tags from the injury report, only DraftKings' own tags as of Friday
+  morning.**
+
+**Correction to run 9.** The Seattle quarterback miss was in the copy of Week 12 that was graded, and that copy was
+made after the game (the archive began Nov 30; the game is flagged "late"). By then DraftKings no longer listed
+Seattle's slate, so the starter fell back to "most passes last game" (Drew Lock). With the DraftKings file of Sunday
+12:37 PM ET the app's own rule names Sam Darnold ($5,500 against Lock's $5,000). The page's second check did not
+catch it either: it withdraws a quarterback only when a teammate costs 12% more, and the gap was 10%. Emanuel Wilson
+stands as reported.
+
+**Decision.**
+- Build Thursday: this week's Out and Doubtful leave the pool whatever the salary file says; Questionable counts at
+  70% with a label and a switch; each status says which week's report it is from; the page withdraws a quarterback
+  whenever DraftKings prices a teammate higher; a flag for players who have missed recent games; the source label
+  for quarterbacks made truthful.
+- Test more: a number for "out last week, no new report yet" and for players back from missed games.
+- Owner's decision: one full refresh on Saturday morning, so Friday's final report is in before weekend lineups.
+- Next: item 6 (stacking rules on real past weeks).

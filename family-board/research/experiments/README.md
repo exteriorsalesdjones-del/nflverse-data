@@ -10,3 +10,8 @@ Run 9 (Dec 2): `small_sets.js` (sets of 2 to 5 lineups under the three settings;
 limit binds at five lineups; `which_limit.log`) and `single_entry.js` (one lineup: tournament pick against highest
 projection; `single_entry_week13.log`, `single_entry_week12.log`). They used a trial copy made the same way from the
 Dec 2 `artifact/dfs.js` (`dfs_corr2.js`).
+
+Run 10 (Dec 2): `week12_quarterbacks.py` (recent quarterback misses by name, and DraftKings' dearest quarterback
+against the main passer in Week 12) and `week12_no_shows.py` (every Week 12 player projected for 5+ points who recorded
+nothing, with what each free source said beforehand). Both read files from the session scratchpad (`S`); the history
+test itself is `research/starters_noshows.py`.
