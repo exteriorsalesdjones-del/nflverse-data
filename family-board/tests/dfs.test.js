@@ -387,3 +387,20 @@ test("choosing a contest: house cut, fee filter, payouts scaled to the real priz
   for (let i = 1; i < fit.length - 1; i++) assert.ok(fit[i - 1].back >= fit[i].back, "sorted by prize money back per $1");
   assert.deepStrictEqual(D.contestFit({}, list), [], "no built lineups, no ranking");
 });
+
+test("the builder decides: setups that suit the contest, judged on shared fresh slates, best prize money back kept", async () => {
+  const gppS = D.autoSetups({ kind: "tournament", field: 100000 }, 5), cashS = D.autoSetups({ kind: "double_up", field: 100 }, 3), one = D.autoSetups({ kind: "tournament", field: 100000 }, 1);
+  assert.ok(gppS.every((s) => s.plan.length === 5) && gppS.some((s) => s.plan.every((t) => t === "aggressive")), "a big tournament tries lineups that chase first place");
+  assert.ok(!gppS.some((s) => s.plan.every((t) => t === "balanced")), "a big top-heavy tournament does not try all-steady sets");
+  assert.ok(cashS.every((s) => s.plan.filter((t) => t === "balanced").length >= 1) && cashS[0].plan.every((t) => t === "balanced"), "a double-up tries steady lineups");
+  assert.strictEqual(new Set(one.map((s) => s.plan.join() + s.risk + s.value)).size, one.length, "no setup is tried twice");
+  assert.ok(D.autoSetups({ kind: "tournament", field: 200 }, 3).some((s) => s.plan.every((t) => t === "balanced")), "a small tournament also tries steady lineups");
+  const pool = poolOf(main), rl = D.rules("dk:classic"), contest = { kind: "tournament", fee: 20, field: 50000, prizes: 850000 };
+  const res = await D.autoBuild(pool, M, { rules: rl, contest, genSims: 150, sims: 200, reportSims: 200, judgeSims: 300, candidates: 50, seed: 4 }, 3);
+  assert.ok(!res.error, res.error); assert.strictEqual(res.lineups.length, 3); assert.ok(res.report && res.report.vecs.length === 3, "the kept set still ranks contests");
+  const a = res.auto; assert.ok(a && a.tried.length >= 3 && a.tried.filter((t) => t.picked).length === 1);
+  assert.ok(a.tried[0].picked && a.back === a.tried[0].back, "the kept setup is the one with the most prize money back");
+  for (let i = 1; i < a.tried.length; i++) assert.ok(a.tried[i - 1].back >= a.tried[i].back);
+  assert.deepStrictEqual(res.lineups.map((l) => l.type), a.picked.plan.map((t) => t), "the lineups are the kept setup's");
+  assert.strictEqual(res.fieldLineups, undefined, "the assumed field is not kept on the result");
+});

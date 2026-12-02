@@ -534,6 +534,44 @@
       out.push(row); });
     return out.sort(function (a, b) { return (b.back || -1) - (a.back || -1); }); }
 
+  /* ------------------------------------------------------------------------------------------ the builder decides
+     For people who do not want to set a goal, value emphasis or risk: tries a few setups that suit the contest's
+     structure and keeps the set that gets the most prize money back per $1 of entry fees IN THAT CONTEST, judged on
+     one shared set of fresh simulated slates and one shared assumed field (so the setups are compared fairly, and not
+     on the slates that built or chose them). Same caveat as everywhere: the field is an assumption, so this ranks
+     setups for this contest and is not a real expected return.
+     base: the generate() settings without plan / risk / valueEmphasis; n: lineups wanted. */
+  function autoSetups(contest, n, rl) { var cash = isCash(contest || {}), N = +(contest && contest.field) || 10000, paid = paidShare(contest || {}),
+      A = function (t) { var a = []; for (var i = 0; i < n; i++) a.push(t); return a; }, mix = function () { var k = Math.max(1, Math.ceil(n * 0.6)), a = []; for (var i = 0; i < n; i++) a.push(i < k ? "aggressive" : "balanced"); return a; },
+      out = [], seen = {}, add = function (label, plan, risk, value) { var key = plan.join() + "|" + risk + "|" + value; if (seen[key]) return; seen[key] = 1; out.push({ label: label, plan: plan, risk: risk, value: value }); };
+    if (cash) { add("Steady lineups, low risk", A("balanced"), 0.2, 0.3); add("Steady lineups, some upside", A("balanced"), 0.5, 0.5); add("Mostly steady, one with upside", mix().reverse(), 0.5, 0.5); return out; }
+    add("Chase first place", A("aggressive"), 0.6, 0.5); add("Chase first place, bolder", A("aggressive"), 0.9, 0.7);
+    if (n > 1) add("Mostly chase first place, some steady", mix(), 0.6, 0.5);
+    add("Highest ceilings", A("ceiling"), 0.7, 0.5);
+    if (N <= 500 || paid >= 0.3) add("Steady lineups", A("balanced"), 0.4, 0.5);
+    return out; }
+  async function autoBuild(poolObj, model, base, n, progress, tick) { progress = progress || function () {}; tick = tick || function () { return Promise.resolve(); };
+    var contest = base.contest || { kind: "tournament", field: 10000 }, setups = autoSetups(contest, n, base.rules), runs = [], field = null, i, s, t0 = Date.now();
+    for (i = 0; i < setups.length; i++) { var su = setups[i], lo = i / (setups.length + 0.5), hi = (i + 1) / (setups.length + 0.5);
+      var res = await generate(poolObj, model, Object.assign({}, base, { plan: su.plan, risk: su.risk, valueEmphasis: su.value, debugField: i === 0 }), function (f, t) { progress(lo + f * (hi - lo), "Trying setup " + (i + 1) + " of " + setups.length + ": " + t); }, tick);
+      if (res.error) { if (!runs.length && i === setups.length - 1) return res; continue; }
+      if (!field && res.fieldLineups) field = res.fieldLineups; runs.push({ setup: su, res: res }); }
+    if (!runs.length) return { error: "No setup could be built for this slate." };
+    progress(setups.length / (setups.length + 0.5), "Comparing the setups for this contest"); await tick();
+    if (!field || field.length < 20) field = runs[0].res.lineups.concat(runs[0].res.reference ? [runs[0].res.reference] : []);
+    var keep = {}; (base.locks || []).forEach(function (id) { keep[id] = 1; }); if (base.cptLock) keep[base.cptLock] = 1;
+    var nJ = base.judgeSims || 1500, simJ = simulate(poolObj.players, model, nJ, (base.seed || 20261129) + 5, keep), all = [], owner = [];
+    runs.forEach(function (r, k) { r.res.lineups.forEach(function (l) { all.push(l); owner.push(k); }); });
+    var cache = { keep: 1 }; evaluate(all, field, simJ, paidShare(contest), 0.05, cache);
+    var F = field.length, bp = bandPayouts(contest, F), sums = runs.map(function () { return 0; }), cnt = runs.map(function () { return 0; });
+    for (i = 0; i < all.length; i++) { var v = cache.vecs[i], t = 0; for (s = 0; s < nJ; s++) { var c2 = cache.fsort[s], lo2 = 0, hi2 = F, x = v[s]; while (lo2 < hi2) { var md = (lo2 + hi2) >> 1; if (c2[md] <= x) lo2 = md + 1; else hi2 = md; } t += bp.band[F - lo2]; }
+      sums[owner[i]] += t / nJ; cnt[owner[i]]++; }
+    runs.forEach(function (r, k) { r.back = cnt[k] ? sums[k] / cnt[k] : 0; });
+    var best = runs.slice().sort(function (a, b) { return b.back - a.back; })[0], out = best.res;
+    delete out.fieldLineups; runs.forEach(function (r) { delete r.res.fieldLineups; });
+    out.auto = { picked: best.setup, back: best.back, payback: bp.payback, tried: runs.map(function (r) { return { label: r.setup.label, plan: r.setup.plan, risk: r.setup.risk, value: r.setup.value, back: r.back, picked: r === best }; }).sort(function (a, b) { return b.back - a.back; }), sims: nJ, field: F, ms: Date.now() - t0 };
+    progress(1, "Done"); return out; }
+
   /* ------------------------------------------------------------------------------------------ the set as a whole */
   function exposure(lineups) { var m = {}, n = lineups.length; lineups.forEach(function (l, i) { l.slots.forEach(function (x) { var p = x.player, e = m[p.id] = m[p.id] || { id: p.id, name: p.name, pos: p.pos, team: p.team, count: 0, captain: 0, lineups: [] }; e.count++; if (x.captain) e.captain++; e.lineups.push(i + 1); }); });
     return Object.keys(m).map(function (k) { m[k].pct = m[k].count / n; return m[k]; }).sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name); }); }
@@ -666,7 +704,7 @@
 
   var api = { RULES: RULES, SCORING: SCORING, PROBS: PROBS, rules: rules, normName: normName, normTeam: normTeam, points: points, pOver: pOver, outcomeCurve: outcomeCurve, atProb: atProb, parseCsv: parseCsv, parseGame: parseGame,
     readSalaryFile: readSalaryFile, readEntriesFile: readEntriesFile, readProjectionFile: readProjectionFile, cellId: cellId, buildPool: buildPool, simulate: simulate, solve: solve, toSlots: toSlots, validateLineup: validateLineup,
-    payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
+    payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, autoSetups: autoSetups, autoBuild: autoBuild, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
     lateSwap: lateSwap, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, gradeLineup: gradeLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
   if (typeof module !== "undefined") module.exports = api; else root.DFS = api;
 })(this);

@@ -16,7 +16,7 @@ const stamp = (iso) => (iso ? FB.fmtEt(Date.parse(iso), { month: "short", day: "
 const SITE = { dk: "DraftKings", fd: "FanDuel" };
 const KINDS = [["tournament", "Tournament (top-heavy prizes)"], ["double_up", "Double-up"], ["fifty_fifty", "50/50"], ["h2h", "Head-to-head"], ["winner_take_all", "Winner takes all"]];
 const TYPE = { aggressive: ["Aggressive", "secondary"], balanced: ["Balanced", "primary"], ceiling: ["Highest ceiling", "warning"] };
-export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, ctype: "all", csort: "fit", roomOnly: false };   // kept while you move between tabs
+export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, mode: "auto", goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, ctype: "all", csort: "fit", roomOnly: false };   // kept while you move between tabs
 const tick = () => new Promise((r) => setTimeout(r, 0));
 // entry fee ranges for the contest finder: [label, lowest fee, highest fee] (null = no limit)
 const FEES = [["Any fee", null, null], ["$5 or less", null, 5], ["$6 to $25", 5.01, 25], ["$26 to $100", 25.01, 100], ["$101 to $500", 100.01, 500], ["Over $500", 500.01, null]];
@@ -82,8 +82,12 @@ export function DfsView() {
     try {
       const locks = Object.keys(U.marks).filter((id) => U.marks[id] === "lock"), cpt = Object.keys(U.marks).find((id) => U.marks[id] === "cpt"), exclude = Object.fromEntries(Object.keys(U.marks).filter((id) => U.marks[id] === "x").map((id) => [id, 1]));
       const stack = rl.single || U.stack === "none" ? null : { min: +U.stack[0], bringBack: U.stack.length > 1 };
-      const res = await DFS.generate(pool, model, { rules: rl, contest, plan, stack, risk: U.risk, valueEmphasis: U.value, maxShared: U.maxShared || undefined, maxExposure: U.maxExp || undefined, locks, cptLock: cpt, exclude,
-        existing: myForContest.map((l) => l.saved.key), sims: 1500, useOwnership: pool.hasOwnership }, (f, t) => setBusy([f, t]), tick);
+      const auto = U.mode === "auto", base = { rules: rl, contest, locks, cptLock: cpt, exclude, existing: myForContest.map((l) => l.saved.key), sims: 1500, useOwnership: pool.hasOwnership };
+      const res = auto ? await DFS.autoBuild(pool, model, base, U.n, (f, t) => setBusy([f, t]), tick)
+        : await DFS.generate(pool, model, { ...base, plan, stack, risk: U.risk, valueEmphasis: U.value, maxShared: U.maxShared || undefined, maxExposure: U.maxExp || undefined }, (f, t) => setBusy([f, t]), tick);
+      // what the builder picked becomes the starting point if you switch to setting it yourself
+      if (auto && res.auto) { const pk = res.auto.picked; U.risk = pk.risk; U.value = pk.value; U.stack = "none"; U.maxShared = null; U.maxExp = null;
+        if (pk.plan.every((t) => t === "ceiling")) U.goal = "ceiling"; else { U.goal = "mix"; U.aggr = pk.plan.filter((t) => t === "aggressive").length; } }
       if (res.error) { setErr(res.error + (res.warnings && res.warnings.length ? " " + res.warnings.join(" ") : "")); U.result = null; } else U.result = { ...res, at: new Date().toISOString(), rules: rl, slateKey: slate.key, contest: { ...contest } };
     } catch (e) { setErr("The lineup builder stopped: " + ((e && e.message) || e)); }
     setBusy(null); re();
@@ -108,14 +112,17 @@ export function DfsView() {
       {slate && contest && rl && <ContestStep slate={slate} contest={contest} rl={rl} list={dkList} fits={fits} pick={pickContest} re={re} mine={myForContest.length} />}
 
       {slate && contest && rl && (
-        <Sec id="build" title="3. Build lineups" sub="Aggressive lineups chase a first-place score; balanced lineups aim to finish in the paid places more often; highest-ceiling lineups are simply the ones with the best 85th-percentile total on simulated slates. These are goals for the optimizer, not chances.">
+        <Sec id="build" title="3. Build lineups" sub={U.mode === "auto" ? "The builder picks how to build for the contest you chose in step 2. Switch to setting it yourself any time." : "Aggressive lineups chase a first-place score; balanced lineups aim to finish in the paid places more often; highest-ceiling lineups are simply the ones with the best 85th-percentile total on simulated slates. These are goals for the optimizer, not chances."}>
           <Stack direction="row" sx={{ gap: 2, flexWrap: "wrap", alignItems: "center" }}>
+            <TextField select label="How to build" value={U.mode} onChange={(e) => { U.mode = e.target.value; U.result = null; re(); }} sx={{ minWidth: 260 }} slotProps={{ htmlInput: { "data-testid": "dfs-mode" } }}>
+              <MenuItem value="auto">Builder decides for this contest</MenuItem><MenuItem value="manual">I'll set goal and risk</MenuItem></TextField>
             <TextField select label="Lineups" value={U.n} onChange={(e) => { U.n = +e.target.value; U.aggr = U.n === 5 ? 3 : Math.min(U.aggr, U.n); if (U.n < 5 && U.aggr === 0) U.aggr = Math.ceil(U.n * 0.6); re(); }} sx={{ width: 110 }} slotProps={{ htmlInput: { "data-testid": "dfs-n" } }}>
               {[1, 2, 3, 4, 5].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}</TextField>
-            <TextField select label="Goal" value={U.goal === "ceiling" ? "ceiling" : Math.min(U.aggr, U.n)} onChange={(e) => { if (e.target.value === "ceiling") U.goal = "ceiling"; else { U.goal = "mix"; U.aggr = +e.target.value; } U.result = null; re(); }} sx={{ minWidth: 230 }} slotProps={{ htmlInput: { "data-testid": "dfs-goal" } }}>
+            {U.mode !== "auto" && <TextField select label="Goal" value={U.goal === "ceiling" ? "ceiling" : Math.min(U.aggr, U.n)} onChange={(e) => { if (e.target.value === "ceiling") U.goal = "ceiling"; else { U.goal = "mix"; U.aggr = +e.target.value; } U.result = null; re(); }} sx={{ minWidth: 230 }} slotProps={{ htmlInput: { "data-testid": "dfs-goal" } }}>
               <MenuItem value="ceiling">Highest ceilings (all {U.n})</MenuItem>
-              {Array.from({ length: U.n + 1 }, (_, a) => <MenuItem key={a} value={a}>{a} aggressive, {U.n - a} balanced</MenuItem>)}</TextField>
+              {Array.from({ length: U.n + 1 }, (_, a) => <MenuItem key={a} value={a}>{a} aggressive, {U.n - a} balanced</MenuItem>)}</TextField>}
           </Stack>
+          {U.mode === "auto" ? <AutoNote contest={contest} n={U.n} rl={rl} /> : <>
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
             <Box><Typography id="dfs-value-l" variant="body2">Value emphasis: {U.value < 0.34 ? "low" : U.value < 0.67 ? "medium" : "high"}</Typography>
               <Slider aria-labelledby="dfs-value-l" value={U.value} min={0} max={1} step={0.1} onChange={(e, v) => { U.value = v; re(); }} /><Est>How hard to lean on cheaper players who have a real role and a high ceiling for their price.</Est></Box>
@@ -132,6 +139,7 @@ export function DfsView() {
             helperText="The builder already pairs a quarterback with a teammate in most lineups. In our tests on simulated slates, requiring one teammate changed nothing and requiring two lowered the projection without a clear gain at the top; analyses of real contests favour double stacks, which this app cannot confirm without ownership data.">
             <MenuItem value="none">Let the builder decide (default)</MenuItem><MenuItem value="1">Quarterback + 1 of his pass catchers</MenuItem><MenuItem value="2">Quarterback + 2 of his pass catchers</MenuItem>
             <MenuItem value="1b">Quarterback + 1, and a player from the other team</MenuItem><MenuItem value="2b">Quarterback + 2, and a player from the other team</MenuItem></TextField>}
+          </>}
           {room && room.message && <Alert severity={room.ok ? "info" : "error"} sx={{ borderRadius: 2 }} data-testid="dfs-room">{room.message}</Alert>}
           {pool.stats.matched < rl.slots.length && <Alert severity="error" sx={{ borderRadius: 2 }}>Only {pool.stats.matched} players in this slate have a projection. Upload a projections file or wait for the next data refresh.</Alert>}
           {err && <Alert severity="error" sx={{ borderRadius: 2 }} data-testid="dfs-error">{err}</Alert>}
@@ -372,6 +380,23 @@ function LineupCard({ lu, i, rl, children }) {
   );
 }
 
+const PLAN_WORD = { aggressive: "chasing first place", balanced: "steady", ceiling: "highest ceiling" };
+function planWords(plan) { const c = {}; plan.forEach((t) => { c[t] = (c[t] || 0) + 1; }); return Object.keys(c).map((t) => `${c[t]} ${PLAN_WORD[t]}`).join(", "); }
+function riskWord(r) { return r < 0.34 ? "low" : r < 0.67 ? "medium" : "high"; }
+export function AutoNote({ contest, n, rl }) {
+  const setups = DFS.autoSetups(contest || {}, n, rl), cash = DFS.isCash(contest || {});
+  return (<Alert severity="info" sx={{ borderRadius: 2 }} data-testid="dfs-auto-note">
+    The builder tries {setups.length} ways of building {n} lineup{n > 1 ? "s" : ""} for {contest && contest.name ? contest.name : cash ? "this cash game" : "this tournament"} and keeps the set that gets the most prize money back in this contest's payout on simulated slates. You don't set a goal or risk. It takes a few times longer than a single build.
+    {!(contest && (contest.prizes || (contest.table && contest.table.length))) && " Pick a contest from the list above first so it can use the real prize pool and field size."}</Alert>);
+}
+export function AutoPicked({ auto, contest }) {
+  const t = auto.tried, best = t[0], next = t[1], close = next && best.back > 0 && (best.back - next.back) / best.back < 0.03;
+  return (<Alert severity="success" sx={{ borderRadius: 2 }} data-testid="dfs-auto-picked">
+    <b>Builder's pick for {contest && contest.name ? contest.name : "this contest"}:</b> {best.label.toLowerCase()} ({planWords(best.plan)}; {riskWord(best.risk)} risk, {riskWord(best.value)} value emphasis).
+    {" "}Of the {t.length} setups tried, it got the most prize money back in this contest's payout{close ? `, though ${next.label.toLowerCase()} was close behind` : ""}.
+    {" "}That comparison is against an assumed field of other lineups, so it ranks setups and is not a promise of winning.</Alert>);
+}
+
 function Results({ res, rl, pool, contest, slate, onSave, download, re, saved, fits, pick }) {
   const L = res.lineups, expo = DFS.exposure(L), ov = DFS.overlap(L), teams = DFS.teamExposure(L);
   const avg = (t, f) => { const a = L.filter((l) => l.type === t); return a.length ? a.reduce((s, l) => s + f(l), 0) / a.length : null; };
@@ -385,6 +410,7 @@ function Results({ res, rl, pool, contest, slate, onSave, download, re, saved, f
   return (
     <Sec id="results" title="4. Lineups" sub={`${L.length} of ${U.n} built from ${res.candidates} candidates in ${(res.ms / 1000).toFixed(1)} s. The numbers shown come from ${res.reportSims} simulated slates that were not used to build or choose the lineups.`}>
       {L.length < U.n && <Alert severity="warning" sx={{ borderRadius: 2 }}>Only {L.length} of the {U.n} lineups you asked for could be built.</Alert>}
+      {res.auto && <AutoPicked auto={res.auto} contest={res.contest} />}
       {warn.map((w, i) => <Alert key={i} severity="warning" sx={{ borderRadius: 2 }}>{w}</Alert>)}
       <Est>{res.fieldNote}</Est>
       {res.contest && (res.contest.siteId || res.contest.name) && (String(res.contest.siteId || "") !== String(contest.siteId || "") || res.contest.name !== contest.name) &&
