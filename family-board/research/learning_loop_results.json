@@ -1,0 +1,111 @@
+{
+ "games": 1538,
+ "weeks": 102,
+ "truth": {
+  "script set (truly good)": {
+   "mean": 3.41,
+   "n": 1538,
+   "share_of_weeks_better": 0.922
+  },
+  "one back per team (truly good)": {
+   "mean": 1.15,
+   "n": 979,
+   "share_of_weeks_better": 0.549
+  },
+  "no defense vs quarterback captain (truly bad)": {
+   "mean": -1.4,
+   "n": 431,
+   "share_of_weeks_better": 0.373
+  },
+  "captain by ceiling (truly bad)": {
+   "mean": -1.31,
+   "n": 1538,
+   "share_of_weeks_better": 0.275
+  }
+ },
+ "every_game": {
+  "script set (truly good)": {
+   "3 of the last 4 weeks better": 0.968,
+   "4 of the last 4 weeks better": 0.695,
+   "5 of the last 6 weeks better": 0.926,
+   "last 4 weeks pooled: likely range above zero": 0.832,
+   "3 of 4 weeks better AND the 4-week range above zero": 0.8,
+   "5 of 6 weeks better AND the 6-week range above zero": 0.905,
+   "6 of 8 weeks better AND the 8-week range above zero": 0.958
+  },
+  "one back per team (truly good)": {
+   "3 of the last 4 weeks better": 0.358,
+   "4 of the last 4 weeks better": 0.053,
+   "5 of the last 6 weeks better": 0.095,
+   "last 4 weeks pooled: likely range above zero": 0.179,
+   "3 of 4 weeks better AND the 4-week range above zero": 0.147,
+   "5 of 6 weeks better AND the 6-week range above zero": 0.042,
+   "6 of 8 weeks better AND the 8-week range above zero": 0.042
+  },
+  "no defense vs quarterback captain (truly bad)": {
+   "3 of the last 4 weeks better": 0.168,
+   "4 of the last 4 weeks better": 0.011,
+   "5 of the last 6 weeks better": 0.011,
+   "last 4 weeks pooled: likely range above zero": 0.053,
+   "3 of 4 weeks better AND the 4-week range above zero": 0.042,
+   "5 of 6 weeks better AND the 6-week range above zero": 0.0,
+   "6 of 8 weeks better AND the 8-week range above zero": 0.0
+  },
+  "captain by ceiling (truly bad)": {
+   "3 of the last 4 weeks better": 0.074,
+   "4 of the last 4 weeks better": 0.0,
+   "5 of the last 6 weeks better": 0.011,
+   "last 4 weeks pooled: likely range above zero": 0.0,
+   "3 of 4 weeks better AND the 4-week range above zero": 0.0,
+   "5 of 6 weeks better AND the 6-week range above zero": 0.0,
+   "6 of 8 weeks better AND the 8-week range above zero": 0.0
+  }
+ },
+ "one_contest": {
+  "script set (truly good)": {
+   "3 of the last 4 weeks better": 0.364,
+   "4 of the last 4 weeks better": 0.072,
+   "5 of the last 6 weeks better": 0.134,
+   "last 4 weeks pooled: likely range above zero": 0.0,
+   "3 of 4 weeks better AND the 4-week range above zero": 0.0,
+   "5 of 6 weeks better AND the 6-week range above zero": 0.0,
+   "6 of 8 weeks better AND the 8-week range above zero": 0.152
+  },
+  "one back per team (truly good)": {
+   "3 of the last 4 weeks better": 0.009,
+   "4 of the last 4 weeks better": 0.001,
+   "5 of the last 6 weeks better": 0.001,
+   "last 4 weeks pooled: likely range above zero": 0.012,
+   "3 of 4 weeks better AND the 4-week range above zero": 0.004,
+   "5 of 6 weeks better AND the 6-week range above zero": 0.001,
+   "6 of 8 weeks better AND the 8-week range above zero": 0.001
+  },
+  "no defense vs quarterback captain (truly bad)": {
+   "3 of the last 4 weeks better": 0.005,
+   "4 of the last 4 weeks better": 0.0,
+   "5 of the last 6 weeks better": 0.0,
+   "last 4 weeks pooled: likely range above zero": 0.0,
+   "3 of 4 weeks better AND the 4-week range above zero": 0.0,
+   "5 of 6 weeks better AND the 6-week range above zero": 0.0,
+   "6 of 8 weeks better AND the 8-week range above zero": 0.0
+  },
+  "captain by ceiling (truly bad)": {
+   "3 of the last 4 weeks better": 0.102,
+   "4 of the last 4 weeks better": 0.009,
+   "5 of the last 6 weeks better": 0.015,
+   "last 4 weeks pooled: likely range above zero": 0.0,
+   "3 of 4 weeks better AND the 4-week range above zero": 0.0,
+   "5 of 6 weeks better AND the 6-week range above zero": 0.0,
+   "6 of 8 weeks better AND the 8-week range above zero": 0.006
+  }
+ },
+ "naive_from_winners": {
+  "winner_had_two_backs_one_team": 0.158,
+  "would_drop_the_one_back_rule (winner had two backs in 2+ of the last 4 contests)": 0.123,
+  "winner_captain_was_a_running_back": 0.285,
+  "would_force_a_running_back_captain (3+ of the last 4 winners)": 0.073
+ },
+ "winner_vs_ours": {
+  "our_best_of_five_share_of_the_best_possible": 0.813
+ }
+}

@@ -18,7 +18,7 @@ Rules for every run
 |---|---|---|
 | A | Game-script builds: the owner picks a script for a game (home controls, away controls, shootout, low-scoring) and a set of 3 to 5 lineups spreads across scripts, each lineup labeled with its script | **decided (runs 6 and 7): adopt.** On 1,538 past games a set spread over the scripts had the better best lineup by 3.4 points; build Thursday |
 | B | Showdown rules: no defense with the opposing quarterback as captain; no two running backs from the same team; captain chosen by ceiling within the script | **decided (run 7):** one back per team passes (adopt); the defense rule and the ceiling captain did not pass (not defaults; the defense rule can be an off-by-default switch) |
-| C | Learning loop: the owner records each contest's winning lineup; each week the app compares it with its own builds; settings change only when several weeks agree | open |
+| C | Learning loop: the owner records each contest's winning lineup; each week the app compares it with its own builds; settings change only when several weeks agree | **decided (run 8): adopt, with a tested rule.** A setting is proposed for change only after it was better in 5 of the last 6 weeks on every archived slate and the pooled range is above zero. Winners are the yardstick, not the trigger. Build Thursday |
 
 Each idea is tested before it is adopted; what passes is implemented on Thursday as planned.
 
@@ -89,6 +89,7 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | Single-game slates: at most one running back per team (owner's item B) | Run 7, 979 lineups with two backs from one team: the one-back version scored +1.15 ± 0.40 real points and reached 80% of the best possible 23.3% of the time against 20.7% | **adopt, build Thursday (#16)**: on by default for single games, can be switched off |
 | Single-game slates: no defense beside the opposing quarterback at captain (owner's item B) | Run 7, 431 such lineups: without that defense -1.4 ± 0.58 real points, near-best 18.3% against 20.4% | **not a default.** Build Thursday as a switch that is off unless the owner turns it on |
 | Single-game slates: captain chosen by ceiling instead of projection (owner's item B) | Run 7, 1,538 games: lineup -1.31 ± 0.28 real points, near-best 25.9% against 27.5% (the ceiling captain is the game's top scorer a little more often, 23% against 20%) | **dropped** |
+| Learning loop (owner's item C): record winning lineups; weekly replay of the settings on every archived slate; propose a change only when 5 of the last 6 weeks agree and the pooled range is above zero; the owner applies it | Run 8, replayed over 102 past weeks: that rule proposed the truly good big change 90% of the time and the two truly bad ones 0%. "3 of the last 4 weeks" proposed a bad one 17% of the time. Judging from one contest a week, or from what winners looked like, did not work | **adopt, build Thursday (#16)** |
 
 ---
 
@@ -662,3 +663,67 @@ build must be re-tested with the app's builder on the archived real slates once 
 **Decision.** Item A: adopt, build Thursday. Item B: adopt "at most one running back per team" for single games (on by
 default, can be turned off); do not adopt the defense rule or the ceiling captain as defaults; offer the defense
 rule as a switch that is off unless the owner turns it on.
+
+---
+
+## Run 8 — Tue Dec 1 2026, 7:45 PM ET — the learning loop (owner's item C)
+Sources read through search summaries only.
+
+**What is written about learning from winners.** Reviewing results every week is standard advice
+([4for4](https://4for4.com/node/117501), [NBC Sports' weekly winner breakdowns](https://www.nbcsports.com/fantasy/football/news/article-dfs-turnaround-dfs-turnaround-week-10)).
+The warning that matters: looking only at winning lineups misleads, because a pattern common among winners may be
+just as common among losers ([FantasyLabs](https://www.fantasylabs.com/?p=48009)), and one week is a tiny sample.
+One two-season review found the standard stack in under 15% of both optimal and winning lineups.
+
+**Question.** What must "several weeks agree" mean, so that the loop adopts changes that are really better and does
+not chase noise?
+
+**Test** (`research/learning_loop.py`, on the 1,538-game test bed of run 7, 102 weeks). Four settings whose true
+value is known from the whole history: two good (script sets +3.4 points a game; one running back per team +1.2 a
+lineup) and two bad (no defense beside the quarterback captain -1.4; captain by ceiling -1.3). The loop is replayed
+week by week; the table shows how often each rule would have said "adopt" at any given week.
+
+*When the app replays its settings on every single-game slate of the week (about 14 games):*
+
+| Rule | Script sets (good, large) | One back per team (good, small) | Defense rule (bad) | Ceiling captain (bad) |
+|---|---|---|---|---|
+| Better in 3 of the last 4 weeks | 97% | 36% | **17%** | **7%** |
+| Better in 4 of the last 4 weeks | 70% | 5% | 1% | 0% |
+| Better in 5 of the last 6 weeks | 93% | 10% | 1% | 1% |
+| Last 4 weeks pooled, likely range above zero | 83% | 18% | 5% | 0% |
+| **5 of 6 weeks better and the 6-week range above zero** | **90%** | 4% | **0%** | **0%** |
+| 6 of 8 weeks better and the 8-week range above zero | 96% | 4% | 0% | 0% |
+
+*When only one contest a week is looked at:* no rule works. The good large change was adopted 0-36% of the time,
+and the loosest rule adopted a bad one 10% of the time.
+
+*When the setting is read off the winning lineup:* the best possible lineup has two backs from one team 15.8% of the
+time, so "the winner had two backs in 2 of the last 4 contests" comes up about one week in eight, and would switch off
+a rule that the history says helps.
+
+- "A few weeks agree" in the loose sense (3 of 4) adopts bad ideas about one time in six. The strict rule (5 of 6
+  weeks and the pooled range above zero) adopted the bad ones never and the large good one nine times in ten.
+- A small real effect (about a point) cannot be seen in six weeks under any safe rule. Those have to come from the
+  long history, as in runs 6 and 7.
+- The loop has to judge settings on every archived slate of the week, not on one contest and not on what the winner
+  looked like.
+
+**First record: Mon Nov 30, CAR @ TB.** Carolina 38-20 ("away controls"; the line gave it about 10%). The winner
+(Hubbard captain, Young, Coker, Panthers DST, Irving, Mitchell Evans) scored 179.5 by our grading and was the best
+lineup possible. Ours, from projections kept before kickoff: usual five best 144.9 (81% of the winner), script five
+best 150.1 (84%); the lineup built for "away controls" 148. Over the whole history our best of five averages 81% of
+the best possible, so this was an ordinary week for the builder, not a failure. The winner kept to one back per team
+and had no defense against a quarterback captain.
+
+**Design to build Thursday.**
+1. *Record:* on the DFS tab the owner picks a past slate and marks the winning lineup (captain first) and, if known,
+   the contest and its size. Kept in the owner's private space; no rule or shared data changes.
+2. *Compare (yardstick):* for each recorded winner: its score by our grading, the best possible, our lineups for that
+   slate and the share of the winner's score they reached (81% is the long-run level), what happened in the game, and
+   how the winner was built. Tallies are shown beside how often each pattern occurs anyway.
+3. *Weekly replay (the trigger):* each week the settings are replayed on every archived slate with real results.
+4. *Change:* a setting is proposed only when it was better in 5 of the last 6 weeks and the pooled range is above
+   zero; the owner applies it. Nothing changes on its own.
+
+**Decision.** Adopt this design. Open for Thursday: where the weekly replay runs (in the page on request, or in
+the refresh), since it needs the archive file the page does not load today.
