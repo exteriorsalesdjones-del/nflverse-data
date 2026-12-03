@@ -1,4 +1,4 @@
-# Experiment scripts and their output (research log, runs 5 and 9)
+# Experiment scripts and their output (research log, runs 5, 9, 10 and 11)
 
 These ran against a trial copy of `artifact/dfs.js` with one addition: an optional cap on the correlation of two
 lineups' simulated scores (`settings.maxCorr`). The trial copy and the data files they read lived in the session
@@ -15,3 +15,20 @@ Run 10 (Dec 2): `week12_quarterbacks.py` (recent quarterback misses by name, and
 against the main passer in Week 12) and `week12_no_shows.py` (every Week 12 player projected for 5+ points who recorded
 nothing, with what each free source said beforehand). Both read files from the session scratchpad (`S`); the history
 test itself is `research/starters_noshows.py`.
+
+Run 11 (Dec 2): the history test is `research/stacks_real.py`. Here:
+- `stack_cost.js`: what each stack rule costs in projection with real salaries, using `artifact/dfs.js` unchanged
+  (`stack_cost_week12_main.log`, `stack_cost_week12_early.log`, `stack_cost_week13_main.log`,
+  `stack_cost_week13_thumon.log`).
+- `tie_weakening.js`: whether the simulation weakens its ties on a real pool (`tie_weakening.log`).
+- `stack_table_trial.js`: sets built with today's kind of tie table against the finer one
+  (`stack_table_trial_week*.log`). The tables are in `stack_table_trial_ties.json`, made by
+  `stack_table_trial_ties.py` from the six seasons of left-out projections that `stacks_real.py` keeps with
+  `STACK_CACHE`.
+- `stack_rules_corrected.js`: the stack rules inside a simulation with both corrections
+  (`stack_rules_corrected_week*.log`; curve tables in `stack_rules_corrected_curves.json`).
+The last two used trial copies of `artifact/dfs.js` in the session scratchpad. `dfs_rank.js`: in `simulate()` a
+player's role comes from his rank on the team (WR1, WR2, WR, TE1, TE) when `model.rank_roles` is set, and the final
+report can be drawn from `settings.judgeModel`. `dfs_both.js`: the same, plus in `outcomeCurve()` beyond the last
+range the quantiles above the median become `median * r + (q - median) * r ** tab.k`, with `r` the projection over
+the last range's mean (`tab.k` 0.5 in the trial, 1 = today's rule).

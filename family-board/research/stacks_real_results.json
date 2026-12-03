@@ -1,0 +1,2568 @@
+{
+ "note": "Each season projected from the other five (model, outcome curves and ties). DraftKings scoring. No salaries.",
+ "ties_by_left_out_season": {
+  "2021": {
+   "same": {
+    "DST|QB": -0.092,
+    "QB|RB": 0.051,
+    "QB|TE": 0.19,
+    "QB|WR": 0.224,
+    "QB|WR1": 0.369,
+    "WR|WR1": -0.01
+   },
+   "opp": {
+    "DST|QB": -0.379,
+    "QB|QB": 0.217,
+    "QB|RB": 0.031,
+    "QB|TE": 0.092,
+    "QB|WR": 0.046,
+    "QB|WR1": 0.091,
+    "WR|WR1": 0.016
+   }
+  },
+  "2022": {
+   "same": {
+    "DST|QB": -0.09,
+    "QB|RB": 0.04,
+    "QB|TE": 0.192,
+    "QB|WR": 0.242,
+    "QB|WR1": 0.365,
+    "WR|WR1": 0.011
+   },
+   "opp": {
+    "DST|QB": -0.418,
+    "QB|QB": 0.229,
+    "QB|RB": 0.035,
+    "QB|TE": 0.087,
+    "QB|WR": 0.061,
+    "QB|WR1": 0.08,
+    "WR|WR1": 0.016
+   }
+  },
+  "2023": {
+   "same": {
+    "DST|QB": -0.101,
+    "QB|RB": 0.039,
+    "QB|TE": 0.186,
+    "QB|WR": 0.226,
+    "QB|WR1": 0.365,
+    "WR|WR1": -0.005
+   },
+   "opp": {
+    "DST|QB": -0.392,
+    "QB|QB": 0.228,
+    "QB|RB": 0.037,
+    "QB|TE": 0.077,
+    "QB|WR": 0.059,
+    "QB|WR1": 0.101,
+    "WR|WR1": 0.015
+   }
+  },
+  "2024": {
+   "same": {
+    "DST|QB": -0.103,
+    "QB|RB": 0.042,
+    "QB|TE": 0.198,
+    "QB|WR": 0.224,
+    "QB|WR1": 0.366,
+    "WR|WR1": -0.001
+   },
+   "opp": {
+    "DST|QB": -0.392,
+    "QB|QB": 0.241,
+    "QB|RB": 0.038,
+    "QB|TE": 0.083,
+    "QB|WR": 0.051,
+    "QB|WR1": 0.084,
+    "WR|WR1": 0.019
+   }
+  },
+  "2025": {
+   "same": {
+    "DST|QB": -0.088,
+    "QB|RB": 0.042,
+    "QB|TE": 0.181,
+    "QB|WR": 0.225,
+    "QB|WR1": 0.364,
+    "WR|WR1": -0.001
+   },
+   "opp": {
+    "DST|QB": -0.38,
+    "QB|QB": 0.235,
+    "QB|RB": 0.025,
+    "QB|TE": 0.093,
+    "QB|WR": 0.057,
+    "QB|WR1": 0.08,
+    "WR|WR1": 0.016
+   }
+  },
+  "2026": {
+   "same": {
+    "DST|QB": -0.099,
+    "QB|RB": 0.045,
+    "QB|TE": 0.187,
+    "QB|WR": 0.232,
+    "QB|WR1": 0.377,
+    "WR|WR1": -0.001
+   },
+   "opp": {
+    "DST|QB": -0.385,
+    "QB|QB": 0.222,
+    "QB|RB": 0.031,
+    "QB|TE": 0.077,
+    "QB|WR": 0.053,
+    "QB|WR1": 0.096,
+    "WR|WR1": 0.018
+   }
+  }
+ },
+ "pairs": [
+  {
+   "pair": "Quarterback and his top receiver",
+   "pairs": 2840,
+   "tie_assumed": 0.367,
+   "tie_finer_table": 0.367,
+   "both_big_finer_table_pct": 4.66,
+   "tie_real": 0.378,
+   "tie_real_90": [
+    0.352,
+    0.403
+   ],
+   "both_big_real_pct": 5.28,
+   "both_big_real_90": [
+    4.53,
+    5.96
+   ],
+   "both_big_simulated_pct": 4.67,
+   "both_big_if_unrelated_pct": 2.25
+  },
+  {
+   "pair": "Quarterback and another of his wide receivers",
+   "pairs": 2494,
+   "tie_assumed": 0.229,
+   "tie_finer_table": 0.293,
+   "both_big_finer_table_pct": 4.12,
+   "tie_real": 0.332,
+   "tie_real_90": [
+    0.305,
+    0.363
+   ],
+   "both_big_real_pct": 4.85,
+   "both_big_real_90": [
+    4.14,
+    5.61
+   ],
+   "both_big_simulated_pct": 3.66,
+   "both_big_if_unrelated_pct": 2.25
+  },
+  {
+   "pair": "Quarterback and his tight end",
+   "pairs": 2878,
+   "tie_assumed": 0.189,
+   "tie_finer_table": 0.228,
+   "both_big_finer_table_pct": 3.65,
+   "tie_real": 0.249,
+   "tie_real_90": [
+    0.217,
+    0.281
+   ],
+   "both_big_real_pct": 4.55,
+   "both_big_real_90": [
+    3.88,
+    5.37
+   ],
+   "both_big_simulated_pct": 3.38,
+   "both_big_if_unrelated_pct": 2.25
+  },
+  {
+   "pair": "Quarterback and his running back",
+   "pairs": 3708,
+   "tie_assumed": 0.043,
+   "tie_finer_table": 0.043,
+   "both_big_finer_table_pct": 2.49,
+   "tie_real": 0.06,
+   "tie_real_90": [
+    0.036,
+    0.085
+   ],
+   "both_big_real_pct": 2.54,
+   "both_big_real_90": [
+    2.16,
+    2.96
+   ],
+   "both_big_simulated_pct": 2.49,
+   "both_big_if_unrelated_pct": 2.25
+  },
+  {
+   "pair": "Two wide receivers on one team",
+   "pairs": 2559,
+   "tie_assumed": -0.001,
+   "tie_finer_table": 0.018,
+   "both_big_finer_table_pct": 2.35,
+   "tie_real": 0.005,
+   "tie_real_90": [
+    -0.029,
+    0.038
+   ],
+   "both_big_real_pct": 1.88,
+   "both_big_real_90": [
+    1.42,
+    2.38
+   ],
+   "both_big_simulated_pct": 2.24,
+   "both_big_if_unrelated_pct": 2.25
+  },
+  {
+   "pair": "Running back and his team's top receiver",
+   "pairs": 3651,
+   "tie_assumed": -0.0,
+   "tie_finer_table": -0.0,
+   "both_big_finer_table_pct": 2.24,
+   "tie_real": -0.01,
+   "tie_real_90": [
+    -0.037,
+    0.013
+   ],
+   "both_big_real_pct": 2.08,
+   "both_big_real_90": [
+    1.71,
+    2.43
+   ],
+   "both_big_simulated_pct": 2.25,
+   "both_big_if_unrelated_pct": 2.25
+  },
+  {
+   "pair": "Running back and his own defense",
+   "pairs": 3818,
+   "tie_assumed": 0.014,
+   "tie_finer_table": 0.014,
+   "both_big_finer_table_pct": 2.33,
+   "tie_real": 0.061,
+   "tie_real_90": [
+    0.036,
+    0.087
+   ],
+   "both_big_real_pct": 2.12,
+   "both_big_real_90": [
+    1.74,
+    2.51
+   ],
+   "both_big_simulated_pct": 2.33,
+   "both_big_if_unrelated_pct": 2.25
+  },
+  {
+   "pair": "The two quarterbacks",
+   "pairs": 1439,
+   "tie_assumed": 0.229,
+   "tie_finer_table": 0.229,
+   "both_big_finer_table_pct": 3.65,
+   "tie_real": 0.23,
+   "tie_real_90": [
+    0.187,
+    0.269
+   ],
+   "both_big_real_pct": 3.61,
+   "both_big_real_90": [
+    2.74,
+    4.48
+   ],
+   "both_big_simulated_pct": 3.65,
+   "both_big_if_unrelated_pct": 2.25
+  },
+  {
+   "pair": "Quarterback and the other team's top receiver",
+   "pairs": 2831,
+   "tie_assumed": 0.088,
+   "tie_finer_table": 0.088,
+   "both_big_finer_table_pct": 2.75,
+   "tie_real": 0.091,
+   "tie_real_90": [
+    0.06,
+    0.127
+   ],
+   "both_big_real_pct": 2.47,
+   "both_big_real_90": [
+    1.94,
+    3.03
+   ],
+   "both_big_simulated_pct": 2.77,
+   "both_big_if_unrelated_pct": 2.25
+  },
+  {
+   "pair": "The two top receivers",
+   "pairs": 1391,
+   "tie_assumed": 0.06,
+   "tie_finer_table": 0.06,
+   "both_big_finer_table_pct": 2.59,
+   "tie_real": 0.084,
+   "tie_real_90": [
+    0.038,
+    0.137
+   ],
+   "both_big_real_pct": 3.31,
+   "both_big_real_90": [
+    2.52,
+    3.95
+   ],
+   "both_big_simulated_pct": 2.58,
+   "both_big_if_unrelated_pct": 2.25
+  },
+  {
+   "pair": "Running backs on opposite teams",
+   "pairs": 2346,
+   "tie_assumed": -0.025,
+   "tie_finer_table": -0.025,
+   "both_big_finer_table_pct": 2.11,
+   "tie_real": -0.073,
+   "tie_real_90": [
+    -0.111,
+    -0.031
+   ],
+   "both_big_real_pct": 1.83,
+   "both_big_real_90": [
+    1.37,
+    2.32
+   ],
+   "both_big_simulated_pct": 2.11,
+   "both_big_if_unrelated_pct": 2.25
+  },
+  {
+   "pair": "Quarterback and the defense he faces",
+   "pairs": 2975,
+   "tie_assumed": -0.392,
+   "tie_finer_table": -0.392,
+   "both_big_finer_table_pct": 0.59,
+   "tie_real": -0.391,
+   "tie_real_90": [
+    -0.422,
+    -0.359
+   ],
+   "both_big_real_pct": 0.74,
+   "both_big_real_90": [
+    0.51,
+    1.01
+   ],
+   "both_big_simulated_pct": 0.59,
+   "both_big_if_unrelated_pct": 2.25
+  }
+ ],
+ "quarterback_ties_by_receiver_rank": [
+  {
+   "his": "top wide receiver",
+   "pairs": 2975,
+   "avg_projection": 13.9,
+   "tie_real": 0.368,
+   "tie_real_90": [
+    0.346,
+    0.392
+   ],
+   "tie_in_todays_table": 0.367,
+   "tie_in_finer_table": 0.367
+  },
+  {
+   "his": "second wide receiver",
+   "pairs": 2969,
+   "avg_projection": 9.4,
+   "tie_real": 0.324,
+   "tie_real_90": [
+    0.302,
+    0.351
+   ],
+   "tie_in_todays_table": 0.229,
+   "tie_in_finer_table": 0.324
+  },
+  {
+   "his": "third and later wide receivers",
+   "pairs": 6092,
+   "avg_projection": 4.4,
+   "tie_real": 0.178,
+   "tie_real_90": [
+    0.158,
+    0.197
+   ],
+   "tie_in_todays_table": 0.229,
+   "tie_in_finer_table": 0.177
+  },
+  {
+   "his": "first tight end",
+   "pairs": 2939,
+   "avg_projection": 8.4,
+   "tie_real": 0.247,
+   "tie_real_90": [
+    0.216,
+    0.276
+   ],
+   "tie_in_todays_table": 0.189,
+   "tie_in_finer_table": 0.247
+  },
+  {
+   "his": "second and later tight ends",
+   "pairs": 2791,
+   "avg_projection": 3.3,
+   "tie_real": 0.119,
+   "tie_real_90": [
+    0.093,
+    0.144
+   ],
+   "tie_in_todays_table": 0.189,
+   "tie_in_finer_table": 0.119
+  }
+ ],
+ "stack_ceilings": [
+  {
+   "group": "Quarterback + top pass catcher",
+   "groups": 2887,
+   "avg_projection": 32.1,
+   "avg_real": 32.5,
+   "avg_simulated": 32.3,
+   "below_floor_pct": 14.0,
+   "above_ceiling_pct": 15.5,
+   "above_ceiling_90": [
+    14.2,
+    16.7
+   ],
+   "above_95th_pct": 4.7,
+   "above_95th_90": [
+    4.1,
+    5.4
+   ],
+   "above_ceiling_if_untied_pct": 17.7,
+   "above_95th_if_untied_pct": 7.3,
+   "swing_real": 13.96,
+   "swing_real_90": [
+    13.62,
+    14.3
+   ],
+   "swing_simulated": 14.1,
+   "swing_if_untied": 12.26,
+   "finer_table": {
+    "above_ceiling_pct": 15.2,
+    "above_ceiling_90": [
+     14.0,
+     16.5
+    ],
+    "above_95th_pct": 4.7,
+    "above_95th_90": [
+     4.0,
+     5.4
+    ],
+    "swing_simulated": 14.14
+   }
+  },
+  {
+   "group": "Quarterback + two pass catchers",
+   "groups": 2887,
+   "avg_projection": 42.7,
+   "avg_real": 43.2,
+   "avg_simulated": 43.1,
+   "below_floor_pct": 14.8,
+   "above_ceiling_pct": 15.5,
+   "above_ceiling_90": [
+    14.3,
+    16.6
+   ],
+   "above_95th_pct": 5.0,
+   "above_95th_90": [
+    4.3,
+    5.8
+   ],
+   "above_ceiling_if_untied_pct": 18.5,
+   "above_95th_if_untied_pct": 7.8,
+   "swing_real": 17.43,
+   "swing_real_90": [
+    17.0,
+    17.87
+   ],
+   "swing_simulated": 16.91,
+   "swing_if_untied": 14.54,
+   "finer_table": {
+    "above_ceiling_pct": 14.8,
+    "above_ceiling_90": [
+     13.7,
+     15.9
+    ],
+    "above_95th_pct": 4.9,
+    "above_95th_90": [
+     4.2,
+     5.6
+    ],
+    "swing_simulated": 17.28
+   }
+  },
+  {
+   "group": "Quarterback + one + the other team's top pass catcher",
+   "groups": 2887,
+   "avg_projection": 46.2,
+   "avg_real": 47.2,
+   "avg_simulated": 46.7,
+   "below_floor_pct": 14.0,
+   "above_ceiling_pct": 15.2,
+   "above_ceiling_90": [
+    14.0,
+    16.5
+   ],
+   "above_95th_pct": 5.1,
+   "above_95th_90": [
+    4.2,
+    6.0
+   ],
+   "above_ceiling_if_untied_pct": 18.0,
+   "above_95th_if_untied_pct": 7.1,
+   "swing_real": 17.32,
+   "swing_real_90": [
+    16.86,
+    17.82
+   ],
+   "swing_simulated": 17.62,
+   "swing_if_untied": 15.51,
+   "finer_table": {
+    "above_ceiling_pct": 15.2,
+    "above_ceiling_90": [
+     14.1,
+     16.6
+    ],
+    "above_95th_pct": 5.0,
+    "above_95th_90": [
+     4.2,
+     6.0
+    ],
+    "swing_simulated": 17.65
+   }
+  },
+  {
+   "group": "Quarterback + two + the other team's top pass catcher",
+   "groups": 2887,
+   "avg_projection": 56.9,
+   "avg_real": 57.8,
+   "avg_simulated": 57.5,
+   "below_floor_pct": 14.7,
+   "above_ceiling_pct": 15.4,
+   "above_ceiling_90": [
+    14.1,
+    16.7
+   ],
+   "above_95th_pct": 5.0,
+   "above_95th_90": [
+    4.2,
+    5.8
+   ],
+   "above_ceiling_if_untied_pct": 18.7,
+   "above_95th_if_untied_pct": 8.0,
+   "swing_real": 20.46,
+   "swing_real_90": [
+    19.85,
+    20.96
+   ],
+   "swing_simulated": 20.02,
+   "swing_if_untied": 17.37,
+   "finer_table": {
+    "above_ceiling_pct": 15.0,
+    "above_ceiling_90": [
+     13.8,
+     16.3
+    ],
+    "above_95th_pct": 4.8,
+    "above_95th_90": [
+     4.0,
+     5.5
+    ],
+    "swing_simulated": 20.39
+   }
+  },
+  {
+   "group": "Running back + his own defense",
+   "groups": 2886,
+   "avg_projection": 20.2,
+   "avg_real": 21.1,
+   "avg_simulated": 20.5,
+   "below_floor_pct": 14.1,
+   "above_ceiling_pct": 16.7,
+   "above_ceiling_90": [
+    15.6,
+    17.6
+   ],
+   "above_95th_pct": 5.3,
+   "above_95th_90": [
+    4.7,
+    5.9
+   ],
+   "above_ceiling_if_untied_pct": 16.8,
+   "above_95th_if_untied_pct": 5.4,
+   "swing_real": 10.31,
+   "swing_real_90": [
+    10.08,
+    10.54
+   ],
+   "swing_simulated": 10.35,
+   "swing_if_untied": 10.28,
+   "finer_table": {
+    "above_ceiling_pct": 16.8,
+    "above_ceiling_90": [
+     15.7,
+     17.7
+    ],
+    "above_95th_pct": 5.1,
+    "above_95th_90": [
+     4.5,
+     5.7
+    ],
+    "swing_simulated": 10.34
+   }
+  },
+  {
+   "group": "The same four roles from four different games",
+   "groups": 2887,
+   "avg_projection": 56.9,
+   "avg_real": 57.8,
+   "avg_simulated": 57.5,
+   "below_floor_pct": 12.6,
+   "above_ceiling_pct": 15.1,
+   "above_ceiling_90": [
+    13.7,
+    16.4
+   ],
+   "above_95th_pct": 4.9,
+   "above_95th_90": [
+    4.1,
+    5.7
+   ],
+   "above_ceiling_if_untied_pct": 15.1,
+   "above_95th_if_untied_pct": 4.6,
+   "swing_real": 16.8,
+   "swing_real_90": [
+    16.43,
+    17.17
+   ],
+   "swing_simulated": 17.37,
+   "swing_if_untied": 17.37,
+   "finer_table": {
+    "above_ceiling_pct": 15.0,
+    "above_ceiling_90": [
+     13.6,
+     16.5
+    ],
+    "above_95th_pct": 4.8,
+    "above_95th_90": [
+     4.0,
+     5.7
+    ],
+    "swing_simulated": 17.37
+   }
+  }
+ ],
+ "lineups": {
+  "weeks": 101,
+  "seasons": [
+   2021,
+   2022,
+   2023,
+   2024,
+   2025,
+   2026
+  ],
+  "lineups_per_week": 3000,
+  "simulated_versions_per_week": 30,
+  "ties_weakened": {
+   "sim": {
+    "share_of_games_pct": 0.0,
+    "average_factor": 1.0,
+    "smallest": 1.0
+   },
+   "sim2": {
+    "share_of_games_pct": 0.0,
+    "average_factor": 1.0,
+    "smallest": 1.0
+   },
+   "sim3": {
+    "share_of_games_pct": 0.0,
+    "average_factor": 1.0,
+    "smallest": 1.0
+   }
+  },
+  "avg_projection": {
+   "no stack": 125.32,
+   "QB + 1": 125.33,
+   "QB + 2": 125.34,
+   "QB + 1 and a bring-back": 125.33,
+   "QB + 2 and a bring-back": 125.34,
+   "bring-back only": 125.32
+  },
+  "avg_real_points": {
+   "no stack": 125.45,
+   "QB + 1": 125.53,
+   "QB + 2": 125.63,
+   "QB + 1 and a bring-back": 125.75,
+   "QB + 2 and a bring-back": 125.85,
+   "bring-back only": 125.67
+  },
+  "avg_real_points_against_no_stack": {
+   "QB + 1": {
+    "points": 0.08,
+    "range_90": [
+     -0.19,
+     0.35
+    ]
+   },
+   "QB + 2": {
+    "points": 0.18,
+    "range_90": [
+     -0.34,
+     0.71
+    ]
+   },
+   "QB + 1 and a bring-back": {
+    "points": 0.3,
+    "range_90": [
+     -0.14,
+     0.77
+    ]
+   },
+   "QB + 2 and a bring-back": {
+    "points": 0.4,
+    "range_90": [
+     -0.23,
+     1.1
+    ]
+   },
+   "bring-back only": {
+    "points": 0.22,
+    "range_90": [
+     -0.08,
+     0.54
+    ]
+   }
+  },
+  "top 1% of the week's lineups": {
+   "real results": {
+    "no stack": {
+     "rate_pct": 0.745
+    },
+    "QB + 1": {
+     "rate_pct": 0.929,
+     "against_no_stack": 0.183,
+     "against_no_stack_90": [
+      0.131,
+      0.233
+     ],
+     "worth_points": 1.93,
+     "worth_points_90": [
+      1.31,
+      2.41
+     ]
+    },
+    "QB + 2": {
+     "rate_pct": 1.193,
+     "against_no_stack": 0.448,
+     "against_no_stack_90": [
+      0.331,
+      0.556
+     ],
+     "worth_points": 4.22,
+     "worth_points_90": [
+      3.11,
+      5.28
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "rate_pct": 1.015,
+     "against_no_stack": 0.269,
+     "against_no_stack_90": [
+      0.189,
+      0.353
+     ],
+     "worth_points": 2.67,
+     "worth_points_90": [
+      1.86,
+      3.65
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "rate_pct": 1.316,
+     "against_no_stack": 0.571,
+     "against_no_stack_90": [
+      0.435,
+      0.713
+     ],
+     "worth_points": 5.14,
+     "worth_points_90": [
+      3.87,
+      6.46
+     ]
+    },
+    "bring-back only": {
+     "rate_pct": 0.812,
+     "against_no_stack": 0.067,
+     "against_no_stack_90": [
+      0.006,
+      0.127
+     ],
+     "worth_points": 0.66,
+     "worth_points_90": [
+      0.06,
+      1.35
+     ]
+    }
+   },
+   "simulated, today's method": {
+    "no stack": {
+     "rate_pct": 0.853
+    },
+    "QB + 1": {
+     "rate_pct": 0.981,
+     "against_no_stack": 0.128,
+     "against_no_stack_90": [
+      0.115,
+      0.141
+     ],
+     "worth_points": 1.27,
+     "worth_points_90": [
+      1.11,
+      1.41
+     ]
+    },
+    "QB + 2": {
+     "rate_pct": 1.125,
+     "against_no_stack": 0.272,
+     "against_no_stack_90": [
+      0.249,
+      0.296
+     ],
+     "worth_points": 2.59,
+     "worth_points_90": [
+      2.34,
+      2.83
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "rate_pct": 1.012,
+     "against_no_stack": 0.159,
+     "against_no_stack_90": [
+      0.142,
+      0.175
+     ],
+     "worth_points": 1.56,
+     "worth_points_90": [
+      1.38,
+      1.74
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "rate_pct": 1.168,
+     "against_no_stack": 0.315,
+     "against_no_stack_90": [
+      0.289,
+      0.341
+     ],
+     "worth_points": 2.96,
+     "worth_points_90": [
+      2.69,
+      3.22
+     ]
+    },
+    "bring-back only": {
+     "rate_pct": 0.862,
+     "against_no_stack": 0.01,
+     "against_no_stack_90": [
+      -0.001,
+      0.022
+     ],
+     "worth_points": 0.08,
+     "worth_points_90": [
+      -0.01,
+      0.19
+     ]
+    }
+   },
+   "simulated, finer table of ties": {
+    "no stack": {
+     "rate_pct": 0.836
+    },
+    "QB + 1": {
+     "rate_pct": 0.984,
+     "against_no_stack": 0.148,
+     "against_no_stack_90": [
+      0.135,
+      0.161
+     ],
+     "worth_points": 1.47,
+     "worth_points_90": [
+      1.34,
+      1.6
+     ]
+    },
+    "QB + 2": {
+     "rate_pct": 1.129,
+     "against_no_stack": 0.293,
+     "against_no_stack_90": [
+      0.27,
+      0.314
+     ],
+     "worth_points": 2.81,
+     "worth_points_90": [
+      2.57,
+      3.01
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "rate_pct": 1.017,
+     "against_no_stack": 0.182,
+     "against_no_stack_90": [
+      0.167,
+      0.196
+     ],
+     "worth_points": 1.8,
+     "worth_points_90": [
+      1.64,
+      1.94
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "rate_pct": 1.181,
+     "against_no_stack": 0.346,
+     "against_no_stack_90": [
+      0.321,
+      0.372
+     ],
+     "worth_points": 3.25,
+     "worth_points_90": [
+      3.01,
+      3.49
+     ]
+    },
+    "bring-back only": {
+     "rate_pct": 0.853,
+     "against_no_stack": 0.017,
+     "against_no_stack_90": [
+      0.007,
+      0.027
+     ],
+     "worth_points": 0.15,
+     "worth_points_90": [
+      0.06,
+      0.24
+     ]
+    }
+   },
+   "simulated, finer table and corrected top-player curves": {
+    "no stack": {
+     "rate_pct": 0.833
+    },
+    "QB + 1": {
+     "rate_pct": 0.975,
+     "against_no_stack": 0.141,
+     "against_no_stack_90": [
+      0.131,
+      0.152
+     ],
+     "worth_points": 1.39,
+     "worth_points_90": [
+      1.28,
+      1.5
+     ]
+    },
+    "QB + 2": {
+     "rate_pct": 1.125,
+     "against_no_stack": 0.291,
+     "against_no_stack_90": [
+      0.27,
+      0.312
+     ],
+     "worth_points": 2.72,
+     "worth_points_90": [
+      2.51,
+      2.92
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "rate_pct": 1.021,
+     "against_no_stack": 0.188,
+     "against_no_stack_90": [
+      0.171,
+      0.206
+     ],
+     "worth_points": 1.82,
+     "worth_points_90": [
+      1.65,
+      2.0
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "rate_pct": 1.191,
+     "against_no_stack": 0.358,
+     "against_no_stack_90": [
+      0.331,
+      0.384
+     ],
+     "worth_points": 3.25,
+     "worth_points_90": [
+      3.0,
+      3.49
+     ]
+    },
+    "bring-back only": {
+     "rate_pct": 0.854,
+     "against_no_stack": 0.021,
+     "against_no_stack_90": [
+      0.009,
+      0.033
+     ],
+     "worth_points": 0.19,
+     "worth_points_90": [
+      0.08,
+      0.32
+     ]
+    }
+   },
+   "real worth minus simulated, today's method": {
+    "QB + 1": {
+     "points": 0.67,
+     "range_90": [
+      0.05,
+      1.21
+     ]
+    },
+    "QB + 2": {
+     "points": 1.63,
+     "range_90": [
+      0.51,
+      2.69
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "points": 1.11,
+     "range_90": [
+      0.32,
+      2.06
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "points": 2.18,
+     "range_90": [
+      0.96,
+      3.55
+     ]
+    },
+    "bring-back only": {
+     "points": 0.57,
+     "range_90": [
+      -0.03,
+      1.27
+     ]
+    }
+   },
+   "real worth minus simulated, finer table of ties": {
+    "QB + 1": {
+     "points": 0.46,
+     "range_90": [
+      -0.14,
+      0.97
+     ]
+    },
+    "QB + 2": {
+     "points": 1.41,
+     "range_90": [
+      0.31,
+      2.49
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "points": 0.87,
+     "range_90": [
+      0.07,
+      1.81
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "points": 1.89,
+     "range_90": [
+      0.64,
+      3.23
+     ]
+    },
+    "bring-back only": {
+     "points": 0.51,
+     "range_90": [
+      -0.1,
+      1.23
+     ]
+    }
+   },
+   "real worth minus simulated, finer table and corrected top-player curves": {
+    "QB + 1": {
+     "points": 0.55,
+     "range_90": [
+      -0.1,
+      1.05
+     ]
+    },
+    "QB + 2": {
+     "points": 1.51,
+     "range_90": [
+      0.37,
+      2.58
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "points": 0.85,
+     "range_90": [
+      0.02,
+      1.82
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "points": 1.89,
+     "range_90": [
+      0.62,
+      3.19
+     ]
+    },
+    "bring-back only": {
+     "points": 0.47,
+     "range_90": [
+      -0.15,
+      1.18
+     ]
+    }
+   }
+  },
+  "top 10%": {
+   "real results": {
+    "no stack": {
+     "rate_pct": 8.867
+    },
+    "QB + 1": {
+     "rate_pct": 9.679,
+     "against_no_stack": 0.812,
+     "against_no_stack_90": [
+      0.569,
+      1.061
+     ],
+     "worth_points": 1.23,
+     "worth_points_90": [
+      0.86,
+      1.57
+     ]
+    },
+    "QB + 2": {
+     "rate_pct": 10.582,
+     "against_no_stack": 1.715,
+     "against_no_stack_90": [
+      1.21,
+      2.191
+     ],
+     "worth_points": 2.45,
+     "worth_points_90": [
+      1.72,
+      3.12
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "rate_pct": 10.294,
+     "against_no_stack": 1.426,
+     "against_no_stack_90": [
+      1.016,
+      1.84
+     ],
+     "worth_points": 2.06,
+     "worth_points_90": [
+      1.48,
+      2.65
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "rate_pct": 11.401,
+     "against_no_stack": 2.534,
+     "against_no_stack_90": [
+      1.943,
+      3.143
+     ],
+     "worth_points": 3.5,
+     "worth_points_90": [
+      2.7,
+      4.35
+     ]
+    },
+    "bring-back only": {
+     "rate_pct": 9.228,
+     "against_no_stack": 0.361,
+     "against_no_stack_90": [
+      0.033,
+      0.7
+     ],
+     "worth_points": 0.56,
+     "worth_points_90": [
+      0.05,
+      1.09
+     ]
+    }
+   },
+   "simulated, today's method": {
+    "no stack": {
+     "rate_pct": 9.356
+    },
+    "QB + 1": {
+     "rate_pct": 9.903,
+     "against_no_stack": 0.547,
+     "against_no_stack_90": [
+      0.483,
+      0.603
+     ],
+     "worth_points": 0.82,
+     "worth_points_90": [
+      0.73,
+      0.91
+     ]
+    },
+    "QB + 2": {
+     "rate_pct": 10.465,
+     "against_no_stack": 1.109,
+     "against_no_stack_90": [
+      0.991,
+      1.21
+     ],
+     "worth_points": 1.64,
+     "worth_points_90": [
+      1.47,
+      1.8
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "rate_pct": 10.084,
+     "against_no_stack": 0.728,
+     "against_no_stack_90": [
+      0.646,
+      0.806
+     ],
+     "worth_points": 1.09,
+     "worth_points_90": [
+      0.97,
+      1.21
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "rate_pct": 10.706,
+     "against_no_stack": 1.35,
+     "against_no_stack_90": [
+      1.224,
+      1.472
+     ],
+     "worth_points": 1.98,
+     "worth_points_90": [
+      1.8,
+      2.17
+     ]
+    },
+    "bring-back only": {
+     "rate_pct": 9.487,
+     "against_no_stack": 0.131,
+     "against_no_stack_90": [
+      0.079,
+      0.18
+     ],
+     "worth_points": 0.2,
+     "worth_points_90": [
+      0.12,
+      0.27
+     ]
+    }
+   },
+   "simulated, finer table of ties": {
+    "no stack": {
+     "rate_pct": 9.313
+    },
+    "QB + 1": {
+     "rate_pct": 9.938,
+     "against_no_stack": 0.625,
+     "against_no_stack_90": [
+      0.573,
+      0.679
+     ],
+     "worth_points": 0.94,
+     "worth_points_90": [
+      0.86,
+      1.02
+     ]
+    },
+    "QB + 2": {
+     "rate_pct": 10.509,
+     "against_no_stack": 1.196,
+     "against_no_stack_90": [
+      1.092,
+      1.305
+     ],
+     "worth_points": 1.77,
+     "worth_points_90": [
+      1.61,
+      1.92
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "rate_pct": 10.1,
+     "against_no_stack": 0.787,
+     "against_no_stack_90": [
+      0.712,
+      0.865
+     ],
+     "worth_points": 1.18,
+     "worth_points_90": [
+      1.06,
+      1.3
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "rate_pct": 10.73,
+     "against_no_stack": 1.417,
+     "against_no_stack_90": [
+      1.292,
+      1.535
+     ],
+     "worth_points": 2.08,
+     "worth_points_90": [
+      1.89,
+      2.25
+     ]
+    },
+    "bring-back only": {
+     "rate_pct": 9.409,
+     "against_no_stack": 0.095,
+     "against_no_stack_90": [
+      0.05,
+      0.149
+     ],
+     "worth_points": 0.14,
+     "worth_points_90": [
+      0.07,
+      0.22
+     ]
+    }
+   },
+   "simulated, finer table and corrected top-player curves": {
+    "no stack": {
+     "rate_pct": 9.339
+    },
+    "QB + 1": {
+     "rate_pct": 9.925,
+     "against_no_stack": 0.586,
+     "against_no_stack_90": [
+      0.537,
+      0.633
+     ],
+     "worth_points": 0.86,
+     "worth_points_90": [
+      0.78,
+      0.93
+     ]
+    },
+    "QB + 2": {
+     "rate_pct": 10.48,
+     "against_no_stack": 1.141,
+     "against_no_stack_90": [
+      1.039,
+      1.235
+     ],
+     "worth_points": 1.64,
+     "worth_points_90": [
+      1.49,
+      1.78
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "rate_pct": 10.1,
+     "against_no_stack": 0.761,
+     "against_no_stack_90": [
+      0.678,
+      0.833
+     ],
+     "worth_points": 1.11,
+     "worth_points_90": [
+      0.98,
+      1.22
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "rate_pct": 10.738,
+     "against_no_stack": 1.399,
+     "against_no_stack_90": [
+      1.273,
+      1.519
+     ],
+     "worth_points": 2.0,
+     "worth_points_90": [
+      1.81,
+      2.17
+     ]
+    },
+    "bring-back only": {
+     "rate_pct": 9.419,
+     "against_no_stack": 0.08,
+     "against_no_stack_90": [
+      0.019,
+      0.137
+     ],
+     "worth_points": 0.12,
+     "worth_points_90": [
+      0.03,
+      0.2
+     ]
+    }
+   },
+   "real worth minus simulated, today's method": {
+    "QB + 1": {
+     "points": 0.41,
+     "range_90": [
+      0.05,
+      0.75
+     ]
+    },
+    "QB + 2": {
+     "points": 0.81,
+     "range_90": [
+      0.12,
+      1.46
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "points": 0.97,
+     "range_90": [
+      0.41,
+      1.55
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "points": 1.51,
+     "range_90": [
+      0.73,
+      2.33
+     ]
+    },
+    "bring-back only": {
+     "points": 0.36,
+     "range_90": [
+      -0.14,
+      0.89
+     ]
+    }
+   },
+   "real worth minus simulated, finer table of ties": {
+    "QB + 1": {
+     "points": 0.29,
+     "range_90": [
+      -0.08,
+      0.63
+     ]
+    },
+    "QB + 2": {
+     "points": 0.68,
+     "range_90": [
+      -0.04,
+      1.34
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "points": 0.88,
+     "range_90": [
+      0.3,
+      1.49
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "points": 1.42,
+     "range_90": [
+      0.59,
+      2.29
+     ]
+    },
+    "bring-back only": {
+     "points": 0.42,
+     "range_90": [
+      -0.09,
+      0.96
+     ]
+    }
+   },
+   "real worth minus simulated, finer table and corrected top-player curves": {
+    "QB + 1": {
+     "points": 0.38,
+     "range_90": [
+      -0.01,
+      0.73
+     ]
+    },
+    "QB + 2": {
+     "points": 0.81,
+     "range_90": [
+      0.08,
+      1.51
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "points": 0.95,
+     "range_90": [
+      0.37,
+      1.59
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "points": 1.5,
+     "range_90": [
+      0.71,
+      2.39
+     ]
+    },
+    "bring-back only": {
+     "points": 0.44,
+     "range_90": [
+      -0.05,
+      0.99
+     ]
+    }
+   }
+  },
+  "top 0.1%": {
+   "real results": {
+    "no stack": {
+     "rate_pct": 0.067
+    },
+    "QB + 1": {
+     "rate_pct": 0.092,
+     "against_no_stack": 0.025,
+     "against_no_stack_90": [
+      0.013,
+      0.039
+     ],
+     "worth_points": 1.79,
+     "worth_points_90": [
+      0.85,
+      2.81
+     ]
+    },
+    "QB + 2": {
+     "rate_pct": 0.127,
+     "against_no_stack": 0.061,
+     "against_no_stack_90": [
+      0.04,
+      0.081
+     ],
+     "worth_points": 3.73,
+     "worth_points_90": [
+      2.61,
+      4.83
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "rate_pct": 0.101,
+     "against_no_stack": 0.035,
+     "against_no_stack_90": [
+      0.019,
+      0.05
+     ],
+     "worth_points": 2.31,
+     "worth_points_90": [
+      1.31,
+      3.57
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "rate_pct": 0.141,
+     "against_no_stack": 0.075,
+     "against_no_stack_90": [
+      0.051,
+      0.1
+     ],
+     "worth_points": 4.33,
+     "worth_points_90": [
+      3.09,
+      5.88
+     ]
+    },
+    "bring-back only": {
+     "rate_pct": 0.074,
+     "against_no_stack": 0.008,
+     "against_no_stack_90": [
+      -0.005,
+      0.021
+     ],
+     "worth_points": 0.53,
+     "worth_points_90": [
+      -0.36,
+      1.56
+     ]
+    }
+   },
+   "simulated, today's method": {
+    "no stack": {
+     "rate_pct": 0.081
+    },
+    "QB + 1": {
+     "rate_pct": 0.099,
+     "against_no_stack": 0.018,
+     "against_no_stack_90": [
+      0.015,
+      0.02
+     ],
+     "worth_points": 1.04,
+     "worth_points_90": [
+      0.85,
+      1.22
+     ]
+    },
+    "QB + 2": {
+     "rate_pct": 0.118,
+     "against_no_stack": 0.037,
+     "against_no_stack_90": [
+      0.033,
+      0.04
+     ],
+     "worth_points": 2.26,
+     "worth_points_90": [
+      2.02,
+      2.46
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "rate_pct": 0.102,
+     "against_no_stack": 0.021,
+     "against_no_stack_90": [
+      0.018,
+      0.024
+     ],
+     "worth_points": 1.28,
+     "worth_points_90": [
+      1.04,
+      1.52
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "rate_pct": 0.12,
+     "against_no_stack": 0.039,
+     "against_no_stack_90": [
+      0.035,
+      0.044
+     ],
+     "worth_points": 2.41,
+     "worth_points_90": [
+      2.13,
+      2.74
+     ]
+    },
+    "bring-back only": {
+     "rate_pct": 0.08,
+     "against_no_stack": -0.002,
+     "against_no_stack_90": [
+      -0.004,
+      0.001
+     ],
+     "worth_points": -0.14,
+     "worth_points_90": [
+      -0.4,
+      0.04
+     ]
+    }
+   },
+   "simulated, finer table of ties": {
+    "no stack": {
+     "rate_pct": 0.077
+    },
+    "QB + 1": {
+     "rate_pct": 0.098,
+     "against_no_stack": 0.021,
+     "against_no_stack_90": [
+      0.019,
+      0.023
+     ],
+     "worth_points": 1.3,
+     "worth_points_90": [
+      1.12,
+      1.48
+     ]
+    },
+    "QB + 2": {
+     "rate_pct": 0.119,
+     "against_no_stack": 0.041,
+     "against_no_stack_90": [
+      0.038,
+      0.045
+     ],
+     "worth_points": 2.64,
+     "worth_points_90": [
+      2.36,
+      2.92
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "rate_pct": 0.103,
+     "against_no_stack": 0.025,
+     "against_no_stack_90": [
+      0.022,
+      0.028
+     ],
+     "worth_points": 1.61,
+     "worth_points_90": [
+      1.4,
+      1.82
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "rate_pct": 0.124,
+     "against_no_stack": 0.047,
+     "against_no_stack_90": [
+      0.042,
+      0.052
+     ],
+     "worth_points": 2.99,
+     "worth_points_90": [
+      2.65,
+      3.32
+     ]
+    },
+    "bring-back only": {
+     "rate_pct": 0.079,
+     "against_no_stack": 0.002,
+     "against_no_stack_90": [
+      -0.0,
+      0.004
+     ],
+     "worth_points": 0.06,
+     "worth_points_90": [
+      -0.02,
+      0.13
+     ]
+    }
+   },
+   "simulated, finer table and corrected top-player curves": {
+    "no stack": {
+     "rate_pct": 0.077
+    },
+    "QB + 1": {
+     "rate_pct": 0.097,
+     "against_no_stack": 0.02,
+     "against_no_stack_90": [
+      0.018,
+      0.023
+     ],
+     "worth_points": 1.23,
+     "worth_points_90": [
+      1.03,
+      1.44
+     ]
+    },
+    "QB + 2": {
+     "rate_pct": 0.117,
+     "against_no_stack": 0.04,
+     "against_no_stack_90": [
+      0.036,
+      0.044
+     ],
+     "worth_points": 2.52,
+     "worth_points_90": [
+      2.25,
+      2.81
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "rate_pct": 0.103,
+     "against_no_stack": 0.026,
+     "against_no_stack_90": [
+      0.023,
+      0.029
+     ],
+     "worth_points": 1.64,
+     "worth_points_90": [
+      1.37,
+      1.88
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "rate_pct": 0.126,
+     "against_no_stack": 0.049,
+     "against_no_stack_90": [
+      0.045,
+      0.054
+     ],
+     "worth_points": 3.09,
+     "worth_points_90": [
+      2.79,
+      3.4
+     ]
+    },
+    "bring-back only": {
+     "rate_pct": 0.08,
+     "against_no_stack": 0.003,
+     "against_no_stack_90": [
+      0.0,
+      0.005
+     ],
+     "worth_points": 0.09,
+     "worth_points_90": [
+      0.01,
+      0.18
+     ]
+    }
+   },
+   "real worth minus simulated, today's method": {
+    "QB + 1": {
+     "points": 0.75,
+     "range_90": [
+      -0.22,
+      1.85
+     ]
+    },
+    "QB + 2": {
+     "points": 1.47,
+     "range_90": [
+      0.38,
+      2.69
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "points": 1.03,
+     "range_90": [
+      0.04,
+      2.27
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "points": 1.91,
+     "range_90": [
+      0.74,
+      3.48
+     ]
+    },
+    "bring-back only": {
+     "points": 0.67,
+     "range_90": [
+      -0.24,
+      1.76
+     ]
+    }
+   },
+   "real worth minus simulated, finer table of ties": {
+    "QB + 1": {
+     "points": 0.5,
+     "range_90": [
+      -0.42,
+      1.52
+     ]
+    },
+    "QB + 2": {
+     "points": 1.09,
+     "range_90": [
+      -0.05,
+      2.25
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "points": 0.7,
+     "range_90": [
+      -0.3,
+      1.87
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "points": 1.34,
+     "range_90": [
+      0.13,
+      2.87
+     ]
+    },
+    "bring-back only": {
+     "points": 0.47,
+     "range_90": [
+      -0.44,
+      1.52
+     ]
+    }
+   },
+   "real worth minus simulated, finer table and corrected top-player curves": {
+    "QB + 1": {
+     "points": 0.57,
+     "range_90": [
+      -0.44,
+      1.65
+     ]
+    },
+    "QB + 2": {
+     "points": 1.21,
+     "range_90": [
+      0.11,
+      2.33
+     ]
+    },
+    "QB + 1 and a bring-back": {
+     "points": 0.67,
+     "range_90": [
+      -0.4,
+      1.98
+     ]
+    },
+    "QB + 2 and a bring-back": {
+     "points": 1.24,
+     "range_90": [
+      0.07,
+      2.8
+     ]
+    },
+    "bring-back only": {
+     "points": 0.43,
+     "range_90": [
+      -0.45,
+      1.48
+     ]
+    }
+   }
+  },
+  "swing_around_projection": {
+   "no stack": {
+    "real results": {
+     "swing": 24.74,
+     "swing_90": [
+      24.23,
+      25.35
+     ],
+     "95th_above_projection": 42.9,
+     "95th_90": [
+      40.6,
+      45.2
+     ]
+    },
+    "simulated, today's method": {
+     "swing": 26.62,
+     "swing_90": [
+      26.3,
+      26.98
+     ],
+     "95th_above_projection": 47.8,
+     "95th_90": [
+      46.7,
+      49.2
+     ]
+    },
+    "simulated, finer table of ties": {
+     "swing": 26.38,
+     "swing_90": [
+      26.06,
+      26.66
+     ],
+     "95th_above_projection": 46.7,
+     "95th_90": [
+      45.6,
+      47.9
+     ]
+    },
+    "simulated, finer table and corrected top-player curves": {
+     "swing": 25.52,
+     "swing_90": [
+      25.25,
+      25.8
+     ],
+     "95th_above_projection": 45.3,
+     "95th_90": [
+      44.4,
+      46.3
+     ]
+    }
+   },
+   "QB + 1": {
+    "real results": {
+     "swing": 25.5,
+     "swing_90": [
+      24.87,
+      26.03
+     ],
+     "95th_above_projection": 44.5,
+     "95th_90": [
+      42.2,
+      46.8
+     ]
+    },
+    "simulated, today's method": {
+     "swing": 27.34,
+     "swing_90": [
+      26.93,
+      27.69
+     ],
+     "95th_above_projection": 49.1,
+     "95th_90": [
+      47.7,
+      50.3
+     ]
+    },
+    "simulated, finer table of ties": {
+     "swing": 27.15,
+     "swing_90": [
+      26.84,
+      27.47
+     ],
+     "95th_above_projection": 48.1,
+     "95th_90": [
+      47.0,
+      49.4
+     ]
+    },
+    "simulated, finer table and corrected top-player curves": {
+     "swing": 26.28,
+     "swing_90": [
+      26.03,
+      26.53
+     ],
+     "95th_above_projection": 46.6,
+     "95th_90": [
+      45.7,
+      47.5
+     ]
+    }
+   },
+   "QB + 2": {
+    "real results": {
+     "swing": 26.46,
+     "swing_90": [
+      25.8,
+      27.07
+     ],
+     "95th_above_projection": 46.7,
+     "95th_90": [
+      44.2,
+      49.2
+     ]
+    },
+    "simulated, today's method": {
+     "swing": 28.01,
+     "swing_90": [
+      27.62,
+      28.47
+     ],
+     "95th_above_projection": 50.4,
+     "95th_90": [
+      49.0,
+      52.0
+     ]
+    },
+    "simulated, finer table of ties": {
+     "swing": 27.88,
+     "swing_90": [
+      27.59,
+      28.19
+     ],
+     "95th_above_projection": 49.4,
+     "95th_90": [
+      48.3,
+      50.5
+     ]
+    },
+    "simulated, finer table and corrected top-player curves": {
+     "swing": 27.03,
+     "swing_90": [
+      26.75,
+      27.32
+     ],
+     "95th_above_projection": 47.9,
+     "95th_90": [
+      46.9,
+      48.9
+     ]
+    }
+   },
+   "QB + 1 and a bring-back": {
+    "real results": {
+     "swing": 25.96,
+     "swing_90": [
+      25.28,
+      26.5
+     ],
+     "95th_above_projection": 45.6,
+     "95th_90": [
+      43.2,
+      48.0
+     ]
+    },
+    "simulated, today's method": {
+     "swing": 27.61,
+     "swing_90": [
+      27.26,
+      27.97
+     ],
+     "95th_above_projection": 49.6,
+     "95th_90": [
+      48.2,
+      50.8
+     ]
+    },
+    "simulated, finer table of ties": {
+     "swing": 27.38,
+     "swing_90": [
+      27.09,
+      27.7
+     ],
+     "95th_above_projection": 48.2,
+     "95th_90": [
+      47.0,
+      49.4
+     ]
+    },
+    "simulated, finer table and corrected top-player curves": {
+     "swing": 26.6,
+     "swing_90": [
+      26.29,
+      26.93
+     ],
+     "95th_above_projection": 47.1,
+     "95th_90": [
+      46.0,
+      48.1
+     ]
+    }
+   },
+   "QB + 2 and a bring-back": {
+    "real results": {
+     "swing": 27.08,
+     "swing_90": [
+      26.31,
+      27.77
+     ],
+     "95th_above_projection": 48.4,
+     "95th_90": [
+      45.4,
+      50.9
+     ]
+    },
+    "simulated, today's method": {
+     "swing": 28.38,
+     "swing_90": [
+      27.99,
+      28.78
+     ],
+     "95th_above_projection": 51.0,
+     "95th_90": [
+      49.6,
+      52.3
+     ]
+    },
+    "simulated, finer table of ties": {
+     "swing": 28.17,
+     "swing_90": [
+      27.82,
+      28.46
+     ],
+     "95th_above_projection": 49.7,
+     "95th_90": [
+      48.4,
+      50.9
+     ]
+    },
+    "simulated, finer table and corrected top-player curves": {
+     "swing": 27.42,
+     "swing_90": [
+      27.1,
+      27.78
+     ],
+     "95th_above_projection": 48.5,
+     "95th_90": [
+      47.6,
+      49.6
+     ]
+    }
+   },
+   "bring-back only": {
+    "real results": {
+     "swing": 25.04,
+     "swing_90": [
+      24.37,
+      25.59
+     ],
+     "95th_above_projection": 43.8,
+     "95th_90": [
+      41.4,
+      45.7
+     ]
+    },
+    "simulated, today's method": {
+     "swing": 26.79,
+     "swing_90": [
+      26.36,
+      27.1
+     ],
+     "95th_above_projection": 48.1,
+     "95th_90": [
+      46.7,
+      49.1
+     ]
+    },
+    "simulated, finer table of ties": {
+     "swing": 26.55,
+     "swing_90": [
+      26.22,
+      26.82
+     ],
+     "95th_above_projection": 46.8,
+     "95th_90": [
+      45.6,
+      47.8
+     ]
+    },
+    "simulated, finer table and corrected top-player curves": {
+     "swing": 25.74,
+     "swing_90": [
+      25.44,
+      26.04
+     ],
+     "95th_above_projection": 45.7,
+     "95th_90": [
+      44.6,
+      46.7
+     ]
+    }
+   }
+  },
+  "by_season_top1_real_rate_pct": {
+   "2021": {
+    "weeks": 18,
+    "no stack": 0.82,
+    "QB + 1": 1.06,
+    "QB + 2": 1.06,
+    "QB + 1 and a bring-back": 1.09,
+    "QB + 2 and a bring-back": 1.14,
+    "bring-back only": 0.85
+   },
+   "2022": {
+    "weeks": 17,
+    "no stack": 0.69,
+    "QB + 1": 0.97,
+    "QB + 2": 1.46,
+    "QB + 1 and a bring-back": 0.88,
+    "QB + 2 and a bring-back": 1.39,
+    "bring-back only": 0.61
+   },
+   "2023": {
+    "weeks": 18,
+    "no stack": 0.69,
+    "QB + 1": 0.88,
+    "QB + 2": 1.35,
+    "QB + 1 and a bring-back": 0.98,
+    "QB + 2 and a bring-back": 1.26,
+    "bring-back only": 0.85
+   },
+   "2024": {
+    "weeks": 18,
+    "no stack": 0.7,
+    "QB + 1": 0.91,
+    "QB + 2": 1.08,
+    "QB + 1 and a bring-back": 1.05,
+    "QB + 2 and a bring-back": 1.49,
+    "bring-back only": 0.78
+   },
+   "2025": {
+    "weeks": 18,
+    "no stack": 0.86,
+    "QB + 1": 0.91,
+    "QB + 2": 1.03,
+    "QB + 1 and a bring-back": 1.08,
+    "QB + 2 and a bring-back": 1.25,
+    "bring-back only": 0.88
+   },
+   "2026": {
+    "weeks": 12,
+    "no stack": 0.69,
+    "QB + 1": 0.81,
+    "QB + 2": 1.18,
+    "QB + 1 and a bring-back": 1.01,
+    "QB + 2 and a bring-back": 1.39,
+    "bring-back only": 0.93
+   }
+  }
+ },
+ "top_player_curves": {
+  "top_means_projected_at_least": {
+   "QB": 20,
+   "RB": 14,
+   "WR": 16,
+   "TE": 11
+  },
+  "rules": [
+   {
+    "rule": "today: 7 ranges, curve stretched in proportion",
+    "top players": {
+     "player_games": 3585,
+     "avg_real": 17.68,
+     "avg_simulated": 17.85,
+     "simulated_spread_over_real": 1.09,
+     "above_ceiling_pct": 13.6,
+     "above_95th_pct": 3.7,
+     "below_floor_pct": 13.4
+    },
+    "everyone else (QB, RB, WR, TE)": {
+     "player_games": 25605,
+     "avg_real": 7.49,
+     "avg_simulated": 7.53,
+     "simulated_spread_over_real": 1.005,
+     "above_ceiling_pct": 15.3,
+     "above_95th_pct": 5.2,
+     "below_floor_pct": 12.3
+    },
+    "top QB": {
+     "player_games": 648,
+     "avg_real": 22.48,
+     "avg_simulated": 22.42,
+     "simulated_spread_over_real": 1.055,
+     "above_ceiling_pct": 14.5,
+     "above_95th_pct": 3.4,
+     "below_floor_pct": 13.1
+    },
+    "top RB": {
+     "player_games": 1485,
+     "avg_real": 17.13,
+     "avg_simulated": 17.31,
+     "simulated_spread_over_real": 1.088,
+     "above_ceiling_pct": 13.8,
+     "above_95th_pct": 3.8,
+     "below_floor_pct": 13.6
+    },
+    "top WR": {
+     "player_games": 831,
+     "avg_real": 18.33,
+     "avg_simulated": 18.58,
+     "simulated_spread_over_real": 1.095,
+     "above_ceiling_pct": 12.9,
+     "above_95th_pct": 3.9,
+     "below_floor_pct": 13.7
+    },
+    "top TE": {
+     "player_games": 621,
+     "avg_real": 13.13,
+     "avg_simulated": 13.4,
+     "simulated_spread_over_real": 1.123,
+     "above_ceiling_pct": 13.2,
+     "above_95th_pct": 3.4,
+     "below_floor_pct": 13.0
+    }
+   },
+   {
+    "rule": "10 ranges, in proportion",
+    "top players": {
+     "player_games": 3585,
+     "avg_real": 17.68,
+     "avg_simulated": 17.8,
+     "simulated_spread_over_real": 1.058,
+     "above_ceiling_pct": 14.3,
+     "above_95th_pct": 4.0,
+     "below_floor_pct": 14.0
+    },
+    "everyone else (QB, RB, WR, TE)": {
+     "player_games": 25605,
+     "avg_real": 7.49,
+     "avg_simulated": 7.54,
+     "simulated_spread_over_real": 1.002,
+     "above_ceiling_pct": 15.3,
+     "above_95th_pct": 5.2,
+     "below_floor_pct": 10.7
+    },
+    "top QB": {
+     "player_games": 648,
+     "avg_real": 22.48,
+     "avg_simulated": 22.49,
+     "simulated_spread_over_real": 1.044,
+     "above_ceiling_pct": 14.2,
+     "above_95th_pct": 3.5,
+     "below_floor_pct": 14.4
+    },
+    "top RB": {
+     "player_games": 1485,
+     "avg_real": 17.13,
+     "avg_simulated": 17.25,
+     "simulated_spread_over_real": 1.049,
+     "above_ceiling_pct": 14.7,
+     "above_95th_pct": 4.4,
+     "below_floor_pct": 14.1
+    },
+    "top WR": {
+     "player_games": 831,
+     "avg_real": 18.33,
+     "avg_simulated": 18.47,
+     "simulated_spread_over_real": 1.07,
+     "above_ceiling_pct": 12.9,
+     "above_95th_pct": 4.0,
+     "below_floor_pct": 14.1
+    },
+    "top TE": {
+     "player_games": 621,
+     "avg_real": 13.13,
+     "avg_simulated": 13.32,
+     "simulated_spread_over_real": 1.07,
+     "above_ceiling_pct": 15.0,
+     "above_95th_pct": 3.9,
+     "below_floor_pct": 13.5
+    }
+   },
+   {
+    "rule": "7 ranges, upper half widens with the square root",
+    "top players": {
+     "player_games": 3585,
+     "avg_real": 17.68,
+     "avg_simulated": 17.69,
+     "simulated_spread_over_real": 1.061,
+     "above_ceiling_pct": 14.2,
+     "above_95th_pct": 4.1,
+     "below_floor_pct": 13.4
+    },
+    "everyone else (QB, RB, WR, TE)": {
+     "player_games": 25605,
+     "avg_real": 7.49,
+     "avg_simulated": 7.53,
+     "simulated_spread_over_real": 1.005,
+     "above_ceiling_pct": 15.3,
+     "above_95th_pct": 5.2,
+     "below_floor_pct": 12.3
+    },
+    "top QB": {
+     "player_games": 648,
+     "avg_real": 22.48,
+     "avg_simulated": 22.35,
+     "simulated_spread_over_real": 1.042,
+     "above_ceiling_pct": 14.5,
+     "above_95th_pct": 4.0,
+     "below_floor_pct": 13.1
+    },
+    "top RB": {
+     "player_games": 1485,
+     "avg_real": 17.13,
+     "avg_simulated": 17.22,
+     "simulated_spread_over_real": 1.07,
+     "above_ceiling_pct": 14.0,
+     "above_95th_pct": 4.1,
+     "below_floor_pct": 13.6
+    },
+    "top WR": {
+     "player_games": 831,
+     "avg_real": 18.33,
+     "avg_simulated": 18.25,
+     "simulated_spread_over_real": 1.048,
+     "above_ceiling_pct": 14.7,
+     "above_95th_pct": 4.3,
+     "below_floor_pct": 13.7
+    },
+    "top TE": {
+     "player_games": 621,
+     "avg_real": 13.13,
+     "avg_simulated": 13.2,
+     "simulated_spread_over_real": 1.08,
+     "above_ceiling_pct": 13.7,
+     "above_95th_pct": 3.9,
+     "below_floor_pct": 13.0
+    }
+   },
+   {
+    "rule": "7 ranges, upper half does not widen",
+    "top players": {
+     "player_games": 3585,
+     "avg_real": 17.68,
+     "avg_simulated": 17.54,
+     "simulated_spread_over_real": 1.037,
+     "above_ceiling_pct": 15.0,
+     "above_95th_pct": 4.7,
+     "below_floor_pct": 13.4
+    },
+    "everyone else (QB, RB, WR, TE)": {
+     "player_games": 25605,
+     "avg_real": 7.49,
+     "avg_simulated": 7.53,
+     "simulated_spread_over_real": 1.005,
+     "above_ceiling_pct": 15.3,
+     "above_95th_pct": 5.2,
+     "below_floor_pct": 12.3
+    },
+    "top QB": {
+     "player_games": 648,
+     "avg_real": 22.48,
+     "avg_simulated": 22.29,
+     "simulated_spread_over_real": 1.031,
+     "above_ceiling_pct": 14.7,
+     "above_95th_pct": 4.5,
+     "below_floor_pct": 13.1
+    },
+    "top RB": {
+     "player_games": 1485,
+     "avg_real": 17.13,
+     "avg_simulated": 17.13,
+     "simulated_spread_over_real": 1.056,
+     "above_ceiling_pct": 14.5,
+     "above_95th_pct": 4.3,
+     "below_floor_pct": 13.6
+    },
+    "top WR": {
+     "player_games": 831,
+     "avg_real": 18.33,
+     "avg_simulated": 17.96,
+     "simulated_spread_over_real": 1.009,
+     "above_ceiling_pct": 16.5,
+     "above_95th_pct": 5.8,
+     "below_floor_pct": 13.7
+    },
+    "top TE": {
+     "player_games": 621,
+     "avg_real": 13.13,
+     "avg_simulated": 13.02,
+     "simulated_spread_over_real": 1.046,
+     "above_ceiling_pct": 14.8,
+     "above_95th_pct": 4.2,
+     "below_floor_pct": 13.0
+    }
+   },
+   {
+    "rule": "10 ranges, upper half widens with the square root",
+    "top players": {
+     "player_games": 3585,
+     "avg_real": 17.68,
+     "avg_simulated": 17.7,
+     "simulated_spread_over_real": 1.039,
+     "above_ceiling_pct": 14.8,
+     "above_95th_pct": 4.3,
+     "below_floor_pct": 14.0
+    },
+    "everyone else (QB, RB, WR, TE)": {
+     "player_games": 25605,
+     "avg_real": 7.49,
+     "avg_simulated": 7.54,
+     "simulated_spread_over_real": 1.002,
+     "above_ceiling_pct": 15.3,
+     "above_95th_pct": 5.2,
+     "below_floor_pct": 10.7
+    },
+    "top QB": {
+     "player_games": 648,
+     "avg_real": 22.48,
+     "avg_simulated": 22.45,
+     "simulated_spread_over_real": 1.037,
+     "above_ceiling_pct": 14.2,
+     "above_95th_pct": 3.9,
+     "below_floor_pct": 14.4
+    },
+    "top RB": {
+     "player_games": 1485,
+     "avg_real": 17.13,
+     "avg_simulated": 17.19,
+     "simulated_spread_over_real": 1.037,
+     "above_ceiling_pct": 14.8,
+     "above_95th_pct": 4.6,
+     "below_floor_pct": 14.1
+    },
+    "top WR": {
+     "player_games": 831,
+     "avg_real": 18.33,
+     "avg_simulated": 18.26,
+     "simulated_spread_over_real": 1.04,
+     "above_ceiling_pct": 14.6,
+     "above_95th_pct": 4.1,
+     "below_floor_pct": 14.1
+    },
+    "top TE": {
+     "player_games": 621,
+     "avg_real": 13.13,
+     "avg_simulated": 13.2,
+     "simulated_spread_over_real": 1.043,
+     "above_ceiling_pct": 15.5,
+     "above_95th_pct": 4.0,
+     "below_floor_pct": 13.5
+    }
+   }
+  ]
+ }
+}

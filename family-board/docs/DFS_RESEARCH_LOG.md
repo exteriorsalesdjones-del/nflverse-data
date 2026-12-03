@@ -43,16 +43,16 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | 3 | Grade Week 12: projections vs results by position, floor/ceiling coverage, starters (when nflverse posts Week 12 stats) | done Nov 30 (run 3): 15 of 16 games graded, benchmark against DraftKings' season average, lineup builder replayed on 14 real slates. Repeats every week from the archive |
 | 4 | Ownership: what drives it, free ways to estimate it, and whether any free realized-ownership data exists | done Nov 30 (run 4): the free source of real ownership is DraftKings' own contest standings file, which only an entrant can download |
 | 5 | Lineup-to-lineup diversity: shared players vs correlation of simulated scores (Hunter, Vielma, Zaman) | done Nov 30 (run 5): a cap on score correlation beat the shared-player limits on multi-game slates and lost on single games |
-| 6 | Stacking rules: QB + 1 or 2 teammates, bring-backs; effect on our simulated ceilings and on real past weeks | simulated part done Nov 29 (run 1c); real past weeks still open |
+| 6 | Stacking rules: QB + 1 or 2 teammates, bring-backs; effect on our simulated ceilings and on real past weeks | done Dec 2 (run 11): on 101 real weeks the same lineup reached the top 1% about 25% more often with one teammate of its quarterback and 60% more often with two. A forced rule costs about what that is worth, so the builder keeps deciding. The simulation credits a stack with about 60% of its real worth |
 | 7 | The assumed field: opponent-lineup models (Haugh and Singal's Dirichlet model) without real ownership | partly done Nov 29 (run 1b): field rebuilt to a realistic spread. Run 4: its combined ownership of the real Week 12 winning lineup was 107% against a published 129%; it cannot put one player above about 40% and real chalk reached 65-71% |
-| 8 | Historical salaries for a real backtest: free archives, what this environment can reach, and archiving our own each week | our own archive built Nov 30 (all 18 Week 12 DraftKings slates kept); free archives still to look for |
+| 8 | Historical salaries for a real backtest: free archives, what this environment can reach, and archiving our own each week | our own archive built Nov 30 (all 18 Week 12 DraftKings slates kept). Free archives looked for Dec 2 (run 11): RotoGuru lists weekly DraftKings salaries, by search summaries only through 2021, and its site is not on this environment's allowed list. Not needed this week (run 11's test needs no salaries) |
 | 9 | Small sets (1-5 lineups): single-entry, 3-max and 5-max strategy vs mass multi-entry | done Dec 2 (run 9): each added lineup is worth about the same as the one before; the limits only matter at five lineups; for one lineup the highest projection is as good as the tournament pick |
 | 10 | Showdown / single game: captain choice, duplication, kickers and defenses | |
 | 11 | Defense and kicker projections: what predicts them (our kicker model has no skill) | |
 | 12 | Quarterbacks and injuries: starter detection, backups stepping in, late-week news | done Dec 2 (run 10): players listed Out keep a full projection unless the salary file removes them; Questionable players score about 70% of normal (tested); the weekend's injury report reaches the app only on Sunday morning. Run 9's Seattle quarterback note is corrected there |
 | 13 | Late swap strategy and the FLEX spot | |
 | 14 | Contest selection: rake, field size, payout shape, bankroll for a small player | built Dec 2 by the owner's other chat (contest finder on the DFS tab: fee bands, house cut, payout shape); not researched or tested in these runs |
-| 15 | Outcome curves: are our floors/ceilings right for stacks (lineup level), not just players | |
+| 15 | Outcome curves: are our floors/ceilings right for stacks (lineup level), not just players | done Dec 2 (run 11): the simulated ceiling of a stack's combined score holds on real games (15.2-15.5% above it, target 15%). The highest-projected players' curves are about 9% too wide, so a lineup's total swings 26.6 points in the simulation against 24.7 in real weeks |
 | 16 | Thursday: implement the queued changes that passed their tests | |
 | 17 | Friday: re-test everything, freeze, prepare the publish list | |
 | 18 | Saturday: final summary: what improved, what did not, what awaits "push and publish" | |
@@ -70,7 +70,7 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | Aggressive rule based on overshoot above the field's 95th percentile | No better than the current rule on fresh slates | **dropped** |
 | Spread exposure sit-outs evenly across the set | No reliable change in the weakest lineup | **dropped** |
 | Swap-search that climbs toward a higher lineup ceiling | Fresh-slate ceiling unchanged (161.4 vs 161.6); only the overstatement grew | **dropped** |
-| Optional stack rule for aggressive and ceiling builds | Run 1c: QB + 1 changes nothing (the builder already stacks); QB + 2 lowers projection with no clear gain at the top | live since Version 163, off by default |
+| Optional stack rule for aggressive and ceiling builds | Run 1c: QB + 1 changes nothing (the builder already stacks); QB + 2 lowers projection with no clear gain at the top. Run 11: on real results a stack is worth more than the simulation credits, but a forced rule costs about that much projection (see the rows added in run 11) | live since Version 163, off by default; **stays off by default** |
 | Projection model v2: defense against the position, and game line x own usage | Run 1c: +0.25% (2023-2025) and +0.82% (2026) of squared error removed, both intervals above zero | live since Version 163 |
 | One model of fantasy points instead of a stat line; starting quarterback's efficiency for his receivers | Run 1c: no gain | **dropped** |
 | Blend sportsbook prop lines into projections | Run 3, 50 players in 4 games: typical miss app 4.79, market 4.62, 50/50 blend 4.66. The blend's gain over the app just clears zero (90% interval). One week. Practical limit: under the one-pull rule lines arrive about an hour before kickoff, and the refresh builds projections before it pulls prices | test more: every week from the archive; no feed requests asked for |
@@ -97,6 +97,11 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | Page: withdraw a quarterback's projection whenever DraftKings prices a teammate quarterback higher (today only when 12% higher), and name the source truthfully | Run 10, Week 12: DraftKings' dearest quarterback was the main passer on 24 of 24 teams, including all 5 where the gap was under 12% (Seattle's Lock slipped through at 10%). This week the file says "DraftKings salaries" for San Francisco and the Chargers while projecting the other quarterback | **adopt, build Thursday (#16)**; one week of evidence, re-check on Week 13 |
 | Flag a player who has missed his team's recent games ("has not played since Week 7") | Run 10: back with no flag after 1, 2, 3+ missed games (208, 68, 78 player-weeks) they scored 78%, 72%, 77% of their average against 90% for players who had not missed; 85-91% played | **adopt the flag, build Thursday (#16).** A discount: test more (small samples) |
 | One full refresh on Saturday morning | Run 10: game statuses for Sunday's teams are published Friday afternoon, after the Friday 8:40 AM refresh; the next full refresh is Sunday about 10 AM ET. A lineup built on Saturday sees no Out or Questionable tags from the report | **owner's decision** (it changes a scheduled task) |
+| A default stack rule for tournament lineups (QB + 1 or QB + 2 on every lineup) | Run 11. Worth on real results, 101 weeks, same lineup with and without the stack: QB + 1 is worth 1.9 points of score at the top 1% (1.3 to 2.4), QB + 2 4.2 (3.1 to 5.3). Cost with real salaries, 4 slates: the set's average projection falls 0.4 to 0.95 points (QB + 1) and 1.1 to 3.7 (QB + 2). Gain minus cost by slate: QB + 1 +0.1, 0.0, +0.5, -0.3; QB + 2 -1.3, 0.0, -0.5, +0.6. In the simulation, with or without the two corrections below, no rule beat "builder decides" | **no change.** The rule stays an option |
+| Simulation: give the quarterback's second wide receiver and first tight end their own tie with him (0.32 and 0.25; today every wide receiver after the first shares 0.23 and every tight end 0.19) | Run 11, each season from the other five: real tie with the second receiver 0.32 (0.30 to 0.35), third and later 0.18, first tight end 0.25, later tight ends 0.12. Both having a big game together: real 4.85% for a quarterback and a second usable receiver, today's table 3.66%, finer table 4.12%. The simulated worth of a double stack moves from 2.6 to 2.8 points against 4.2 real. Lineup sets built with it were no better on fresh slates (-0.3 to -0.7 points of top-1% chance on 4 slates, each within noise) | **adopt as an accuracy fix, build Thursday after the owner's items (#16).** No lineup gain shown or claimed |
+| Outcome curves for the highest-projected players: ten ranges instead of seven, and beyond the last range the upper half widens with the square root of the projection instead of in proportion | Run 11, each season from the other five, 3,585 player-games projected at 20+ (QB), 14+ (RB), 16+ (WR), 11+ (TE): results above the ceiling 13.6% today, 14.8% with the change (target 15%); above the 95th percentile 3.7% and 4.3% (target 5%); simulated spread 9% too wide today, 4% with the change. Everyone else unchanged (15.3%, 5.2%). A lineup's swing around its projection: real 24.7 points, simulated 26.6 today and 25.5 with both corrections | **adopt as an accuracy fix, build Thursday after the owner's items (#16);** compare the builder's sets on fresh slates before Friday's freeze. Shown ceilings of top players and of lineups come down a little (2 to 4 points on a lineup on the four test slates) |
+| Show the measured stack numbers beside the stack option on the DFS tab | Run 11: at equal projection, top 1% of comparable lineups 0.75% with no stack, 0.93% with QB + 1, 1.19% with QB + 2, 1.32% with QB + 2 and a bring-back (real results 2021-2026); what a rule costs in projection is shown by the build itself | **adopt, build Thursday (#16)** |
+| Make shared big games more likely in the simulation than one tie number allows | Run 11: after both corrections a double stack is still worth 1.5 points more on real results than in the simulation (0.4 to 2.6), and a quarterback and his receiver both have big games more often than the simulation's method gives even at the right tie (5.3% against 4.7%) | **test more, after the weekend.** Not built |
 
 ---
 
@@ -932,3 +937,151 @@ stands as reported.
 - Test more: a number for "out last week, no new report yet" and for players back from missed games.
 - Owner's decision: one full refresh on Saturday morning, so Friday's final report is in before weekend lineups.
 - Next: item 6 (stacking rules on real past weeks).
+
+---
+
+## Run 11 — Wed Dec 2 2026, 7:45 PM ET — stacks on real past weeks (item 6), and whether simulated ceilings hold for stacks (item 15)
+Sources read through search summaries only.
+
+**What is written.**
+- In the top 10 lineups of three seasons of low-stakes Milly Makers (452 lineups), 6.4% had no teammate with the
+  quarterback against 17.4% of all entries; 41.2% had two teammates against 28.9%; one teammate was level (49.1% and
+  49.0%); 36.3% used one player from the opposing team against 31%
+  ([Establish The Run](https://establishtherun.com/levitan-winning-draftkings-milly-maker-trends/)). A second count:
+  bring-backs in 46.0% of top-100 lineups against 35.3% of the field
+  ([Establish The Run](https://establishtherun.com/when-is-a-chalk-bring-back-worth-it/)).
+- Among 2024's weekly Milly Maker winners the most common shape (27.8%) was a quarterback with one pass catcher and
+  no bring-back ([Sports Illustrated](https://www.si.com/onsi/fantasy/dfs/draftkings-millionaire-maker-winning-dfs-stacks-lessons-past-champions)).
+- Quarterback and top receiver is the strongest pairing, 0.13 above the next receiver, on 2013-2017 DraftKings scores
+  ([4for4](https://www.4for4.com/fantasy-football/2018/preseason/definitive-guide-stacking-draftkings)).
+- These counts do not hold projection or salary equal, so they cannot say what a stack is worth against what it costs.
+- Free salary history (item 8): RotoGuru is the archive other projects scrape
+  ([nfldfs](https://github.com/Brian-Doucet/nfldfs)), and two of them say it has no DraftKings salaries after 2021
+  ([one](https://github.com/drburke-droid/NFL/pull/179), [another](https://github.com/art3kr/ff_dfs_site)). Its site
+  is not on this environment's allowed list, so this was not checked directly. The test below needs no salaries.
+
+**Questions.** (1) Does the simulation tie teammates together the way real games do? (2) Is the simulated ceiling
+right for a stack's combined score? (3) At equal projection, how much more often does a stacked lineup reach the top
+of a real week, and what is that worth in points? (4) What does a stack rule cost in projection with real salaries?
+(5) Should the builder stack by rule?
+
+**Method** (`research/stacks_real.py`; results in `research/stacks_real_results.json`). Regular seasons 2021-2026,
+32,266 player-games, 102 weeks, DraftKings scoring. Each season is projected by a model fitted on the other five; its
+outcome curves and tie numbers also come from the other five. The simulation is the app's own method: each player's
+score is drawn from his curve, and players in one game are tied by one number per pair of roles. Ranges are 90%, from
+redrawing whole weeks.
+
+*1. Pairs* (usable players: projected 8+ for backs and wide receivers, 5+ for tight ends). "Both big" = both above
+their own 85th percentile; 2.25% if unrelated.
+
+| Pair | Pairs | Tie in today's table | Real tie | Both big: real | Both big: simulation |
+|---|---|---|---|---|---|
+| Quarterback and his top wide receiver | 2,840 | 0.37 | 0.38 (0.35 to 0.40) | 5.28% (4.53 to 5.96) | 4.67% |
+| Quarterback and another of his wide receivers | 2,494 | 0.23 | **0.33 (0.31 to 0.36)** | **4.85% (4.14 to 5.61)** | 3.66% |
+| Quarterback and his tight end | 2,878 | 0.19 | **0.25 (0.22 to 0.28)** | **4.55% (3.88 to 5.37)** | 3.38% |
+| Quarterback and his running back | 3,708 | 0.04 | 0.06 | 2.54% | 2.49% |
+| Two wide receivers on one team | 2,559 | 0.00 | 0.01 | 1.88% | 2.24% |
+| The two quarterbacks | 1,439 | 0.23 | 0.23 | 3.61% | 3.65% |
+| Quarterback and the other team's top receiver | 2,831 | 0.09 | 0.09 | 2.47% | 2.77% |
+| Quarterback and the defense he faces | 2,975 | -0.39 | -0.39 | 0.74% | 0.59% |
+
+- The table has one number for every wide receiver after the first, and one for every tight end. By rank on the team
+  the real ties with the quarterback are: top receiver 0.37, **second receiver 0.32** (0.30 to 0.35), third and later
+  0.18, **first tight end 0.25**, later tight ends 0.12. Today's numbers (0.23 and 0.19) sit between the players a
+  lineup uses and the ones it never does.
+- The simulation applies its table in full. On the Week 12 and 13 pools no game's ties had to be weakened (0 of 26
+  games; `research/experiments/tie_weakening.js`).
+
+*2. A stack's combined score against its simulated floor and ceiling* (2,887 team-games; target 15% above the
+ceiling, 5% above the 95th percentile):
+
+| Group | Above ceiling | Above 95th | If the players were drawn untied | Swing: real / simulated |
+|---|---|---|---|---|
+| Quarterback + top pass catcher | 15.5% (14.2 to 16.7) | 4.7% | 17.7% / 7.3% | 14.0 / 14.1 |
+| Quarterback + two pass catchers | 15.5% (14.3 to 16.6) | 5.0% | 18.5% / 7.8% | 17.4 / 16.9 |
+| Quarterback + one + the other team's top pass catcher | 15.2% | 5.1% | 18.0% / 7.1% | 17.3 / 17.6 |
+| Quarterback + two + the other team's top pass catcher | 15.4% | 5.0% | 18.7% / 8.0% | 20.5 / 20.0 |
+| Running back + his own defense | 16.7% (15.6 to 17.6) | 5.3% | 16.8% / 5.4% | 10.3 / 10.4 |
+| The same four roles from four different games | 15.1% | 4.9% | 15.1% / 4.6% | 16.8 / 17.4 |
+
+- The simulated ceilings for stacks hold on real games. Without the ties they would not (18% and 8%).
+
+*3. The same lineup with and without the stack* (101 weeks of Sunday-afternoon games, 3,000 lineups a week). Each
+lineup is built in six versions that differ only in the stack: every stacked player is swapped for a player of the
+same position and projection (within 0.75) from another game. All six project 125.3 points on average. "Worth" is how
+many points must be added to the unstacked lineup's score to give it the same chance.
+
+| Version | Top 10% | Top 1% of the week's lineups | Top 0.1% | Worth at the top 1%, real | Worth in the simulation |
+|---|---|---|---|---|---|
+| No stack | 8.87% | 0.75% | 0.067% | | |
+| QB + 1 pass catcher | 9.68% | 0.93% | 0.092% | **+1.9 (1.3 to 2.4)** | +1.3 |
+| QB + 2 | 10.58% | 1.19% | 0.127% | **+4.2 (3.1 to 5.3)** | +2.6 |
+| QB + 1 and a bring-back | 10.29% | 1.02% | 0.101% | **+2.7 (1.9 to 3.7)** | +1.6 |
+| QB + 2 and a bring-back | 11.40% | 1.32% | 0.141% | **+5.1 (3.9 to 6.5)** | +3.0 |
+| Bring-back only | 9.23% | 0.81% | 0.074% | +0.7 (0.1 to 1.4) | +0.1 |
+
+- On real results a stacked lineup reached the top 1% about 25% more often with one teammate and 60% more often with
+  two. One teammate beat no stack in 6 of 6 seasons, and two beat one in 5 of 6.
+- The stacked versions also averaged 0.1 to 0.4 more real points (each range includes zero), so up to that much of
+  the worth may not come from the ties.
+- **The simulation credits a stack with about 60% of its real worth.** Real minus simulated at the top 1%: QB + 1
+  +0.7 (0.1 to 1.2), QB + 2 +1.6 (0.5 to 2.7), QB + 1 and a bring-back +1.1 (0.3 to 2.1), QB + 2 and a bring-back
+  +2.2 (1.0 to 3.6).
+- "Top 1%" here is the top of these matched lineups in one week. It is not a place in a real contest: no salaries, no
+  real field.
+
+*4. Why the simulation is short, and two corrections tested on the same left-out seasons.*
+- A finer table of ties (second receiver and first tight end get their own numbers): simulated worth of QB + 2 rises
+  from 2.6 to 2.8, and both-big for a quarterback and a second usable receiver from 3.66% to 4.12% (real 4.85%).
+- Top players' curves. Beyond the table's last range a curve is stretched in proportion to the projection, and real
+  spread grows more slowly. For the 3,585 highest-projected player-games (QB 20+, RB 14+, WR 16+, TE 11+):
+
+| Curve rule | Above ceiling | Above 95th | Simulated spread against real |
+|---|---|---|---|
+| Today: 7 ranges, stretched in proportion | 13.6% | 3.7% | 9% too wide |
+| 10 ranges, in proportion | 14.3% | 4.0% | 6% |
+| 7 ranges, upper half widens with the square root | 14.2% | 4.1% | 6% |
+| **10 ranges, upper half widens with the square root** | **14.8%** | **4.3%** | **4%** |
+| 7 ranges, upper half does not widen | 15.0% | 4.7% | 4% (wide receivers over-corrected: 16.5%) |
+
+  For every other player the shares above the ceiling and above the 95th percentile are the same under all of them
+  (15.3% and 5.2%). Because lineups are made of top players, a
+  lineup's total swings 26.6 points around its projection in today's simulation against 24.7 in real weeks (24.2 to
+  25.4); with both corrections 25.5.
+- With both corrections the simulated worth of a stack hardly moves (QB + 1 +1.4, QB + 2 +2.7, QB + 2 and a bring-back
+  +3.3). A double stack is still worth 1.5 points more on real results (0.4 to 2.6). The pairs table shows where the
+  rest is: a quarterback and his receiver both have big games more often than one tie number gives, even when the tie
+  is right (5.28% against 4.67%). A touchdown pass scores for both at once. Modelling that is a larger change and is
+  not tested here.
+
+*5. What a stack rule costs with real salaries* (`research/experiments/stack_cost.js`; the app's builder, five
+tournament lineups, 8 seeds; change in the set's average projection against "builder decides"):
+
+| Slate | QB + 1 | QB + 2 | QB + 1 and a bring-back | QB + 2 and a bring-back | Builder's own mix, of 5: one teammate or more / two or more / bring-back |
+|---|---|---|---|---|---|
+| Week 12 Main (9 games) | -0.4 | -3.7 | -0.4 | -3.8 | 4.0 / 0.6 / 3.1 |
+| Week 12 Early Only (6) | -0.6 | -2.4 | -1.3 | -2.5 | 4.4 / 0.4 / 2.9 |
+| Week 13 Main (11) | -1.0 | -3.6 | -1.4 | -4.0 | 2.3 / 0.5 / 3.8 |
+| Week 13 Thu-Mon (14) | -0.7 | -1.1 | -1.8 | -5.0 | 3.6 / 2.4 / 2.0 |
+
+- Chance that at least one of the five lands in the top 1% of the assumed field, rule against no rule, simulated.
+  Today's simulation: QB + 1 -0.7, +0.6, -0.1, -0.3; QB + 2 -1.9, -0.3, -0.7, -0.8. With both corrections
+  (`stack_rules_corrected.js`): QB + 1 +0.8, -0.3, -0.5, +0.1; QB + 2 -0.6, -0.4, +0.1, -0.6; the two rules with a
+  bring-back 0.0 to -2.7. Each is ± 0.3 to 1.2. No rule beat "builder decides" in either.
+- The same question with the real worth from part 3 in place of the simulation's (arithmetic on measured numbers, not
+  a test; bring-backs left out): average worth of the stacks a rule adds, minus the projection it costs. QB + 1:
+  +0.1, 0.0, +0.5, -0.3. QB + 2: -1.3, 0.0, -0.5, +0.6. **A forced stack costs about what it is worth.**
+- Building with the finer table instead of today's kind (`stack_table_trial.js`, both judged with the finer table):
+  -0.3, -0.4, -0.4, -0.7 points of top-1% chance, each ± 0.5 to 1.0. No gain.
+
+**Decision.**
+- Stack rule: **no default.** "Builder decides" stays and the rule stays an option. Real results say stacks are worth
+  more than the simulation credits, and also that forcing them costs about that much.
+- Build Thursday, after the owner's items, as accuracy fixes with no lineup gain claimed: the finer table of ties, and
+  the top-player curve rule (shown ceilings for top players and lineups come down a little). Compare the builder's
+  sets before and after on fresh slates before Friday's freeze.
+- Build Thursday: show the measured stack numbers beside the stack option.
+- Test more, after the weekend: shared big games in the simulation.
+- Items 6, 8 and 15 are closed. Left on the agenda: 7 (assumed field), 10 and 11 (Showdown extras, defenses and
+  kickers), 13 (late swap). From Thursday the runs build what is queued, the owner's items first; those four topics
+  are taken only if time remains, and are otherwise listed as not done in Saturday's summary.
