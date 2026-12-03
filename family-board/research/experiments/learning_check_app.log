@@ -1,0 +1,19 @@
+[{"week":"2026-12","slates":11,"final":11},{"week":"2026-13","slates":1,"final":0}]
+12 NYG @ IND, NYJ @ MIA, ATL @ MIN, NO @ CIN, BAL @ HOU, TEN @ JAX, NE @ LAC, WAS @ ARI, SEA @ SF, LV @ CLE, CAR @ TB, KC @ LAR*
+NYG @ IND NYJ @ MIA ATL @ MIN NO @ CIN BAL @ HOU TEN @ JAX NE @ LAC WAS @ ARI SEA @ SF LV @ CLE CAR @ TB 
+11 slates, skipped 0, 35.8 s
+NYG @ IND [ 34, 30 ] top 137.79 base [ 105.46, 92.14 ] {"twoBacks":[105.36,92.29],"noDstVsQb":[101.89,90.2],"scriptSet":[115.27,89.87]}
+NYJ @ MIA [ 23, 12 ] top 99.67 base [ 80.84, 68.88 ] {"twoBacks":[74.21,63.76],"noDstVsQb":[80.84,66.93],"scriptSet":[75.97,69.5]}
+ATL @ MIN [ 14, 28 ] top 118.15 base [ 99.75, 82.03 ] {"twoBacks":[99.75,80.98],"noDstVsQb":[99.75,83.87],"scriptSet":[94.35,87.46]}
+NO @ CIN [ 9, 19 ] top 98.81 base [ 77.27, 65.94 ] {"twoBacks":[77.66,64.85],"noDstVsQb":[73.69,64.68],"scriptSet":[68.58,60.63]}
+BAL @ HOU [ 23, 26 ] top 126.71 base [ 107.3, 94.34 ] {"twoBacks":[107.52,96.75],"noDstVsQb":[107.32,94.38],"scriptSet":[105.89,94.78]}
+TEN @ JAX [ 20, 37 ] top 126.09 base [ 105.73, 93.64 ] {"twoBacks":[105.74,92.78],"noDstVsQb":[105.52,95.16],"scriptSet":[96.85,86.45]}
+NE @ LAC [ 35, 10 ] top 142.02 base [ 130.61, 108.1 ] {"twoBacks":[129.51,107.75],"noDstVsQb":[127.85,105.85],"scriptSet":[135.32,114.46]}
+WAS @ ARI [ 27, 17 ] top 99.9 base [ 68.14, 59.14 ] {"twoBacks":[69.17,58.95],"noDstVsQb":[67.86,57.84],"scriptSet":[69.86,63.23]}
+SEA @ SF [ 17, 20 ] top 118.4 base [ 86.94, 77.01 ] {"twoBacks":[86.05,77.24],"noDstVsQb":[86.94,77.01],"scriptSet":[98.25,80.86]}
+LV @ CLE [ 16, 13 ] top 101.61 base [ 83.27, 75.13 ] {"twoBacks":[82.32,74],"noDstVsQb":[83.98,75.56],"scriptSet":[85.8,79.04]}
+CAR @ TB [ 38, 20 ] top 179.46 base [ 147.7, 129.52 ] {"twoBacks":[148.58,125.79],"noDstVsQb":[146.79,127.77],"scriptSet":[149.91,135.02]}
+twoBacks [{"week":"2026-12","n":11,"best":-0.6490909090909104,"avg":-0.9754545454545451}] {"weeks":1,"need":6,"better":0,"agree":false,"n":11,"mean":-0.6490909090909104,"lo":-1.6927015541038397,"hi":0.39451973592201905,"above":false,"propose":false}
+noDstVsQb [{"week":"2026-12","n":11,"best":-0.9618181818181829,"avg":-0.6018181818181809}] {"weeks":1,"need":6,"better":0,"agree":false,"n":11,"mean":-0.9618181818181829,"lo":-1.7374930261199983,"hi":-0.18614333751636747,"above":false,"propose":false}
+scriptSet [{"week":"2026-12","n":11,"best":0.27636363636363437,"avg":1.4027272727272733}] {"weeks":1,"need":6,"better":1,"agree":false,"n":11,"mean":0.27636363636363437,"lo":-3.12023656487552,"hi":3.672963837602788,"above":false,"propose":false}
+stored size 1788

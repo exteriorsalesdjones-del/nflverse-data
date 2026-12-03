@@ -809,6 +809,116 @@
       out.rows.push(row); });
     out.total = Math.round(out.total * 100) / 100; out.complete = out.counted > 0 && out.counted === out.rows.length; return out; }
 
+  /* ---------------------------------------------------------------------------------------- learning from results
+     Owner's item C. Three pieces; the rule was tested on 2021-2026 single-game history (research/learning_loop.py):
+       1. the weekly check replays a few candidate settings on every archived single-game slate whose game is final,
+          against the builder's own defaults, and scores every lineup with the real points;
+       2. a change is PROPOSED only when it was better in 5 of the last 6 weeks AND the 90% range of those weeks pooled
+          is above zero. In the test that rule took up the one large real improvement at 90% of weeks and the two
+          harmful settings at 0%. The app never changes a setting by itself: the owner applies a proposal;
+       3. a recorded winning lineup is a yardstick (its score against the best possible and against ours), never a
+          source of settings: reading settings off recent winners was tested and would have made the builder worse.
+     share / twoBacks / rbCaptain / dropRule are the measured levels in research/learning_loop_results.json. */
+  var LEARN = { version: 1, weeks: 6, agree: 5, minObs: 8, z: 1.645, seeds: [11, 23, 37, 41], sims: 800, plan: ["aggressive", "aggressive", "aggressive", "balanced", "balanced"],
+    contest: { kind: "tournament", field: 10000, fee: 5, maxPerUser: 20 }, games: 1538, share: 0.813, twoBacks: 0.158, rbCaptain: 0.285, dropRule: 0.123,
+    candidates: [{ id: "twoBacks", label: "Allow two running backs from one team", now: "at most one running back per team", single: { oneRb: false } },
+      { id: "noDstVsQb", label: "No defense beside the opposing quarterback at captain", now: "that pairing is allowed", single: { oneRb: true, noDstVsQb: true } },
+      { id: "scriptSet", label: "A game-script set in place of the usual five", now: "the usual five (three aggressive, two balanced)", script: true }] };
+  function r2(v) { return v === null || v === undefined || !isFinite(v) ? null : Math.round(v * 100) / 100; }
+  function avgOf(a) { return a.length ? a.reduce(function (s, x) { return s + x; }, 0) / a.length : null; }
+  function weekSort(a, b) { var x = String(a).split("-"), y = String(b).split("-"); return (+x[0] - +y[0]) || (+x[1] - +y[1]); }
+  // every game in the archive, with normalized team names and its final score once graded
+  function archiveGames(arc) { var out = []; Object.keys((arc && arc.weeks) || {}).forEach(function (wk) { var G = arc.weeks[wk].games || {}; Object.keys(G).forEach(function (id) {
+      var g = G[id], m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(g.kickoff_et || ""), h, t; if (!m) return;
+      h = +m[4]; t = parseGame(g.away + "@" + g.home + " " + m[2] + "/" + m[3] + "/" + m[1] + " " + (h % 12 || 12) + ":" + m[5] + (h >= 12 ? "PM" : "AM") + " ET"); if (!t) return;
+      out.push({ id: id, week: wk, away: t.away, home: t.home, key: t.key, ms: t.startMs, score: g.score && g.score.length === 2 ? g.score : null, late: !!g.late }); }); }); return out; }
+  function archiveIndex(o) { var ix = {}; Object.keys(o || {}).forEach(function (k) { var v = o[k], key = (v[2] === "DST" ? "DST" : normName(v[0])) + "|" + normTeam(v[1]); if (!ix[key]) ix[key] = v; }); return ix; }
+  /* One archived DraftKings single-game slate, rebuilt exactly as the page would read its salary file: the slate, the
+     projection every player carried into the game, and what everyone then scored. null when it is not a single-game
+     slate or its game is not in the archive. */
+  function archiveSlate(arc, key, games) { var sl = arc && arc.slates && arc.slates[key], q = function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; };
+    if (!sl || sl.site !== "dk" || sl.format !== "showdown" || !sl.games || sl.games.length !== 1 || !sl.players) return null;
+    var t = parseGame(sl.games[0]), g = null, W, pix, rix, lines, rows = [], act = {}, played = 0; if (!t) return null;
+    (games || archiveGames(arc)).forEach(function (x) { if (!g && x.away === t.away && x.home === t.home && Math.abs(x.ms - t.startMs) < 36 * 3600000) g = x; });
+    if (!g) return null; W = arc.weeks[g.week]; pix = archiveIndex(W.players); rix = archiveIndex(W.results);
+    lines = ["Position,Name + ID,Name,ID,Roster Position,Salary,Game Info,TeamAbbrev,AvgPointsPerGame,Status"];
+    sl.players.forEach(function (r, i) { var name = r[0], pos = r[1], team = r[2], id = String(100000 + i), k = (pos === "DST" ? "DST" : normName(name)) + "|" + normTeam(team), p = pix[k], a = rix[k];
+      [["CPT", String(200000 + i), Math.round(r[3] * 1.5)], ["FLEX", id, r[3]]].forEach(function (x) { lines.push([pos, q(name + " (" + x[1] + ")"), q(name), x[1], x[0], x[2], q(sl.games[0]), team, 0, r[5] || ""].join(",")); });
+      act[id] = a ? +a[4] || 0 : 0; if (a) played++; if (p && p[4] !== null && p[4] !== undefined) rows.push({ id: id, name: name, team: team, pos: pos, proj: p[4], floor: p[5], ceil: p[6], own: null }); });
+    return { key: key, label: sl.label, week: g.week, start: sl.start_et || null, gameKey: t.key, away: t.away, home: t.home, score: g.score, final: !!g.score && played > 0, late: !!g.late,
+      slate: readSalaryFile(lines.join("\n")), rows: rows, act: act }; }
+  // every archived single-game slate (one per game), oldest first
+  function archiveList(arc) { var games = archiveGames(arc), seen = {}, out = []; Object.keys((arc && arc.slates) || {}).forEach(function (k) { var a = archiveSlate(arc, k, games), id; if (!a) return; id = a.week + "|" + a.gameKey; if (seen[id]) return; seen[id] = 1; out.push(a); });
+    return out.sort(function (a, b) { return (a.start || "") < (b.start || "") ? -1 : (a.start || "") > (b.start || "") ? 1 : 0; }); }
+  function learnWeeks(arc) { var by = {}; archiveList(arc).forEach(function (a) { var w = (by[a.week] = by[a.week] || { week: a.week, slates: 0, final: 0 }); w.slates++; if (a.final) w.final++; }); return Object.keys(by).sort(weekSort).map(function (k) { return by[k]; }); }
+  function realScore(lu, act) { return lu.slots.reduce(function (s, x) { return s + (x.captain ? lu.capPtsMult : 1) * (x.player ? act[x.player.id] || 0 : 0); }, 0); }
+  function realizedScript(score) { if (!score) return null; var a = +score[0], h = +score[1]; return h - a >= 10 ? "home" : a - h >= 10 ? "away" : a + h >= 51 ? "shootout" : a + h <= 37 ? "low" : "close"; }
+  /* The true best single-game lineup for given player values: every captain, and for each an exact search over the
+     other five spots by salary in $100 steps (DraftKings salaries are multiples of $100). Value only. */
+  function bestShowdown(P, val, cap, mult) { var U = 100, W = Math.floor(cap / U), teams = [], best = -Infinity; mult = mult || 1.5;
+    P.forEach(function (p) { if (teams.indexOf(p.team) < 0) teams.push(p.team); });
+    P.forEach(function (c, ci) { var cs = Math.round((c.cptSalary || c.salary * 1.5) / U); if (cs > W) return;
+      var cm = 1 << Math.min(teams.indexOf(c.team), 1), dp = new Float64Array(6 * (W + 1) * 4).fill(-Infinity), at = function (k, w, m) { return (k * (W + 1) + w) * 4 + m; }, pi, p, sp, v, bit, k, w, m, cur, j, need;
+      dp[at(0, cs, cm)] = mult * val[ci];
+      for (pi = 0; pi < P.length; pi++) { if (pi === ci) continue; p = P[pi]; sp = Math.round(p.salary / U); v = val[pi]; bit = 1 << Math.min(teams.indexOf(p.team), 1);
+        for (k = 4; k >= 0; k--) for (w = W - sp; w >= 0; w--) for (m = 1; m < 4; m++) { cur = dp[at(k, w, m)]; if (cur === -Infinity) continue; j = at(k + 1, w + sp, m | bit); if (cur + v > dp[j]) dp[j] = cur + v; } }
+      need = teams.length > 1 ? 3 : cm; for (w = 0; w <= W; w++) if (dp[at(5, w, need)] > best) best = dp[at(5, w, need)]; });
+    return best === -Infinity ? null : best; }
+  /* One archived slate replayed: the usual five against each candidate, per seed, scored with the real points.
+     -> { k, l, s: final score, top: best possible, b: [best of five, average lineup], c: { id: [best, average] },
+          ours: the usual five of the first seed }   (averages over the seeds)  or null when it cannot be built. */
+  async function replaySlate(as, model, opts, tick) { opts = opts || {}; tick = tick || function () { return Promise.resolve(); };
+    var rl = rules("dk:showdown"), M = { dist: (model || {}).dist, corr: (model || {}).corr }, seeds = opts.seeds || LEARN.seeds, cands = opts.candidates || LEARN.candidates, si, ci, r, c, b,
+      mk = function () { return buildPool(as.slate, { model: M, players: {}, dst: {}, k: {} }, { source: "upload", uploaded: { rows: as.rows } }); },
+      sc = function (L) { var v = L.map(function (l) { return realScore(l, as.act); }); return [Math.max.apply(null, v), avgOf(v)]; },
+      out = { k: as.key, l: as.label, s: as.score, top: null, b: [0, 0], c: {}, ours: null }, add = function (t, x) { t[0] += x[0] / seeds.length; t[1] += x[1] / seeds.length; };
+    cands.forEach(function (x) { out.c[x.id] = [0, 0]; });
+    for (si = 0; si < seeds.length; si++) { b = { rules: rl, contest: LEARN.contest, sims: opts.sims || LEARN.sims, seed: seeds[si] };
+      r = await generate(mk(), M, Object.assign({}, b, { plan: LEARN.plan })); if (!r || r.error || !r.lineups || !r.lineups.length) return null; add(out.b, sc(r.lineups));
+      if (si === 0) out.ours = r.lineups.map(function (l) { return { score: r2(realScore(l, as.act)), names: l.slots.map(function (x) { return (x.captain ? "C: " : "") + x.player.name; }) }; });
+      await tick();
+      for (ci = 0; ci < cands.length; ci++) { c = cands[ci];
+        r = c.script ? await scriptBuild(mk(), M, b, LEARN.plan.length, { spread: as.slate.players[0].game }) : await generate(mk(), M, Object.assign({}, b, { plan: LEARN.plan, single: c.single }));
+        if (!r || r.error || !r.lineups || !r.lineups.length) return null; add(out.c[c.id], sc(r.lineups)); await tick(); } }
+    out.top = r2(bestShowdown(as.slate.players, as.slate.players.map(function (p) { return as.act[p.id] || 0; }), rl.cap, rl.slots[0][2] || 1.5));
+    out.b = out.b.map(r2); Object.keys(out.c).forEach(function (k) { out.c[k] = out.c[k].map(r2); }); return out; }
+  // the weekly check for one archive week: every finished single-game slate replayed
+  async function weeklyCheck(arc, model, week, opts, progress, tick) { progress = progress || function () {}; tick = tick || function () { return Promise.resolve(); };
+    var list = archiveList(arc).filter(function (a) { return a.week === week && a.final; }), out = { v: LEARN.version, week: week, n: 0, skipped: 0, slates: [] }, i, r;
+    for (i = 0; i < list.length; i++) { progress(i / list.length, list[i].label); await tick(); r = await replaySlate(list[i], model, opts, tick); if (r) { delete r.ours; out.slates.push(r); } else out.skipped++; }
+    out.n = out.slates.length; progress(1, ""); return out; }
+  /* The rule. weeks: oldest first, each a list of per-slate differences (candidate minus today's setting).
+     propose only when at least 6 weeks are on record, 5 of the last 6 were better on average, and the pooled 90% range
+     of those 6 weeks (8 or more slates) is above zero. */
+  function learnVerdict(weeks) { var last = weeks.slice(-LEARN.weeks), means = last.map(avgOf), better = means.filter(function (m) { return m !== null && m > 0; }).length, pool = [].concat.apply([], last), n = pool.length,
+      mean = avgOf(pool), sd = n > 1 ? Math.sqrt(pool.reduce(function (s, x) { return s + (x - mean) * (x - mean); }, 0) / (n - 1)) : null, half = sd === null ? null : LEARN.z * sd / Math.sqrt(n),
+      enough = weeks.length >= LEARN.weeks, agree = enough && better >= LEARN.agree, above = enough && n >= LEARN.minObs && half !== null && mean - half > 0;
+    return { weeks: last.length, need: LEARN.weeks, better: better, agree: agree, n: n, mean: mean, lo: half === null ? null : mean - half, hi: half === null ? null : mean + half, above: above, propose: agree && above }; }
+  // every candidate against the weeks on record ({ weeks: { "2026-12": weeklyCheck() result } }); the decision uses the best lineup of five
+  function learnSummary(store) { var W = (store && store.weeks) || {}, keys = Object.keys(W).sort(weekSort);
+    return LEARN.candidates.map(function (c) { var d = function (j) { return keys.map(function (k) { return (W[k].slates || []).filter(function (s) { return s.c && s.c[c.id] && s.b; }).map(function (s) { return s.c[c.id][j] - s.b[j]; }); }); }, best = d(0), avg = d(1);
+      return { id: c.id, label: c.label, now: c.now, weeks: keys.map(function (k, i) { return { week: k, n: best[i].length, best: avgOf(best[i]), avg: avgOf(avg[i]) }; }), verdict: learnVerdict(best), average: learnVerdict(avg) }; }); }
+  /* A recorded winning lineup against the best possible and against ours. picks: [{ id, captain }] with ids from the
+     archived slate. ours: replaySlate().ours or null. Never used to set anything. */
+  function winnerCompare(as, picks, ours) { var rl = rules("dk:showdown"), by = {}, cpt = null, flex = [], ids = {}, problems = [], mult = rl.slots[0][2] || 1.5, all, salary, score, teams = {}, rb = {}, top, os;
+    as.slate.players.forEach(function (p) { by[p.id] = p; });
+    (picks || []).forEach(function (x) { var p = by[x.id]; if (!p) { problems.push("A player is not on this slate."); return; } if (ids[p.id]) { problems.push(p.name + " is in the lineup twice."); return; } ids[p.id] = 1;
+      if (x.captain) { if (cpt) problems.push("Only one captain."); else cpt = p; } else flex.push(p); });
+    if (!cpt) problems.push("Pick the captain."); if (flex.length !== rl.slots.length - 1) problems.push("A single-game lineup is a captain and " + (rl.slots.length - 1) + " more players.");
+    if (problems.length) return { ok: false, problems: problems };
+    all = [cpt].concat(flex); salary = (cpt.cptSalary || Math.round(cpt.salary * 1.5)) + flex.reduce(function (s, p) { return s + p.salary; }, 0);
+    all.forEach(function (p) { teams[p.team] = (teams[p.team] || 0) + 1; if (p.pos === "RB") rb[p.team] = (rb[p.team] || 0) + 1; });
+    if (salary > rl.cap) problems.push("This lineup costs $" + salary.toLocaleString() + ", over the $" + rl.cap.toLocaleString() + " cap. Check the players.");
+    if (Object.keys(teams).length < 2) problems.push("A single-game lineup needs a player from each team. Check the players.");
+    if (problems.length) return { ok: false, problems: problems };
+    score = mult * (as.act[cpt.id] || 0) + flex.reduce(function (s, p) { return s + (as.act[p.id] || 0); }, 0);
+    top = bestShowdown(as.slate.players, as.slate.players.map(function (p) { return as.act[p.id] || 0; }), rl.cap, mult); os = (ours || []).map(function (o) { return o.score; });
+    return { ok: true, score: r2(score), best: r2(top), shareOfBest: top > 0 ? score / top : null, salary: salary, left: rl.cap - salary, final: as.score, script: realizedScript(as.score),
+      captain: { name: cpt.name, pos: cpt.pos, team: cpt.team }, split: teams[cpt.team] + "-" + (all.length - teams[cpt.team]),
+      twoBacks: Object.keys(rb).some(function (t) { return rb[t] > 1; }), rbCaptain: cpt.pos === "RB", dstVsQbCaptain: cpt.pos === "QB" && flex.some(function (p) { return p.pos === "DST" && p.team !== cpt.team; }),
+      qbWithCatcher: all.some(function (p) { return p.pos === "QB" && all.some(function (o) { return o.team === p.team && (o.pos === "WR" || o.pos === "TE"); }); }),
+      ours: os.length ? { best: Math.max.apply(null, os), avg: r2(avgOf(os)), shareOfWinner: score > 0 ? Math.max.apply(null, os) / score : null, shareOfBest: top > 0 ? Math.max.apply(null, os) / top : null } : null }; }
+
   function pack(lu) { return { type: lu.type || null, salary: lu.salary, proj: lu.proj, floor: lu.floor, ceil: lu.ceil, sim: lu.sim || null, key: lu.key, stack: lu.stack ? lu.stack.label : null, script: lu.script ? (typeof lu.script === "string" ? lu.script : lu.script.map(function (x) { return x.label; }).join("; ")) : null, scriptProj: lu.scriptProj === undefined ? null : lu.scriptProj,
     slots: lu.slots.map(function (x) { var p = x.player; return { slot: x.slot, id: p.id, cptId: p.cptId || null, name: p.name, pos: p.pos, team: p.team, opp: p.opp, game: p.game, startMs: p.startMs || null, salary: x.captain ? (p.cptSalary || Math.round(p.salary * (lu.capSalMult || 1))) : p.salary, proj: p.proj, ceil: p.ceil, status: p.status || "", captain: !!x.captain, value: !!p.value }; }) }; }
   function unpack(saved, poolObj, rl) { var byId = {}; poolObj.players.forEach(function (p) { byId[p.id] = p; });
@@ -817,7 +927,7 @@
 
   var api = { RULES: RULES, SCORING: SCORING, PROBS: PROBS, rules: rules, normName: normName, normTeam: normTeam, points: points, pOver: pOver, outcomeCurve: outcomeCurve, atProb: atProb, parseCsv: parseCsv, parseGame: parseGame,
     readSalaryFile: readSalaryFile, readEntriesFile: readEntriesFile, readProjectionFile: readProjectionFile, cellId: cellId, buildPool: buildPool, simulate: simulate, solve: solve, toSlots: toSlots, validateLineup: validateLineup,
-    payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, autoSetups: autoSetups, autoBuild: autoBuild, SCRIPT_LIFT: SCRIPT_LIFT, SCRIPT_LINE: SCRIPT_LINE, SCRIPT_IDS: SCRIPT_IDS, scriptRoles: scriptRoles, scriptSide: scriptSide, scriptLabel: scriptLabel, scriptOdds: scriptOdds, applyScripts: applyScripts, scriptBuild: scriptBuild, topSlice: topSlice, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
+    payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, autoSetups: autoSetups, autoBuild: autoBuild, SCRIPT_LIFT: SCRIPT_LIFT, SCRIPT_LINE: SCRIPT_LINE, SCRIPT_IDS: SCRIPT_IDS, scriptRoles: scriptRoles, scriptSide: scriptSide, scriptLabel: scriptLabel, scriptOdds: scriptOdds, applyScripts: applyScripts, scriptBuild: scriptBuild, topSlice: topSlice, LEARN: LEARN, archiveGames: archiveGames, archiveSlate: archiveSlate, archiveList: archiveList, learnWeeks: learnWeeks, realScore: realScore, realizedScript: realizedScript, bestShowdown: bestShowdown, replaySlate: replaySlate, weeklyCheck: weeklyCheck, learnVerdict: learnVerdict, learnSummary: learnSummary, winnerCompare: winnerCompare, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
     lateSwap: lateSwap, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, gradeLineup: gradeLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
   if (typeof module !== "undefined") module.exports = api; else root.DFS = api;
 })(this);

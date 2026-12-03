@@ -63,6 +63,13 @@ export function ensureDfs() {
   if (!dfsPromise) dfsPromise = Promise.all([loadJson("dfs.json").catch(() => null), loadJson("dfs_dk.json").catch(() => null), loadJson("dfs_results.json").catch(() => null)]).then(([p, dk, rs]) => { S.dfsProj = p; S.dfsDk = dk; S.dfsResults = rs; emit(); });
   return dfsPromise;
 }
+/* The record of past slates (salaries, the projections carried into each game, what everyone scored) is only fetched
+   when the learning section is opened: undefined = not asked yet, null = could not be loaded. */
+let arcPromise = null;
+export function ensureDfsArchive() {
+  if (!arcPromise) arcPromise = loadJson("dfs_archive.json").then((a) => { S.dfsArchive = a; emit(); return a; }).catch(() => { arcPromise = null; S.dfsArchive = null; emit(); return null; });
+  return arcPromise;
+}
 export async function loadDfsDoc(name) {
   if (!S.db || !S.uid) return null;
   try { const s = await S.db.doc(`data/users/${S.uid}/${name}`).get(); return s.exists ? s.data() : null; } catch (e) { return null; }

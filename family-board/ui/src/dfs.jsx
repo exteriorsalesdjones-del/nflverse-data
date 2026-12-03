@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Box, Button, Card, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, LinearProgress, MenuItem, Slider, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import DFS from "../../artifact/dfs.js";
-import { FB, useStore, state as S, toast, ensureDfs, loadDfsDoc, saveDfsDoc, saveTextFile, bump } from "./store.js";
+import { FB, useStore, state as S, toast, ensureDfs, ensureDfsArchive, loadDfsDoc, saveDfsDoc, saveTextFile, bump } from "./store.js";
 import { Icon, P } from "./icons.jsx";
 
 /* DFS tab. Slates come from the sites' own files (DraftKings also from the hourly import); lineups are built in the
@@ -16,7 +16,7 @@ const stamp = (iso) => (iso ? FB.fmtEt(Date.parse(iso), { month: "short", day: "
 const SITE = { dk: "DraftKings", fd: "FanDuel" };
 const KINDS = [["tournament", "Tournament (top-heavy prizes)"], ["double_up", "Double-up"], ["fifty_fifty", "50/50"], ["h2h", "Head-to-head"], ["winner_take_all", "Winner takes all"]];
 const TYPE = { aggressive: ["Aggressive", "secondary"], balanced: ["Balanced", "primary"], ceiling: ["Highest ceiling", "warning"], script: ["Built for a script", "info"] };
-export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, mode: "auto", goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, oneRb: true, noDstQb: false, scriptGame: null, script: "spread", result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, ctype: "all", csort: "fit", roomOnly: false };   // kept while you move between tabs
+export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, mode: "auto", goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, oneRb: true, noDstQb: false, applied: {}, scriptGame: null, script: "spread", result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, ctype: "all", csort: "fit", roomOnly: false };   // kept while you move between tabs
 const tick = () => new Promise((r) => setTimeout(r, 0));
 // entry fee ranges for the contest finder: [label, lowest fee, highest fee] (null = no limit)
 const FEES = [["Any fee", null, null], ["$5 or less", null, 5], ["$6 to $25", 5.01, 25], ["$26 to $100", 25.01, 100], ["$101 to $500", 100.01, 500], ["Over $500", 500.01, null]];
@@ -63,10 +63,10 @@ export function DfsView() {
   const store = useStore(); const [, force] = useState(0); const re = () => force((x) => x + 1);
   const [busy, setBusy] = useState(null); const [err, setErr] = useState(null); const [copy, setCopy] = useState(null);
   useEffect(() => { ensureDfs(); }, []);
-  useEffect(() => { if (store.uid && store.db && !U.doc) loadDfsDoc("dfs").then((d) => { U.doc = d || { contests: {}, lineups: [] }; re(); }); }, [store.uid, store.db]);
+  useEffect(() => { if (store.uid && store.db && !U.doc) loadDfsDoc("dfs").then((d) => { U.doc = d || { contests: {}, lineups: [] }; applyLearned(U.doc.learn && U.doc.learn.applied); re(); }); }, [store.uid, store.db]);
   const proj = store.dfsProj, dk = store.dfsDk, results = store.dfsResults, slate = U.slate, contest = U.contest, rl = rulesFor(slate, contest);
   const pool = useMemo(() => (slate ? DFS.buildPool(slate, proj || { players: {}, dst: {}, k: {}, model: {} }, { source: U.src, uploaded: U.upl }) : null), [slate, proj, U.upl, U.src]);
-  const setSlate = (s) => { U.slate = s; U.marks = {}; U.result = null; U.contest = s && s.players.length ? newContest(s, DFS.rules(s.key)) : null; setErr(null); re(); };
+  const setSlate = (s) => { U.slate = s; U.marks = {}; U.result = null; if (U.applied.scriptSet && s && s.players.length) { if ((DFS.rules(s.key) || {}).single) U.mode = "script"; else if (U.mode === "script") U.mode = "auto"; } U.contest = s && s.players.length ? newContest(s, DFS.rules(s.key)) : null; setErr(null); re(); };
   const doc = U.doc || { contests: {}, lineups: [] };
   const persist = async (next) => { U.doc = next; re(); return saveDfsDoc("dfs", next); };
 
@@ -165,6 +165,7 @@ export function DfsView() {
       {U.result && rl && pool && <Results res={U.result} rl={U.result.rules} pool={pool} contest={contest} slate={slate} onSave={saveLineups} download={download} re={re} saved={new Set(myForContest.map((l) => l.saved.key))} fits={fits} pick={pickContest} />}
       <Saved doc={doc} persist={persist} slate={slate} pool={pool} dk={dk} results={results} setSlate={setSlate} download={download} re={re} />
       <ReportCard results={results} site={slate ? slate.site : "dk"} />
+      <LearnBox doc={doc} persist={persist} model={model} />
 
       <Dialog open={!!copy} onClose={() => setCopy(null)} fullWidth maxWidth="sm">
         <DialogTitle>{copy && copy.name}</DialogTitle>
@@ -569,6 +570,98 @@ function Scored({ g, proj }) {
 }
 
 /* how the projections did against real results, week by week: the only real-world check the app has */
+/* Learning from results (owner's item C). The weekly check and the rule live in artifact/dfs.js; this section runs the
+   check on request, keeps each week's numbers and the recorded winners in the person's private space, and shows a
+   proposal only when the rule is met. Applying one changes that person's own default for single-game slates; the app
+   never changes a setting by itself, and a recorded winner is only ever a yardstick. */
+const weekName = (k) => "Week " + +String(k).split("-")[1];
+const sgn = (v) => (v == null || !isFinite(v) ? "—" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1));
+const HOW = { home: (w) => `${w.home} controlled the game`, away: (w) => `${w.away} controlled the game`, shootout: () => "a shootout", low: () => "a low-scoring game", close: () => "a close game with an ordinary score" };
+const NO_REC = { slate: "", ids: ["", "", "", "", "", ""], contest: "", field: "", shown: "" };
+export function applyLearned(applied, changed) { const a = (U.applied = applied || {});
+  if (a.twoBacks) U.oneRb = false; else if (changed === "twoBacks") U.oneRb = true;
+  if (a.noDstVsQb) U.noDstQb = true; else if (changed === "noDstVsQb") U.noDstQb = false;
+  if (changed === "scriptSet" && U.slate && (DFS.rules(U.slate.key) || {}).single) U.mode = a.scriptSet ? "script" : "auto"; }
+export function learnState(v, applied) {
+  if (applied) return v.propose ? ["Applied", "success"] : ["Applied; no longer meets the rule", "warning"];
+  if (v.propose) return ["Proposed", "success"];
+  return v.weeks < v.need ? [`No proposal: ${v.weeks} of ${v.need} weeks on record`, "default"] : ["No change: the rule is not met", "default"]; }
+export function LearnBox({ doc, persist, model }) {
+  const store = useStore(); const [open, setOpen] = useState(false); const [busy, setBusy] = useState(null); const [err, setErr] = useState(null); const [rec, setRec] = useState(NO_REC);
+  const arc = store.dfsArchive, L = DFS.LEARN;
+  useEffect(() => { if (open) ensureDfsArchive(); }, [open]);
+  const learn = { weeks: {}, winners: [], applied: {}, ...(doc.learn || {}) };
+  const list = useMemo(() => (arc ? DFS.archiveList(arc) : []), [arc]);
+  const weeks = useMemo(() => (arc ? DFS.learnWeeks(arc) : []), [arc]);
+  const sum = useMemo(() => DFS.learnSummary(learn), [doc.learn]);
+  const save = (next) => persist({ ...doc, learn: { ...learn, ...next } });
+  const todo = weeks.filter((w) => { const d = learn.weeks[w.week]; return w.final > 0 && (!d || d.v !== L.version || d.n + (d.skipped || 0) < w.final); });
+  const waiting = weeks.filter((w) => w.final < w.slates), done = Object.keys(learn.weeks).length;
+  const check = async (w) => { setErr(null); setBusy({ week: w.week, f: 0, label: "" });
+    try { const r = await DFS.weeklyCheck(arc, model, w.week, {}, (f, label) => setBusy({ week: w.week, f, label }), tick);
+      if (!r.n) setErr(`No slate of ${weekName(w.week)} could be replayed.`); else await save({ weeks: { ...learn.weeks, [w.week]: { ...r, at: new Date().toISOString() } } }); }
+    catch (e) { setErr("The check stopped: " + ((e && e.message) || e)); }
+    setBusy(null); };
+  const apply = (id, on) => { const a = { ...learn.applied }; if (on) a[id] = new Date().toISOString(); else delete a[id]; applyLearned(a, id); save({ applied: a }); };
+  const as = rec.slate ? list.find((a) => a.key === rec.slate) : null, players = as ? as.slate.players.slice().sort((a, b) => b.salary - a.salary) : [];
+  const saveWinner = async () => { setErr(null); const picks = rec.ids.map((id, i) => ({ id, captain: i === 0 })).filter((x) => x.id), pre = DFS.winnerCompare(as, picks, null);
+    if (!pre.ok) { setErr(pre.problems.join(" ")); return; }
+    setBusy({ winner: true, f: 0.3, label: as.label }); await tick(); let ours = null;
+    try { const r = await DFS.replaySlate(as, model, { seeds: [L.seeds[0]], candidates: [] }, tick); ours = r && r.ours; } catch (e) { ours = null; }
+    const cmp = DFS.winnerCompare(as, picks, ours), by = Object.fromEntries(as.slate.players.map((p) => [p.id, p]));
+    const row = { id: "w" + Date.now(), at: new Date().toISOString(), slate: as.key, label: as.label, week: as.week, away: as.away, home: as.home, picks: picks.map((x) => ({ n: by[x.id].name, p: by[x.id].pos, t: by[x.id].team, c: x.captain ? 1 : 0 })),
+      contest: rec.contest.trim() || null, field: +rec.field > 0 ? Math.round(+rec.field) : null, shown: rec.shown !== "" && isFinite(+rec.shown) ? +rec.shown : null, cmp };
+    await save({ winners: [row, ...learn.winners] }); setRec(NO_REC); setBusy(null); };
+  const W = learn.winners, yes = (b) => (b ? "yes" : "no"), tally = (k) => W.filter((w) => w.cmp && w.cmp[k]).length;
+  return (
+    <Sec id="learn" title="Learning from results" sub="A weekly check of the builder's settings on real results, and the winning lineups you record. Nothing changes unless you apply it."
+      action={<Button onClick={() => setOpen(!open)} aria-expanded={open} sx={{ minHeight: 44 }} data-testid="dfs-learn-toggle">{open ? "Hide" : "Open"}</Button>}>
+      {open && arc === undefined && <Typography variant="body2" color="text.secondary">Loading past slates…</Typography>}
+      {open && arc === null && <Alert severity="warning" sx={{ borderRadius: 2 }}>The record of past slates could not be loaded. Try again later.</Alert>}
+      {open && arc && <Box sx={{ display: "grid", gap: 1.5 }} data-testid="dfs-learn-body">
+        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>The weekly check</Typography>
+        <Typography variant="body2">Three alternative settings are rebuilt on every single-game slate that has finished and scored with the real points, next to today's settings. A change is proposed only when it was better in {L.agree} of the last {L.weeks} weeks and the likely range of those weeks together is above zero.</Typography>
+        <Est>How the rule did on 2021–2026 results: it took up a real 3-point improvement in 90% of weeks and never took up the two settings that hurt. An edge of about 1 point is mostly too small for it to see, so “no change” does not prove a setting is worthless.</Est>
+        {todo.map((w) => <Button key={w.week} variant="contained" disabled={!!busy} onClick={() => check(w)} sx={{ minHeight: 48 }} data-testid="dfs-learn-check">Check {weekName(w.week)} ({w.final} finished single-game slate{w.final > 1 ? "s" : ""}; a minute or two)</Button>)}
+        {busy && <Box data-testid="dfs-learn-busy"><LinearProgress variant="determinate" value={Math.round(100 * (busy.f || 0))} aria-label="Progress of the check" /><Est>{busy.winner ? `Rebuilding the usual five for ${busy.label}…` : `${weekName(busy.week)}: ${busy.label || "starting"}…`} Keep this tab open.</Est></Box>}
+        {err && <Alert severity="error" sx={{ borderRadius: 2 }} data-testid="dfs-learn-error">{err}</Alert>}
+        <Typography variant="body2" data-testid="dfs-learn-weeks">{done ? `On record: ${Object.keys(learn.weeks).sort().map((k) => `${weekName(k)} (${learn.weeks[k].n} slates)`).join(", ")}.` : "No week has been checked yet."}{!todo.length && done ? " Every finished week is checked." : ""}{waiting.map((w) => ` ${weekName(w.week)}: ${w.final} of ${w.slates} single-game slates on file have finished.`).join("")}</Typography>
+        {done > 0 && sum.map((c) => { const v = c.verdict, on = !!learn.applied[c.id], st = learnState(v, on);
+          return (<Box key={c.id} sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25, display: "grid", gap: 0.5 }} data-testid="dfs-learn-cand">
+            <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}><Typography variant="body2" sx={{ fontWeight: 700 }}>{c.label}</Typography><Chip size="small" color={st[1]} variant={st[1] === "default" ? "outlined" : "filled"} label={st[0]} data-testid="dfs-learn-state" /></Stack>
+            <Est>Today: {c.now}.</Est>
+            <Typography variant="body2">Best lineup of five: <b>{sgn(v.mean)}</b> points a slate against today's setting (likely range {sgn(v.lo)} to {sgn(v.hi)}; {v.n} slates in {v.weeks} week{v.weeks > 1 ? "s" : ""}). Average lineup: {sgn(c.average.mean)}.</Typography>
+            <Typography variant="body2">Weeks it was better: {v.better} of {v.weeks} on record. The rule needs {L.agree} of the last {L.weeks}{v.weeks < L.weeks ? `, so nothing can be proposed for ${L.weeks - v.weeks} more week${L.weeks - v.weeks > 1 ? "s" : ""}` : ""}.</Typography>
+            <Est>By week: {c.weeks.map((x) => `${weekName(x.week)} ${sgn(x.best)} (${x.n})`).join(", ")}</Est>
+            {(v.propose || on) && <Box>{on ? <Button onClick={() => apply(c.id, false)} sx={{ minHeight: 44 }} data-testid="dfs-learn-undo">Undo (back to: {c.now})</Button>
+              : <Button variant="contained" onClick={() => apply(c.id, true)} sx={{ minHeight: 44 }} data-testid="dfs-learn-apply">Make this my default on single-game slates</Button>}</Box>}
+          </Box>); })}
+
+        <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: 1 }}>Winning lineups you record</Typography>
+        <Typography variant="body2">After a contest, enter the lineup that won it. The app shows how far it was from the best possible lineup and from the usual five. It is a yardstick only: settings are never read off winners.</Typography>
+        <TextField select label="Finished single-game slate" value={rec.slate} onChange={(e) => { setErr(null); setRec({ ...NO_REC, slate: e.target.value }); }} slotProps={{ htmlInput: { "data-testid": "dfs-win-slate" } }}>
+          {list.filter((a) => a.final).slice().reverse().map((a) => <MenuItem key={a.key} value={a.key}>{a.label} · {weekName(a.week)} · {a.away} {a.score[0]}, {a.home} {a.score[1]}</MenuItem>)}</TextField>
+        {as && <Box sx={{ display: "grid", gap: 1 }} data-testid="dfs-win-form">
+          {rec.ids.map((id, i) => <TextField key={i} select label={i === 0 ? "Captain" : `Player ${i + 1}`} value={id} onChange={(e) => setRec({ ...rec, ids: rec.ids.map((x, j) => (j === i ? e.target.value : x === e.target.value ? id : x)) })} slotProps={{ htmlInput: { "data-testid": "dfs-win-pick" } }}>
+            {players.map((p) => <MenuItem key={p.id} value={p.id}>{p.name} · {p.pos} {p.team} · ${p.salary.toLocaleString()} · scored {f1(as.act[p.id])}</MenuItem>)}</TextField>)}
+          <TextField label="Contest name (optional)" value={rec.contest} onChange={(e) => setRec({ ...rec, contest: e.target.value })} />
+          <Stack direction="row" sx={{ gap: 1 }}><TextField label="Entries (optional)" type="number" value={rec.field} onChange={(e) => setRec({ ...rec, field: e.target.value })} sx={{ flex: 1 }} /><TextField label="Score shown (optional)" type="number" value={rec.shown} onChange={(e) => setRec({ ...rec, shown: e.target.value })} sx={{ flex: 1 }} /></Stack>
+          <Button variant="contained" disabled={!!busy || rec.ids.some((x) => !x)} onClick={saveWinner} sx={{ minHeight: 48 }} data-testid="dfs-win-save">Save this winner</Button>
+        </Box>}
+        {W.map((w) => { const c = w.cmp || {}, cap = w.picks.find((x) => x.c) || w.picks[0];
+          return (<Box key={w.id} sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25, display: "grid", gap: 0.5 }} data-testid="dfs-win-card">
+            <Typography variant="body2" sx={{ fontWeight: 700 }}>{w.label} · {weekName(w.week)}{w.contest ? ` · ${w.contest}` : ""}{w.field ? ` (${w.field.toLocaleString()} entries)` : ""}</Typography>
+            <Typography variant="body2">Captain {cap.n} ({cap.p} {cap.t}); {w.picks.filter((x) => x !== cap).map((x) => `${x.n} (${x.p} ${x.t})`).join(", ")}.</Typography>
+            <Typography variant="body2">Winner: <b>{f1(c.score)}</b> points by our grading. The best possible lineup scored {f1(c.best)}, so the winner reached {pc(c.shareOfBest)} of it.{w.shown != null ? ` The site showed ${w.shown}${Math.abs(w.shown - c.score) > 0.5 ? ", which differs from our grading: check the players entered." : "."}` : ""}</Typography>
+            <Typography variant="body2">{c.ours ? `The usual five for this slate: best ${f1(c.ours.best)} (${pc(c.ours.shareOfWinner)} of the winner, ${pc(c.ours.shareOfBest)} of the best possible), average ${f1(c.ours.avg)}. In the 2021–2026 replay a set of five reached ${pc(L.share)} of the best possible on average.` : "The usual five could not be rebuilt for this slate."}</Typography>
+            <Est>{c.final ? `Final: ${w.away} ${c.final[0]}, ${w.home} ${c.final[1]} (${HOW[c.script] ? HOW[c.script](w) : "—"}). ` : ""}Build: {cap.p} at captain; {c.split} split; ${(c.salary || 0).toLocaleString()} used; two running backs from one team: {yes(c.twoBacks)}; defense beside the opposing quarterback at captain: {yes(c.dstVsQbCaptain)}; quarterback with one of his catchers: {yes(c.qbWithCatcher)}.</Est>
+            <Box><Button color="inherit" onClick={() => save({ winners: W.filter((x) => x.id !== w.id) })} sx={{ minHeight: 44 }} data-testid="dfs-win-delete">Remove</Button></Box>
+          </Box>); })}
+        {W.length > 0 && <Est><span data-testid="dfs-win-tally">Across your {W.length} recorded winner{W.length > 1 ? "s" : ""}: two running backs from one team in {tally("twoBacks")}; a running back at captain in {tally("rbCaptain")}. For scale, the best possible lineup had two backs from one team in {pc(L.twoBacks)} of {L.games.toLocaleString()} past single-game slates and a running back at captain in {pc(L.rbCaptain)}. Copying the last four winners would have dropped the one-back rule {pc(L.dropRule)} of the time, though that rule helps on average.</span></Est>}
+      </Box>}
+    </Sec>);
+}
+
 function ReportCard({ results, site }) {
   const weeks = ((results && results.weeks) || []).filter((w) => w.summary && w.summary[site] && w.summary[site].n > 0);
   const [open, setOpen] = useState(false);

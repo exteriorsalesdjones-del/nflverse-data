@@ -501,3 +501,89 @@ test("script sets: one labeled lineup per script after the builder's own best, m
   const mp = poolOf(main), g1 = mp.players[0].game, cl = await D.scriptBuild(mp, M, { rules: D.rules("dk:classic"), contest: { kind: "tournament", field: 10000 }, sims: 300, genSims: 200, reportSims: 300, candidates: 60 }, 3, { spread: g1 });
   assert.strictEqual(cl.lineups.length, 3); assert.ok(cl.lineups[1].script[0].label.startsWith(g1.replace("@", " @ ") + ": ")); cl.lineups.forEach((l) => assert.deepStrictEqual(D.validateLineup(l, D.rules("dk:classic")), []));
 });
+
+// ---- learning from results (owner's item C): a made-up record of the real LV @ CLE slate, with invented scores
+const fakeArchive = (weeks) => { const arc = { version: 1, weeks: {}, slates: {} };
+  (weeks || ["2026-12"]).forEach((wk, wi) => { const players = {}, results = {};
+    sd.players.forEach((p, i) => { const row = [p.pos === "DST" ? p.team + " defense" : p.name, p.team === "LV" ? "LV" : "CLE", p.pos, "g" + wi, p.avg > 0 ? p.avg : null, p.avg > 0 ? p.avg * 0.4 : null, p.avg > 0 ? p.avg * 1.8 : null];
+      players["p" + i] = row; if (p.avg > 0) results["p" + i] = [row[0], row[1], p.pos, "g" + wi, Math.round((p.avg * (0.4 + ((i * 7 + wi * 3) % 11) / 6)) * 100) / 100, 0]; });
+    arc.weeks[wk] = { season: 2026, week: +wk.split("-")[1], games: { ["g" + wi]: { away: "LV", home: "CLE", kickoff_et: "2026-11-29T20:20", score: wi === 0 ? [16, 13] : null } }, players, results: wi === 0 ? results : {} };
+    arc.slates["s" + wi] = { site: "dk", format: "showdown", label: "LV @ CLE", start_et: "2026-11-29T20:20", games: [wi === 0 ? "LV@CLE 11/29/2026 08:20PM ET" : "LV@CLE 12/06/2026 08:20PM ET"], players: sd.players.map((p) => [p.name, p.pos, p.team, p.salary, 0, p.status || ""]) };
+    if (wi > 0) arc.weeks[wk].games["g" + wi].kickoff_et = "2026-12-06T20:20"; });
+  arc.slates.dup = Object.assign({}, arc.slates.s0); arc.slates.classic = { site: "dk", format: "classic", label: "Main", games: ["LV@CLE 11/29/2026 08:20PM ET", "NYG@IND 11/29/2026 01:00PM ET"], players: [] };
+  return arc; };
+
+test("learning: an archived single-game slate is rebuilt as the page reads it, with the real points; unfinished games wait", () => {
+  const arc = fakeArchive(["2026-12", "2026-13"]), list = D.archiveList(arc), a = list[0];
+  assert.strictEqual(list.length, 2, "one entry per game: the duplicate slate and the multi-game slate are left out");
+  assert.deepStrictEqual(D.learnWeeks(arc), [{ week: "2026-12", slates: 1, final: 1 }, { week: "2026-13", slates: 1, final: 0 }]);
+  assert.strictEqual(a.slate.key, "dk:showdown"); assert.strictEqual(a.slate.players.length, sd.players.length); assert.strictEqual(a.final, true); assert.strictEqual(list[1].final, false);
+  a.slate.players.forEach((p, i) => { const o = sd.players[i]; assert.strictEqual(p.name, o.name); assert.strictEqual(p.salary, o.salary); assert.strictEqual(p.cptSalary, Math.round(o.salary * 1.5)); });
+  const w = a.slate.players.find((p) => p.name === "Deshaun Watson"); assert.ok(a.act[w.id] > 0, "a player who played has his real points");
+  assert.ok(a.slate.players.filter((p) => !(sd.players.find((o) => o.name === p.name && o.pos === p.pos).avg > 0)).every((p) => a.act[p.id] === 0), "no stat line is zero, never invented");
+  assert.strictEqual(a.rows.length, sd.players.filter((p) => p.avg > 0).length, "only players who carried a projection get one");
+  assert.deepStrictEqual(["home", "away", "shootout", "low", "close", null], [[10, 20], [27, 17], [27, 24], [16, 13], [23, 20], null].map(D.realizedScript), "scripts as measured: 10+ margin, 51+ points, 37 or fewer");
+});
+
+test("learning: the exact single-game search finds the true best lineup", () => {
+  const a = D.archiveList(fakeArchive())[0], Pp = a.slate.players.filter((p) => a.act[p.id] > 0).filter((p, i) => i % 3 === 0), val = Pp.map((p) => a.act[p.id]), cap = 30000; let brute = -Infinity, over = 0;
+  const rec = (start, picked, sal, pts, teams) => { if (picked === 5) { if (sal > cap) over++; if (sal <= cap && teams.size > 1 && pts > brute) brute = pts; return; }
+    for (let i = start; i < Pp.length; i++) { if (Pp[i]._c) continue; const t = new Set(teams); t.add(Pp[i].team); rec(i + 1, picked + 1, sal + Pp[i].salary, pts + val[i], t); } };
+  Pp.forEach((c, ci) => { c._c = true; rec(0, 0, c.cptSalary, 1.5 * val[ci], new Set([c.team])); c._c = false; });
+  assert.ok(Pp.length === 11 && brute > 0 && over > 1000, `the cap binds: ${over} combinations cost too much`);
+  assert.ok(Math.abs(D.bestShowdown(Pp, val, cap) - brute) < 1e-9, `exact ${D.bestShowdown(Pp, val, cap)} against every combination ${brute}`);
+  assert.strictEqual(D.bestShowdown(Pp, val, 9000), null, "no legal lineup under an impossible cap");
+});
+
+test("learning: the rule proposes only on 5 of the last 6 weeks better with the pooled range above zero", () => {
+  const good = [2, 3, 1.5, 2.5], bad = [-2, -1, -3, -2.5], v = (w) => D.learnVerdict(w);
+  assert.strictEqual(v([good, good, good, good, good]).propose, false, "five weeks are not enough, however good");
+  assert.strictEqual(v([good, good, good, good, good]).weeks, 5);
+  assert.strictEqual(v([good, good, good, good, good, good]).propose, true);
+  assert.strictEqual(v([good, bad.map((x) => x / 10), good, good, good, good]).propose, true, "5 of 6 better and the range above zero");
+  assert.strictEqual(v([good, bad, bad, good, good, good]).propose, false, "4 of 6 is not enough");
+  const noisy = v([[0.2], [0.1], [0.3], [0.2], [0.1], [-30, 0.1, 0.2]]); assert.strictEqual(noisy.better, 5); assert.strictEqual(noisy.agree, true); assert.strictEqual(noisy.above, false); assert.strictEqual(noisy.propose, false, "5 of 6 better but the range reaches below zero");
+  assert.strictEqual(v([[1], [1.2], [0.9], [1.1], [1], [1.3]]).propose, false, "fewer than 8 slates in the six weeks");
+  assert.strictEqual(v([bad, bad, bad, good, good, good, good, good, good]).propose, true, "only the last six weeks count");
+  assert.strictEqual(v([good, good, good, good, good, good, bad, bad]).propose, false, "and a setting that stops working stops being proposed");
+  assert.strictEqual(v([good, good, good, [], good, good]).propose, true, "a week with no finished slate is not a better week, but 5 of 6 still holds");
+  assert.strictEqual(v([]).propose, false); assert.strictEqual(v([]).mean, null);
+  const one = v([[1, -1, 3]]); assert.ok(Math.abs(one.mean - 1) < 1e-9 && Math.abs(one.hi - one.lo - 2 * 1.645 * 2 / Math.sqrt(3)) < 1e-9, "the range is the 90% range of the mean");
+  const res = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "research", "learning_loop_results.json"), "utf8"));
+  assert.strictEqual(D.LEARN.share, Math.round(res.winner_vs_ours.our_best_of_five_share_of_the_best_possible * 1000) / 1000); assert.strictEqual(D.LEARN.games, res.games);
+  assert.strictEqual(D.LEARN.twoBacks, res.naive_from_winners.winner_had_two_backs_one_team); assert.strictEqual(D.LEARN.rbCaptain, res.naive_from_winners.winner_captain_was_a_running_back);
+  assert.strictEqual(D.LEARN.dropRule, res.naive_from_winners["would_drop_the_one_back_rule (winner had two backs in 2+ of the last 4 contests)"]);
+  assert.strictEqual(res.every_game["script set (truly good)"]["5 of 6 weeks better AND the 6-week range above zero"] >= 0.9, true, "the page's sentence about the rule: 90% for the real improvement");
+  ["no defense vs quarterback captain (truly bad)", "captain by ceiling (truly bad)"].forEach((k) => assert.strictEqual(res.every_game[k]["5 of 6 weeks better AND the 6-week range above zero"], 0, "and never for a setting that hurt"));
+});
+
+test("learning: the weekly check replays today's settings and each candidate on real points, the same way every time", async () => {
+  const arc = fakeArchive(["2026-12", "2026-13"]), opts = { seeds: [11], sims: 300 }, seen = [];
+  const wk = await D.weeklyCheck(arc, M, "2026-12", opts, (f, l) => seen.push(f)), again = await D.weeklyCheck(arc, M, "2026-12", opts);
+  assert.deepStrictEqual(wk, again, "same record, same answer"); assert.strictEqual(wk.n, 1); assert.strictEqual(wk.skipped, 0); assert.strictEqual(wk.v, D.LEARN.version); assert.strictEqual(seen[seen.length - 1], 1);
+  const s = wk.slates[0]; assert.deepStrictEqual(Object.keys(s.c), D.LEARN.candidates.map((c) => c.id)); assert.strictEqual(s.ours, undefined, "lineups are not kept in the weekly record");
+  assert.ok(s.top > 0 && s.b[0] <= s.top + 1e-9 && s.b[1] <= s.b[0], "the usual five never beat the best possible"); Object.values(s.c).forEach((c) => assert.ok(c[0] <= s.top + 1e-9 && c[1] <= c[0]));
+  assert.strictEqual((await D.weeklyCheck(arc, M, "2026-13", opts)).n, 0, "a week with no finished game has nothing to check");
+  const sum = D.learnSummary({ weeks: { "2026-12": wk } }); assert.strictEqual(sum.length, 3);
+  sum.forEach((c) => { assert.strictEqual(c.verdict.propose, false, "one week can never propose a change"); assert.strictEqual(c.verdict.weeks, 1); assert.ok(Math.abs(c.weeks[0].best - (s.c[c.id][0] - s.b[0])) < 1e-9); assert.ok(Math.abs(c.average.mean - (s.c[c.id][1] - s.b[1])) < 1e-9); });
+  const six = {}; ["2026-09", "2026-10", "2026-11", "2026-12", "2026-13", "2026-14"].forEach((k) => { six[k] = { slates: [0, 1].map(() => ({ b: [100, 80], c: { twoBacks: [103, 80], noDstVsQb: [98, 81], scriptSet: [100, 85] } })) }; });
+  const s6 = D.learnSummary({ weeks: six }); assert.deepStrictEqual(s6.map((c) => c.verdict.propose), [true, false, false], "the decision is made on the best lineup of five"); assert.strictEqual(s6[2].average.propose, true);
+  assert.deepStrictEqual(D.learnSummary({ weeks: { "2026-9": six["2026-09"], "2026-10": six["2026-10"] } })[0].weeks.map((w) => w.week), ["2026-9", "2026-10"], "weeks are read in order of week number");
+});
+
+test("learning: a recorded winner is checked and measured against the best possible and the usual five", async () => {
+  const a = D.archiveList(fakeArchive())[0], by = (n) => a.slate.players.find((p) => p.name === n), ok = a.slate.players.filter((p) => a.act[p.id] > 0).sort((x, y) => x.salary - y.salary);
+  const lv = ok.filter((p) => p.team === "LV"), cle = ok.filter((p) => p.team === "CLE"), six = [lv[0], lv[1], lv[2], cle[0], cle[1], cle[2]], picks = six.map((p, i) => ({ id: p.id, captain: i === 0 }));
+  assert.deepStrictEqual(D.winnerCompare(a, picks.slice(1), null).problems, ["Pick the captain."]); assert.deepStrictEqual(D.winnerCompare(a, picks.slice(0, 4), null).problems, ["A single-game lineup is a captain and 5 more players."]);
+  assert.ok(/twice/.test(D.winnerCompare(a, picks.slice(0, 5).concat([{ id: six[1].id, captain: false }]), null).problems.join(" ")));
+  const rich = a.slate.players.slice().sort((x, y) => y.salary - x.salary).slice(0, 6); assert.ok(/over the \$50,000 cap/.test(D.winnerCompare(a, rich.map((p, i) => ({ id: p.id, captain: i === 0 })), null).problems.join(" ")));
+  assert.ok(/from each team/.test(D.winnerCompare(a, lv.slice(0, 6).map((p, i) => ({ id: p.id, captain: i === 0 })), null).problems.join(" ")));
+  const r = await D.replaySlate(a, M, { seeds: [11], sims: 300, candidates: [] }); assert.strictEqual(r.ours.length, 5); assert.ok(r.ours.every((o) => o.names.length === 6 && /^C: /.test(o.names[0])));
+  const c = D.winnerCompare(a, picks, r.ours), want = 1.5 * a.act[six[0].id] + six.slice(1).reduce((s, p) => s + a.act[p.id], 0);
+  assert.strictEqual(c.ok, true); assert.ok(Math.abs(c.score - want) < 0.01); assert.ok(c.score <= c.best + 1e-9 && Math.abs(c.shareOfBest - want / c.best) < 1e-3); assert.strictEqual(c.best, r.top);
+  assert.strictEqual(c.split, "3-3"); assert.strictEqual(c.salary, six[0].cptSalary + six.slice(1).reduce((s, p) => s + p.salary, 0)); assert.strictEqual(c.left, 50000 - c.salary); assert.strictEqual(c.script, "low"); assert.deepStrictEqual(c.final, [16, 13]);
+  assert.strictEqual(c.twoBacks, ["LV", "CLE"].some((t) => six.filter((p) => p.team === t && p.pos === "RB").length > 1)); assert.strictEqual(c.rbCaptain, six[0].pos === "RB");
+  assert.ok(Math.abs(c.ours.best - Math.max(...r.ours.map((o) => o.score))) < 1e-9 && Math.abs(c.ours.shareOfBest - c.ours.best / c.best) < 1e-3 && c.ours.shareOfBest <= 1 + 1e-9);
+  const qb = by("Deshaun Watson"), dst = a.slate.players.find((p) => p.pos === "DST" && p.team === "LV"), cheap = ok.filter((p) => p !== qb && p !== dst).slice(0, 4), flag = D.winnerCompare(a, [qb, dst].concat(cheap).map((p, i) => ({ id: p.id, captain: i === 0 })), null);
+  assert.strictEqual(flag.ok, true, (flag.problems || []).join(" ")); assert.strictEqual(flag.dstVsQbCaptain, true); assert.strictEqual(flag.ours, null);
+});
