@@ -587,3 +587,45 @@ test("learning: a recorded winner is checked and measured against the best possi
   const qb = by("Deshaun Watson"), dst = a.slate.players.find((p) => p.pos === "DST" && p.team === "LV"), cheap = ok.filter((p) => p !== qb && p !== dst).slice(0, 4), flag = D.winnerCompare(a, [qb, dst].concat(cheap).map((p, i) => ({ id: p.id, captain: i === 0 })), null);
   assert.strictEqual(flag.ok, true, (flag.problems || []).join(" ")); assert.strictEqual(flag.dstVsQbCaptain, true); assert.strictEqual(flag.ours, null);
 });
+
+// ---- the injury report and the quarterback check (run 10's findings, built Dec 3)
+test("quarterbacks: any dearer teammate is the starter, even by a small gap (Seattle, Week 12: $5,500 against $5,000)", () => {
+  const sl = { site: "dk", players: [
+    { id: "1", name: "Sam Darnold", pos: "QB", team: "SEA", opp: "SF", game: "SEA@SF", salary: 5500, status: "" }, { id: "2", name: "Drew Lock", pos: "QB", team: "SEA", opp: "SF", game: "SEA@SF", salary: 5000, status: "" },
+    { id: "3", name: "Qb Even", pos: "QB", team: "SF", opp: "SEA", game: "SEA@SF", salary: 5000, status: "" }, { id: "4", name: "Qb Level", pos: "QB", team: "SF", opp: "SEA", game: "SEA@SF", salary: 5000, status: "" }] };
+  const qb = (n, t) => ({ n, t, p: "QB", c: { pass_yds: 230, pass_td: 1.5, ints: 0.7, rush_yds: 15 }, u: {}, opp: { att: 31 } });
+  const pool = D.buildPool(sl, { model: M, players: { a: qb("Drew Lock", "SEA"), b: qb("Qb Level", "SF") }, dst: {}, k: {} }, {});
+  assert.strictEqual(P(pool, "Drew Lock").proj, null, "a 10% gap is enough now"); assert.match(P(pool, "Drew Lock").why, /DraftKings prices Sam Darnold as SEA's starter/);
+  assert.ok(pool.warnings.some((w) => /SEA: the app's data had Drew Lock/.test(w)) && pool.warnings.some((w) => /SEA: no projection for Sam Darnold/.test(w)));
+  assert.ok(P(pool, "Qb Level").proj > 10 && !pool.warnings.some((w) => /Qb Level's projection was withdrawn/.test(w)), "equal salaries name no starter, so nothing is withdrawn");
+});
+
+test("injury report: this week's Out and Doubtful leave the pool whatever the salary file says; last week's report changes nothing and says its week", async () => {
+  const pl = (n, t, p, inj) => ({ n, t, p, c: p === "QB" ? { pass_yds: 230, pass_td: 1.5, ints: 0.7, rush_yds: 15 } : { rush_yds: 40, rec: 4, rec_yds: 45, rush_td: 0.3, rec_td: 0.25 }, u: {}, opp: { att: 31, car: 10, tgt: 6 }, inj: inj || null });
+  const names = sd.players.filter((p) => ["RB", "WR", "TE"].includes(p.pos) && p.avg > 5).slice(0, 6), qbs = sd.players.filter((p) => p.pos === "QB").slice(0, 2), others = sd.players.filter((p) => !names.includes(p) && !qbs.includes(p) && p.pos !== "DST" && p.pos !== "K");
+  const [out, doubt, quest, questOff, clean, inact] = names, tag = new Map([[out, "Out"], [doubt, "Doubtful"], [quest, "Questionable"], [questOff, "Questionable"], [inact, "Inactive"], [qbs[0], "Questionable"]]);
+  const players = {}; names.concat(qbs, others).forEach((p, i) => { players["p" + i] = pl(p.name, p.team, p.pos, tag.get(p)); });
+  const bare = Object.assign({}, sd, { players: sd.players.map((p) => Object.assign({}, p, { status: "" })) });   // the salary file carries no tags here
+  const mk = (week, injWeek, opts) => D.buildPool(bare, Object.assign({ model: M, players, dst: {}, k: {}, week }, injWeek === undefined ? {} : { inj_week: injWeek }), opts || {});
+  const fresh = mk(13, 13), stale = mk(13, 12), old = mk(13, undefined), by = (pool, p) => pool.players.find((x) => x.id === p.id);
+  // this week's report
+  assert.deepStrictEqual(fresh.injuries, { week: 13, slateWeek: 13, fresh: true, cut: 0.7, on: true });
+  [out, doubt].forEach((p) => { const e = by(fresh, p); assert.strictEqual(e.out, true); assert.strictEqual(e.outBy, "report"); assert.strictEqual(e.status, "", "DraftKings had no tag on him"); assert.ok(e.flags.some((f) => /on this week's injury report: left out/.test(f))); });
+  assert.strictEqual(fresh.stats.reportOut, 2); assert.strictEqual(by(fresh, clean).out, undefined); assert.strictEqual(by(fresh, inact).out, undefined, "inactive on a roster list is a note, not a removal"); assert.ok(by(fresh, inact).flags.includes("inactive on the latest roster list"));
+  const res = await D.generate(fresh, M, { rules: D.rules("dk:showdown"), contest: { kind: "tournament", field: 1000, fee: 5, maxPerUser: 20 }, sims: 300, seed: 5, plan: ["aggressive", "balanced", "balanced"] });
+  assert.ok(!res.error && res.lineups.length === 3 && res.lineups.every((l) => l.slots.every((x) => x.player.id !== out.id && x.player.id !== doubt.id)), "no built lineup uses them");
+  // Questionable: 70% for backs, receivers and tight ends, with the full number kept and a switch; never for quarterbacks
+  const q = by(fresh, quest), full = by(stale, quest).proj; assert.ok(Math.abs(q.proj - 0.7 * full) < 1e-9 && q.fullProj === full && q.qCut === 0.7); assert.ok(q.ceil < by(stale, quest).ceil && q.floor <= by(stale, quest).floor);
+  assert.ok(q.flags.some((f) => /^Questionable this week: counted at 70% \(\d+\.\d before\)$/.test(f)), q.flags.join(" | ")); assert.strictEqual(fresh.stats.questionable, 2);
+  const qb = by(fresh, qbs[0]); assert.strictEqual(qb.proj, by(stale, qbs[0]).proj); assert.ok(qb.flags.some((f) => /questionable quarterbacks played about half the time; no number applied/.test(f)));
+  const off = mk(13, 13, { injuries: { questionable: false } }); assert.strictEqual(by(off, quest).proj, full); assert.strictEqual(off.stats.questionable, 0); assert.strictEqual(off.injuries.on, false); assert.ok(by(off, quest).flags.includes("Questionable this week (not discounted: the switch is off)")); assert.strictEqual(by(off, out).out, true, "the switch is only for Questionable");
+  const mine = mk(13, 13, { source: "upload", uploaded: { rows: [{ id: quest.id, name: quest.name, team: quest.team, pos: quest.pos, proj: 12, floor: null, ceil: null, own: null }, { id: out.id, name: out.name, team: out.team, pos: out.pos, proj: 9, floor: null, ceil: null, own: null }] } });
+  assert.strictEqual(by(mine, quest).proj, 12, "a number from your own file is not discounted"); assert.ok(by(mine, quest).flags.includes("Questionable this week (your file's number is used as it is)")); assert.strictEqual(by(mine, out).out, true, "but Out is Out");
+  // last week's report: shown with its week, nothing removed or discounted
+  assert.deepStrictEqual([stale.injuries.week, stale.injuries.fresh, stale.stats.reportOut, stale.stats.questionable, stale.stats.stale], [12, false, 0, 0, 5]);
+  assert.strictEqual(by(stale, out).out, undefined); assert.ok(by(stale, out).proj > 0); assert.ok(by(stale, out).flags.includes("listed Out in Week 12; no report yet for Week 13")); assert.ok(by(stale, quest).flags.includes("listed Questionable in Week 12; no report yet for Week 13"));
+  // a data file from before the week was recorded keeps the old wording and removes nobody
+  assert.strictEqual(old.injuries.week, null); assert.strictEqual(by(old, out).out, undefined); assert.ok(by(old, out).flags.includes("injury report: Out")); assert.strictEqual(by(old, quest).proj, full);
+  // the salary file's own tag still removes a player, and a saved lineup's alert names the right source
+  const saved = { slots: [{ id: out.id, name: out.name, salary: out.salary, status: "" }] }, al = D.alerts(saved, fresh); assert.ok(al.some((a) => a.level === "high" && a.text === `${out.name} is Out on this week's injury report.`), JSON.stringify(al));
+});

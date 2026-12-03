@@ -70,7 +70,7 @@ st_ = D.site_starters({"fetched_at": "2026-11-29T16:00:00+00:00", "slates": [{"f
 check("DraftKings salaries name the starter: Cousins for Minnesota (not the cheaper Murray), DeVito for New England (Maye is out)", st_.get("MIN") == "kirkcousins" and st_.get("NE") == "tommydevito" and st_.get("CIN") == "joeburrow", str({k: st_.get(k) for k in ("MIN", "NE", "CIN")}))
 check("an old DraftKings import is not trusted for starters", D.site_starters({"fetched_at": "2026-11-20T16:00:00+00:00", "slates": [{"format": "classic", "games": 9, "players": rows}]}, now=datetime(2026, 11, 29, 17, 0, tzinfo=timezone.utc)) == {})
 import pandas as pd
-def season(with_dk):
+def season(with_dk, alpha_out=False, inj_weeks=None):
     """Two teams, three weeks played. QB B started for YYY, was traded to XXX and started XXX's last game; QB A started XXX's
     first two games and has the higher average. The slate lists B as 'removed' by his OLD team."""
     tmpc = Path(tempfile.mkdtemp()); outd = Path(tempfile.mkdtemp())
@@ -83,8 +83,10 @@ def season(with_dk):
     g = lambda w, sc: {"game_id": f"2026_{w:02d}_YYY_XXX", "season": 2026, "game_type": "REG", "week": w, "home_team": "XXX", "away_team": "YYY", "home_score": sc, "away_score": sc, "result": 0 if sc == sc else None, "spread_line": 1.0, "total_line": 44.0, "roof": "dome"}
     pd.DataFrame([g(1, 20), g(2, 20), g(3, 20), g(4, float("nan"))]).to_csv(tmpc / "games.csv", index=False)
     slate_ = {"week": 4, "games": [{"game_id": "2026_04_YYY_XXX", "away": "YYY", "home": "XXX", "kickoff_et": "2026-10-04T13:00", "spread_line": 1.0, "total_line": 44.0, "roof": "dome",
-              "teams": [{"team": "XXX", "implied_points": 22.5, "candidates": [], "removed": []}, {"team": "YYY", "implied_points": 21.5, "candidates": [], "removed": [{"player": "Qb Bravo", "gsis_id": "B", "why": "now with XXX"}]}]}]}
+              "teams": [{"team": "XXX", "implied_points": 22.5, "candidates": [{"gsis_id": "A", "team": "XXX", "pos": "QB", "full_name": "Qb Alpha", "injury": "Out"}] if alpha_out else [], "removed": []}, {"team": "YYY", "implied_points": 21.5, "candidates": [], "removed": [{"player": "Qb Bravo", "gsis_id": "B", "why": "now with XXX"}]}]}]}
     (outd / "slate.json").write_text(json.dumps(slate_)); (outd / "meta.json").write_text(json.dumps({"season": 2026}))
+    if inj_weeks:
+        pd.DataFrame({"week": inj_weeks, "gsis_id": ["A"] * len(inj_weeks), "report_status": ["Out"] * len(inj_weeks)}).to_parquet(tmpc / "injuries_2026.parquet")
     if with_dk:
         (outd / "dfs_dk.json").write_text(json.dumps({"fetched_at": datetime.now(timezone.utc).isoformat(), "slates": [{"format": "classic", "games": 1, "players": [["1", "Qb Alpha", "QB", "QB", 5600, "XXX", "", "", 0], ["2", "Qb Bravo", "QB", "QB", 4000, "XXX", "", "", 0], ["3", "Qb Charlie", "QB", "QB", 5000, "YYY", "", "", 0]]}]}))
     return D.project(tmpc, outd)
@@ -93,6 +95,10 @@ check("a quarterback traded to a new team is projected for it (his OLD team's 'r
 check("the starter is whoever threw the most passes in the team's most recent game, not an older higher average", q1.get("XXX") == "Qb Bravo" and any(x["n"] == "Qb Alpha" and x["why"] == "backup quarterback" for x in d1["no_projection"]), str(q1))
 d2 = season(True); q2 = {v["t"]: v["n"] for v in d2["players"].values() if v["p"] == "QB"}
 check("when DraftKings prices another quarterback as the starter, that is the one projected", q2.get("XXX") == "Qb Alpha" and d2["qb_starter_source"].get("XXX") == "DraftKings salaries", str(q2))
+check("with no DraftKings file the source says so, and with no injury file the report week is unknown", d1["qb_starter_source"].get("XXX") == "most passes in the team's last game" and d1["inj_week"] is None and d2["inj_week"] is None, str(d1["qb_starter_source"]))
+d3 = season(True, alpha_out=True, inj_weeks=[2, 3]); q3 = {v["t"]: v["n"] for v in d3["players"].values() if v["p"] == "QB"}
+check("a DraftKings starter the injury report lists out is passed over, and the source label says exactly that, with the report's week", q3.get("XXX") == "Qb Bravo" and d3["qb_starter_source"].get("XXX") == "DraftKings prices Qb Alpha as the starter, but the injury report on hand (Week 3) lists him out" and d3["qb_starter_source"].get("YYY") == "DraftKings salaries", str(q3) + " " + str(d3["qb_starter_source"]))
+check("the report week is the newest one up to the slate's week: last week's until this week's is published", d3["inj_week"] == 3 and season(True, inj_weeks=[3, 4])["inj_week"] == 4 and season(True, inj_weeks=[3, 4, 5])["inj_week"] == 4, str(d3["inj_week"]))
 
 # ---- the weekly archive (salaries and the projection each player carried into his game) and grading against results
 import math

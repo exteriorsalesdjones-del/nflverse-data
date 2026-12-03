@@ -380,12 +380,20 @@ def project(cache: Path = CACHE, outdir: Path = OUT, model_file: Path = MODEL_FI
         site = {}
     by_site = {u["pid"]: u["team"] for u in up if u["pos"] == "QB" and site.get(u["team"]) == norm_name(u["name"])}
     depth = [pid for pid, c in cand.items() if c.get("pos") == "QB" and c.get("depth_rank") == 1 and c.get("team") not in set(by_site.values())]
-    upc.attrs["starters"] = list(by_site) + depth; qb_source = {t: "DraftKings salaries" for t in by_site.values()}
+    upc.attrs["starters"] = list(by_site) + depth
     upc.attrs["kickers"] = pd.DataFrame(kup)[["pid", "name", "team", "season", "week"]] if kup else pd.DataFrame(columns=["pid", "name", "team", "season", "week"])
     # the upcoming games are not in the schedule's REG results yet for the merge: make sure they are present
     st, d, k = build(weekly, games, snaps, upcoming=upc, out=outs, consts=model.get("consts"))
     cur = st[(st.season == season) & (st.week == week) & (st.played == 0)]
     r2 = lambda v, n=2: None if v is None or v != v else round(float(v), n)
+    # Which week's injury report the slate's statuses come from (the slate uses the newest report week it has, which
+    # early in the week is LAST week's). The page shows the week and only acts on a report for the slate's own week.
+    inj_week = None
+    try:
+        ij = pd.read_parquet(cache / f"injuries_{season}.parquet", columns=["week"]); ij = ij[ij.week <= week]
+        inj_week = int(ij.week.max()) if len(ij) else None
+    except Exception:
+        inj_week = None
     out_players = {}
     for grp in ("QB", "RB", "WRTE"):
         e = cur[eligible(cur, grp)]
@@ -408,6 +416,23 @@ def project(cache: Path = CACHE, outdir: Path = OUT, model_file: Path = MODEL_FI
                                     "role": (c.get("role_change") or {}).get("dir"), "new_team": bool(row.team_changed),
                                     "thin": bool((row.pos == "QB" and (row.ew4_att if row.ew4_att == row.ew4_att else 0) < 15) or row.n_prev < 3)}
     no_proj = [{"n": r["name"], "t": r.team, "p": r.pos, "id": r.pid, "why": "backup quarterback" if r.pos == "QB" else "no recent role"} for _, r in cur.iterrows() if r.pid not in out_players]
+    # Where each team's projected quarterback really came from. DraftKings' starter is only the source when he is the
+    # one projected: a starter the injury report on hand lists out is passed over, and the label has to say so.
+    site_pid = {t: pid for pid, t in by_site.items()}; depth_set = set(depth); names = {u["pid"]: u["name"] for u in up}; qb_source = {}
+    for pid, p in out_players.items():
+        if p["p"] != "QB":
+            continue
+        t = p["t"]; sp = site_pid.get(t)
+        if sp == pid:
+            qb_source[t] = "DraftKings salaries"
+        elif sp is not None and sp in outs.get(t, set()):
+            qb_source[t] = f"DraftKings prices {names.get(sp, 'another quarterback')} as the starter, but the injury report on hand ({'Week ' + str(inj_week) if inj_week else 'week unknown'}) lists him out"
+        elif sp is not None:
+            qb_source[t] = f"DraftKings prices {names.get(sp, 'another quarterback')} as the starter, but he could not be projected"
+        elif pid in depth_set:
+            qb_source[t] = "depth chart"
+        else:
+            qb_source[t] = "most passes in the team's last game"
     dc = d[(d.season == season) & (d.week == week) & (d.played == 0)]; dst = {}
     if len(dc):
         for (i, row), v in zip(dc.iterrows(), apply(model, "DST", dc)["dst"]):
@@ -420,7 +445,7 @@ def project(cache: Path = CACHE, outdir: Path = OUT, model_file: Path = MODEL_FI
                   "roof": g.get("roof"), "weather": g.get("weather"), "implied": {t["team"]: t.get("implied_points") for t in g["teams"]}} for g in slate["games"]]
     doc = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "season": season, "week": week, "stats_through_week": through,
            "model": {k_: model[k_] for k_ in ("name", "trained_through", "dist", "corr", "test", "notes") if k_ in model}, "percentiles": {"floor": 15, "ceiling": 85},
-           "players": out_players, "dst": dst, "k": ks, "games": games_out, "no_projection": no_proj[:400], "qb_starter_source": qb_source,
+           "players": out_players, "dst": dst, "k": ks, "games": games_out, "no_projection": no_proj[:400], "qb_starter_source": qb_source, "inj_week": inj_week,
            "unavailable": ["projected ownership (no free reliable source: upload it with a projections file)", "routes run (not published during the season)"]}
     (outdir / "dfs.json").write_text(json.dumps(doc, separators=(",", ":")))
     return doc

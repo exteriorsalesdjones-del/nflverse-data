@@ -18,7 +18,7 @@ Rules for every run
 |---|---|---|
 | A | Game-script builds: the owner picks a script for a game (home controls, away controls, shootout, low-scoring) and a set of 3 to 5 lineups spreads across scripts, each lineup labeled with its script | **decided (runs 6 and 7): adopt.** On 1,538 past games a set spread over the scripts had the better best lineup by 3.4 points. **Built Dec 3 (run 12), local, awaits "push and publish"** |
 | B | Showdown rules: no defense with the opposing quarterback as captain; no two running backs from the same team; captain chosen by ceiling within the script | **decided (run 7):** one back per team passes (adopt); the defense rule and the ceiling captain did not pass (not defaults; the defense rule can be an off-by-default switch). **Built Dec 3 (run 12), local, awaits "push and publish"** |
-| C | Learning loop: the owner records each contest's winning lineup; each week the app compares it with its own builds; settings change only when several weeks agree | **decided (run 8): adopt, with a tested rule.** A setting is proposed for change only after it was better in 5 of the last 6 weeks on every archived slate and the pooled range is above zero. Winners are the yardstick, not the trigger. Build Thursday |
+| C | Learning loop: the owner records each contest's winning lineup; each week the app compares it with its own builds; settings change only when several weeks agree | **Built Dec 3 (run 13)**, as decided in run 8: a "Learning from results" section on the DFS tab. The weekly check runs in the page on request; Week 12 is on record (1 of the 6 weeks the rule needs). Waits for "push and publish" |
 
 Each idea is tested before it is adopted; what passes is implemented on Thursday as planned.
 
@@ -53,7 +53,7 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | 13 | Late swap strategy and the FLEX spot | |
 | 14 | Contest selection: rake, field size, payout shape, bankroll for a small player | built Dec 2 by the owner's other chat (contest finder on the DFS tab: fee bands, house cut, payout shape); not researched or tested in these runs |
 | 15 | Outcome curves: are our floors/ceilings right for stacks (lineup level), not just players | done Dec 2 (run 11): the simulated ceiling of a stack's combined score holds on real games (15.2-15.5% above it, target 15%). The highest-projected players' curves are about 9% too wide, so a lineup's total swings 26.6 points in the simulation against 24.7 in real weeks |
-| 16 | Thursday: implement the queued changes that passed their tests | in progress. Run 12 (morning): owner's items A and B built with tests. Still to build: item C and the rest of the queue |
+| 16 | Thursday: implement the queued changes that passed their tests | in progress. Run 12: items A and B. Run 13: item C, the injury-report rules, the stricter quarterback rule and the truthful source label. Still to build (run 14): missed-games flag, correlation cap for sets of five, the two simulation accuracy fixes, measured stack numbers on the page, DraftKings season average in the archive |
 | 17 | Friday: re-test everything, freeze, prepare the publish list | |
 | 18 | Saturday: final summary: what improved, what did not, what awaits "push and publish" | |
 
@@ -89,12 +89,12 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | Single-game slates: at most one running back per team (owner's item B) | Run 7, 979 lineups with two backs from one team: the one-back version scored +1.15 ± 0.40 real points and reached 80% of the best possible 23.3% of the time against 20.7% | **built Dec 3 (run 12), local:** on by default for single games, with a switch. With the app's builder on 11 real slates: best of five +1.08 ± 1.15 |
 | Single-game slates: no defense beside the opposing quarterback at captain (owner's item B) | Run 7, 431 such lineups: without that defense -1.4 ± 0.58 real points, near-best 18.3% against 20.4% | **not a default. Built Dec 3 (run 12), local,** as a switch that is off unless the owner turns it on. With the app's builder on 11 real slates it cost 1.90 ± 1.01 points on the best of five |
 | Single-game slates: captain chosen by ceiling instead of projection (owner's item B) | Run 7, 1,538 games: lineup -1.31 ± 0.28 real points, near-best 25.9% against 27.5% (the ceiling captain is the game's top scorer a little more often, 23% against 20%) | **dropped** |
-| Learning loop (owner's item C): record winning lineups; weekly replay of the settings on every archived slate; propose a change only when 5 of the last 6 weeks agree and the pooled range is above zero; the owner applies it | Run 8, replayed over 102 past weeks: that rule proposed the truly good big change 90% of the time and the two truly bad ones 0%. "3 of the last 4 weeks" proposed a bad one 17% of the time. Judging from one contest a week, or from what winners looked like, did not work | **adopt, build Thursday (#16)** |
+| Learning loop (owner's item C): record winning lineups; weekly replay of the settings on every archived slate; propose a change only when 5 of the last 6 weeks agree and the pooled range is above zero; the owner applies it | Run 8, replayed over 102 past weeks: that rule proposed the truly good big change 90% of the time and the two truly bad ones 0%. "3 of the last 4 weeks" proposed a bad one 17% of the time. Judging from one contest a week, or from what winners looked like, did not work | **built Dec 3 (run 13)**; the weekly check takes about half a minute for a week of slates |
 | One lineup (single entry): pick it by its chance of a top finish instead of by projection | Run 9, 6 slates: the tournament pick against the highest-projection lineup, chance of the top 1%: -0.29, +0.09, +0.07, +0.13, -0.11, -0.13 points (each ± about 0.14); the "balanced" pick -0.18 on average | **no change.** For one lineup the highest projection is as good as anything the builder finds. Not claimed as a gain |
-| Take a player out of the lineup pool when this week's injury report lists him Out or Doubtful, whatever the salary file says | Run 10: 332 such player-weeks 2021-2026, 0.3% played. Today only the salary file's tag removes a player; in Week 12 eleven players the app's own data listed Out carried full projections (up to 20.5 points) | **adopt, build Thursday (#16)** |
-| Count a Questionable running back, receiver or tight end at 70% of his projection, labeled, with a switch | Run 10: fitted on 2021-2024 (503 player-weeks: 0.69 of the usual level); checked on 2025-2026 (146): 15.6% of squared error removed (90% range 5.9% to 25.9%), 75% played, 72% of the usual points | **adopt, build Thursday (#16)** |
-| Say which week's report a status comes from; show last week's "Out" as "out last week, no new report yet" instead of "Out" | Run 10: early in the week the app carries last week's report. Of 408 players listed Out the week before and still on the team, 41% played the next game (32% of their usual points) | **adopt the label, build Thursday (#16).** A number to count such a player at: test more (not checked out of sample) |
-| Page: withdraw a quarterback's projection whenever DraftKings prices a teammate quarterback higher (today only when 12% higher), and name the source truthfully | Run 10, Week 12: DraftKings' dearest quarterback was the main passer on 24 of 24 teams, including all 5 where the gap was under 12% (Seattle's Lock slipped through at 10%). This week the file says "DraftKings salaries" for San Francisco and the Chargers while projecting the other quarterback | **adopt, build Thursday (#16)**; one week of evidence, re-check on Week 13 |
+| Take a player out of the lineup pool when this week's injury report lists him Out or Doubtful, whatever the salary file says | Run 10: 332 such player-weeks 2021-2026, 0.3% played. Today only the salary file's tag removes a player; in Week 12 eleven players the app's own data listed Out carried full projections (up to 20.5 points) | **built Dec 3 (run 13)**: only on a report for the slate's own week; in Week 12 that was 18 players, none played, 132 projected points removed |
+| Count a Questionable running back, receiver or tight end at 70% of his projection, labeled, with a switch | Run 10: fitted on 2021-2024 (503 player-weeks: 0.69 of the usual level); checked on 2025-2026 (146): 15.6% of squared error removed (90% range 5.9% to 25.9%), 75% played, 72% of the usual points | **built Dec 3 (run 13)**: 70%, labeled with the number before it, switch on the slate step; only on a report for the slate's own week |
+| Say which week's report a status comes from; show last week's "Out" as "out last week, no new report yet" instead of "Out" | Run 10: early in the week the app carries last week's report. Of 408 players listed Out the week before and still on the team, 41% played the next game (32% of their usual points) | **built Dec 3 (run 13)**: the projections file now records the report's week; last week's statuses read "listed Out in Week 12; no report yet for Week 13" and change nothing |
+| Page: withdraw a quarterback's projection whenever DraftKings prices a teammate quarterback higher (today only when 12% higher), and name the source truthfully | Run 10, Week 12: DraftKings' dearest quarterback was the main passer on 24 of 24 teams, including all 5 where the gap was under 12% (Seattle's Lock slipped through at 10%). This week the file says "DraftKings salaries" for San Francisco and the Chargers while projecting the other quarterback | **built Dec 3 (run 13)**: any dearer teammate; the file's source label now says when DraftKings' starter was passed over because the report lists him out |
 | Flag a player who has missed his team's recent games ("has not played since Week 7") | Run 10: back with no flag after 1, 2, 3+ missed games (208, 68, 78 player-weeks) they scored 78%, 72%, 77% of their average against 90% for players who had not missed; 85-91% played | **adopt the flag, build Thursday (#16).** A discount: test more (small samples) |
 | One full refresh on Saturday morning | Run 10: game statuses for Sunday's teams are published Friday afternoon, after the Friday 8:40 AM refresh; the next full refresh is Sunday about 10 AM ET. A lineup built on Saturday sees no Out or Questionable tags from the report | **done Dec 3:** the owner said yes. The weekly full refresh now runs Tuesday, Friday and Saturday at 8:40 AM ET (one field of its schedule changed; its instructions and the hourly task are untouched). It asks the price feed for nothing extra: the price step only contacts the feed when a kickoff slot is due. To check on Sat Dec 5: that the run happened and Friday's game statuses reached the app |
 | A default stack rule for tournament lineups (QB + 1 or QB + 2 on every lineup) | Run 11. Worth on real results, 101 weeks, same lineup with and without the stack: QB + 1 is worth 1.9 points of score at the top 1% (1.3 to 2.4), QB + 2 4.2 (3.1 to 5.3). Cost with real salaries, 4 slates: the set's average projection falls 0.4 to 0.95 points (QB + 1) and 1.1 to 3.7 (QB + 2). Gain minus cost by slate: QB + 1 +0.1, 0.0, +0.5, -0.3; QB + 2 -1.3, 0.0, -0.5, +0.6. In the simulation, with or without the two corrections below, no rule beat "builder decides" | **no change.** The rule stays an option |
@@ -1150,3 +1150,76 @@ Script choice on multi-game slates is untested.
 injury and quarterback items from run 10, the correlation cap for sets of five, the exact single-game search, the two
 simulation accuracy fixes from run 11 and the measured stack numbers on the page.
 
+## Run 13 — Thu Dec 3 2026, 1:45 PM ET — build day, part 2: the learning loop (item C), injuries and quarterbacks
+
+**What was built.** Nothing new was researched; these are the changes that passed their tests in runs 8 and 10.
+
+*1. Learning from results (owner's item C)* — a new section at the bottom of the DFS tab, closed until opened.
+- **The weekly check.** For each finished week, three alternative settings are rebuilt on every finished single-game
+  slate in the app's record of past slates and scored with the real points, next to today's settings: allow two
+  running backs from one team; no defense beside the opposing quarterback at captain; a game-script set in place of
+  the usual five. Four seeds per slate. It runs in the page when the owner taps "Check Week N" (the open question
+  from run 8): a week of 11 slates took 33 seconds in the test browser. Running it inside the refresh would have
+  meant changing a scheduled task.
+- **The rule** (tested in run 8): a change is proposed only with 6 weeks on record, 5 of the last 6 better on
+  average, and the 90% range of those weeks pooled (8 or more slates) above zero. The decision uses the best lineup
+  of five; the average lineup is shown beside it. A proposal shows a button; the owner applies it and can undo it.
+  It then becomes that person's default on single-game slates. Nothing changes on its own.
+- **Recorded winners.** The owner picks a finished single-game slate and enters the winning lineup (captain first),
+  and optionally the contest, its size and the score the site showed. The app checks the lineup could have been
+  entered (six players, one captain, under the cap, both teams), then shows its score by our grading, the best
+  possible lineup's score (a new exact search over every captain), the usual five for that slate, the final score
+  and how the winner was built. A tally stands beside how often each pattern happens anyway. Winners never set
+  anything: in run 8 copying the last four winners would have dropped the one-back rule 12% of the time.
+- Everything is kept in the person's own private space. No database rule, shared data or scheduled task changed.
+
+*2. Injury report (run 10).* The projections file now records which week's injury report its statuses come from.
+- A report for the slate's own week: Out and Doubtful players leave the pool whatever the salary file says.
+  Questionable running backs, receivers and tight ends count at 70%, labeled with the number before the cut, with a
+  switch on the slate step. Questionable quarterbacks are flagged only (they played 53% of the time, 85 cases: no
+  tested number). A number from the owner's own projections file is never discounted.
+- Last week's report: every status reads "listed Out in Week 12; no report yet for Week 13" and changes nothing.
+  The slate step says which week's report is on hand.
+- An older data file with no report week behaves exactly as before.
+
+*3. Quarterbacks (run 10).* The page now withdraws a quarterback's projection whenever DraftKings prices a teammate
+higher (before: only when 12% higher). Equal prices name no starter. The projections file's "source" for each team's
+quarterback is now truthful: "DraftKings salaries" only when DraftKings' starter is the one projected; otherwise it
+says he was passed over because the injury report on hand lists him out, or names the depth chart or last game's
+passes.
+
+**Re-tests on real results.**
+
+| Check | Result |
+|---|---|
+| Week 12 weekly check as the app runs it (11 real single-game slates, 4 seeds): two backs allowed, against today's one-back rule | best of five -0.6 points a slate (90% range -1.7 to +0.4); average lineup -1.0 |
+| The defense rule switched on | best of five -1.0 (-1.7 to -0.2); average lineup -0.6 |
+| Script set in place of the usual five | best of five +0.3 (-3.1 to +3.7); average lineup +1.4 |
+| The rule on that one week | no proposal for any of the three: 1 of 6 weeks on record |
+| CAR @ TB winner entered in the test browser (Hubbard captain, Young, Coker, Panthers, Irving, Evans) | 179.5 by our grading = 100% of the best possible (179.5); the usual five's best 156.4 (87%) |
+| Week 12 injury statuses as the rule would have used them (file made Sunday Nov 29) | 18 players Out or Doubtful: none played; 132.2 projected points removed, 0 scored |
+| Week 12 Questionable backs, receivers, tight ends (8) | projected 72.7; at 70% 50.9; scored 14.5 (four sat). The cut moved the right way; that week was worse than the long-run 69% |
+| Real Week 13 files through the changed projections step | all 292 player projections unchanged; San Francisco and the Chargers now carry the truthful source label; 26 teams "DraftKings salaries" |
+
+The Week 12 numbers for the two single-game rules agree in direction with run 12 (one back +1.1, defense rule -1.9
+with more simulated slates per build). One week decides nothing; that is what the rule is for.
+
+**Tests.** 93 JavaScript unit tests (7 new), 38 Python checks on the DFS refresh (3 new), the other Python suites
+unchanged (23, 13, 19, 24, 64, grading ok). Browser at phone width: 25 checks on the learning section (including a
+stand-in database to confirm only the person's private document is written, a reload, and the propose-apply-undo
+path with made-up weeks), 12 on the injury line, plus the 16 and 25 existing DFS checks. All pass.
+
+**Not built in this run** (queued for 7:45 PM): the flag for players who missed recent games, the correlation cap for
+sets of five on multi-game slates, the two simulation accuracy fixes from run 11 with their before/after comparison,
+the measured stack numbers beside the stack option, DraftKings' season average in archive rows. The DraftKings
+standings reader still needs a real file.
+
+**To know.**
+- The learning rule can first propose something after six checked weeks: Week 17 at the earliest.
+- "Out last week, no new report yet" still has no tested number, so those players keep their projection and carry
+  the label. Run 10 measured that 41% of them play.
+- The weekly check compares against the app's built-in defaults. A setting the owner applied keeps being measured
+  the same way, and the page says when it no longer meets the rule.
+
+**Decision.** Built and committed locally; waits for "push and publish". Next run: the remaining queue above, then
+Friday's re-test and freeze.

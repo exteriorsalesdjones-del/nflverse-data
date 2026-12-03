@@ -16,7 +16,7 @@ const stamp = (iso) => (iso ? FB.fmtEt(Date.parse(iso), { month: "short", day: "
 const SITE = { dk: "DraftKings", fd: "FanDuel" };
 const KINDS = [["tournament", "Tournament (top-heavy prizes)"], ["double_up", "Double-up"], ["fifty_fifty", "50/50"], ["h2h", "Head-to-head"], ["winner_take_all", "Winner takes all"]];
 const TYPE = { aggressive: ["Aggressive", "secondary"], balanced: ["Balanced", "primary"], ceiling: ["Highest ceiling", "warning"], script: ["Built for a script", "info"] };
-export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, mode: "auto", goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, oneRb: true, noDstQb: false, applied: {}, scriptGame: null, script: "spread", result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, ctype: "all", csort: "fit", roomOnly: false };   // kept while you move between tabs
+export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, mode: "auto", goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, oneRb: true, noDstQb: false, qCut: true, applied: {}, scriptGame: null, script: "spread", result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, ctype: "all", csort: "fit", roomOnly: false };   // kept while you move between tabs
 const tick = () => new Promise((r) => setTimeout(r, 0));
 // entry fee ranges for the contest finder: [label, lowest fee, highest fee] (null = no limit)
 const FEES = [["Any fee", null, null], ["$5 or less", null, 5], ["$6 to $25", 5.01, 25], ["$26 to $100", 25.01, 100], ["$101 to $500", 100.01, 500], ["Over $500", 500.01, null]];
@@ -65,7 +65,7 @@ export function DfsView() {
   useEffect(() => { ensureDfs(); }, []);
   useEffect(() => { if (store.uid && store.db && !U.doc) loadDfsDoc("dfs").then((d) => { U.doc = d || { contests: {}, lineups: [] }; applyLearned(U.doc.learn && U.doc.learn.applied); re(); }); }, [store.uid, store.db]);
   const proj = store.dfsProj, dk = store.dfsDk, results = store.dfsResults, slate = U.slate, contest = U.contest, rl = rulesFor(slate, contest);
-  const pool = useMemo(() => (slate ? DFS.buildPool(slate, proj || { players: {}, dst: {}, k: {}, model: {} }, { source: U.src, uploaded: U.upl }) : null), [slate, proj, U.upl, U.src]);
+  const pool = useMemo(() => (slate ? DFS.buildPool(slate, proj || { players: {}, dst: {}, k: {}, model: {} }, { source: U.src, uploaded: U.upl, injuries: { questionable: U.qCut } }) : null), [slate, proj, U.upl, U.src, U.qCut]);
   const setSlate = (s) => { U.slate = s; U.marks = {}; U.result = null; if (U.applied.scriptSet && s && s.players.length) { if ((DFS.rules(s.key) || {}).single) U.mode = "script"; else if (U.mode === "script") U.mode = "auto"; } U.contest = s && s.players.length ? newContest(s, DFS.rules(s.key)) : null; setErr(null); re(); };
   const doc = U.doc || { contests: {}, lineups: [] };
   const persist = async (next) => { U.doc = next; re(); return saveDfsDoc("dfs", next); };
@@ -204,6 +204,7 @@ function SlateStep({ proj, dk, slate, pool, rl, setSlate, re }) {
           {proj && slate.games.length > 0 && inProj < slate.games.length ? ` Only ${inProj} of this slate's ${slate.games.length} games are in the app's Week ${proj.week} projections: check the slate is this week's.` : ""}</Est>
         {games.length > 0 && <Typography variant="body2">{games.map((g) => `${g.key} ${g.startMs ? FB.fmtEt(g.startMs, {}) : ""}`).join(" · ")}</Typography>}
         {(pool.warnings || []).map((w, i) => <Alert key={i} severity="warning" sx={{ borderRadius: 2 }} data-testid="dfs-qb-warning">{w}</Alert>)}
+        <InjuryLine pool={pool} re={re} />
         <RulesBox rl={rl} slate={slate} re={re} />
       </>}
     </Sec>
@@ -211,6 +212,19 @@ function SlateStep({ proj, dk, slate, pool, rl, setSlate, re }) {
 }
 const model_name = (proj) => (proj.model && proj.model.name) || "app model";
 
+/* Which week's injury report the statuses are from, and what was done with it. Only a report for the slate's own
+   week removes or discounts anyone (research log, run 10); last week's is shown as last week's. */
+export function InjuryLine({ pool, re }) {
+  const j = pool.injuries, st = pool.stats; if (!j || j.week == null) return null;
+  const outs = pool.players.filter((p) => p.outBy === "report"), qs = pool.players.filter((p) => p.q && p.fullProj != null), names = (a) => a.slice(0, 6).map((p) => p.name).join(", ") + (a.length > 6 ? ` and ${a.length - 6} more` : "");
+  if (!j.fresh) return (<Typography variant="body2" data-testid="dfs-inj-line"><b>Injury report on hand: Week {j.week}, not this week's.</b> Week {j.slateWeek}'s report is not in yet, so nobody is removed or discounted on it.{st.stale ? ` ${st.stale} player${st.stale > 1 ? "s" : ""} on this slate carr${st.stale > 1 ? "y" : "ies"} a Week ${j.week} status, shown with that week in the player list.` : ""} Game statuses for Sunday's teams are published on Friday afternoon.</Typography>);
+  return (<Box sx={{ display: "grid", gap: 0.5 }} data-testid="dfs-inj-line">
+    <Typography variant="body2"><b>Injury report: Week {j.week} (this week's).</b> {outs.length ? `Left out as Out or Doubtful: ${names(outs)}.` : "Nobody on this slate is listed Out or Doubtful on it so far."}{qs.length || pool.players.some((p) => p.q) ? "" : " Nobody with a projection is listed Questionable."}</Typography>
+    {pool.players.some((p) => p.q && { RB: 1, WR: 1, TE: 1 }[p.pos] && p.src !== "your file") && <>
+      <FormControlLabel control={<Switch checked={U.qCut} onChange={(e) => { U.qCut = e.target.checked; U.result = null; re(); }} slotProps={{ input: { "data-testid": "dfs-qcut" } }} />} label={`Count Questionable running backs, receivers and tight ends at ${Math.round(100 * j.cut)}%`} />
+      <Est>{U.qCut ? `Counted at ${Math.round(100 * j.cut)}%: ${names(qs)}. ` : ""}In 2021–2026, Questionable players at these positions played 77% of the time and scored 69% of what an unflagged player with the same average did. Switch it off when you know he plays.</Est></>}
+  </Box>);
+}
 function RulesBox({ rl, slate, re }) {
   const [open, setOpen] = useState(slate.key === "fd:single");
   const setOver = (o) => { U.over[slate.key] = { ...(U.over[slate.key] || {}), ...o }; U.result = null; re(); };
@@ -263,7 +277,7 @@ function PoolStep({ pool, rl, re }) {
                 <Typography variant="body2" color="text.secondary">{p.proj === null ? `No projection: ${p.why || "unknown"}` : `Proj ${f1(p.proj)} (${p.src})${U.src === "app" && p.up != null ? ` · your file ${f1(p.up)}` : ""}${U.src === "upload" && p.app != null ? ` · app ${f1(p.app)}` : ""} · floor ${f1(p.floor)} · ceiling ${f1(p.ceil)}${p.own != null ? ` · own ${pc(p.own)}` : ""}`}
                   {p.usage && (p.usage.proj_tgt != null || p.usage.proj_car != null) ? ` · ${p.pos === "QB" ? `${f1(p.usage.proj_att)} pass att` : `${f1(p.usage.proj_car)} car, ${f1(p.usage.proj_tgt)} tgt`}${p.usage.snap != null ? `, ${pc(p.usage.snap)} snaps` : ""}` : ""}</Typography>
                 <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap", mt: 0.25 }}>
-                  {p.value && <Chip size="small" color="success" label="Value" />}{p.status && <Chip size="small" color={p.out ? "error" : "warning"} label={p.status} />}{p.flags.slice(0, 3).map((f) => <Chip key={f} size="small" variant="outlined" label={f} />)}
+                  {p.value && <Chip size="small" color="success" label="Value" />}{p.status && <Chip size="small" color={p.out ? "error" : "warning"} label={p.status} />}{p.outBy === "report" && <Chip size="small" color="error" label={p.inj} />}{p.flags.slice(0, 3).map((f) => <Chip key={f} size="small" variant="outlined" label={f} />)}
                 </Stack>
               </Box>
               <Stack direction="row" sx={{ gap: 0.5 }}>
@@ -384,7 +398,7 @@ function LineupCard({ lu, i, rl, children }) {
       <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", "& td, & th": { py: 0.5, pr: 1, textAlign: "left", verticalAlign: "top", fontSize: 14 }, "& th": { color: "text.secondary", fontWeight: 500 } }}>
         <thead><tr><th scope="col">Spot</th><th scope="col">Player and game</th><th scope="col" style={{ textAlign: "right" }}>Salary</th><th scope="col" style={{ textAlign: "right" }}>Proj</th><th scope="col" style={{ textAlign: "right" }}>Ceil</th></tr></thead>
         <tbody>{lu.slots.map((x, k) => { const p = x.player, m = x.captain ? lu.capPtsMult : 1; return (
-          <tr key={k}><td>{x.slot}</td><td><b>{p.name}</b>{p.value ? " ★" : ""}{p.out ? ` (${p.status})` : p.status === "Q" ? " (Q)" : ""}
+          <tr key={k}><td>{x.slot}</td><td><b>{p.name}</b>{p.value ? " ★" : ""}{p.out ? ` (${p.outBy === "report" ? p.inj : p.status})` : p.status === "Q" ? " (Q)" : ""}
             <span style={{ display: "block", opacity: 0.75, fontSize: 13 }}>{p.pos} {p.team}{p.opp ? ` v ${p.opp}` : ""}{p.startMs ? ` · ${FB.fmtEt(p.startMs, {})}` : ""}</span></td>
             <td style={{ textAlign: "right" }}>{money(x.captain ? (p.cptSalary || p.salary * (lu.capSalMult || 1)) : p.salary)}</td><td style={{ textAlign: "right" }}>{f1(m * p.proj)}</td><td style={{ textAlign: "right" }}>{f1(p.ceil == null ? null : m * p.ceil)}</td></tr>); })}</tbody>
       </Box>

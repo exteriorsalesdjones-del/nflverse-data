@@ -157,8 +157,16 @@
      Joins the slate's players to the app's projections (dfs.json) by name, team and position, then to an uploaded
      projections file when one is given. Nothing is invented: a player with no projection has proj === null and is
      left out of generated lineups (he can still be locked in by hand). */
-  function buildPool(slate, proj, opts) { opts = opts || {}; var site = slate.site, siteName = site === "dk" ? "DraftKings" : "FanDuel", model = (proj && proj.model) || {}, dist = (model.dist || {})[site] || {}, cv = (model.dist || {}).yard_cv || model.yard_cv || {};
-    var byKey = {}, byName = {}, dstBy = {}, kBy = {}, upId = {}, upName = {}, src = opts.source || "app", pool = [], stats = { matched: 0, noProjection: 0, ambiguous: 0, uploaded: 0, uploadUnmatched: 0 }, usedUp = {};
+  /* The injury report (measured on 2021-2026, research log run 10): of usable backs, receivers and tight ends listed
+     Out or Doubtful on the week's own report 0.3% played; Questionable ones played 77% of the time and scored 0.69 of
+     what an unflagged player with the same average did (checked on 2025-2026: error down 15.6%). Both rules apply
+     only when the report on hand is for the slate's own week: a status from last week's report is shown with its
+     week and changes nothing (41% of players listed Out the week before played the next game). Questionable
+     quarterbacks played 53% of the time (85 cases): flagged, no number. */
+  var INJ = { questionable: 0.7, positions: { RB: 1, WR: 1, TE: 1 } };
+  function buildPool(slate, proj, opts) { opts = opts || {}; var injWeek = proj && proj.inj_week !== undefined ? proj.inj_week : null, injFresh = injWeek !== null && proj.week !== undefined && +injWeek === +proj.week, qOn = !(opts.injuries && opts.injuries.questionable === false);
+    var site = slate.site, siteName = site === "dk" ? "DraftKings" : "FanDuel", model = (proj && proj.model) || {}, dist = (model.dist || {})[site] || {}, cv = (model.dist || {}).yard_cv || model.yard_cv || {};
+    var byKey = {}, byName = {}, dstBy = {}, kBy = {}, upId = {}, upName = {}, src = opts.source || "app", pool = [], stats = { matched: 0, noProjection: 0, ambiguous: 0, uploaded: 0, uploadUnmatched: 0, reportOut: 0, questionable: 0, stale: 0 }, usedUp = {};
     Object.keys((proj && proj.players) || {}).forEach(function (id) { var p = proj.players[id], k = normName(p.n) + "|" + normTeam(p.t); byKey[k] = byKey[k] === undefined ? id : null; (byName[normName(p.n)] = byName[normName(p.n)] || []).push(id); });
     Object.keys((proj && proj.dst) || {}).forEach(function (t) { dstBy[normTeam(t)] = proj.dst[t]; });
     Object.keys((proj && proj.k) || {}).forEach(function (id) { var k = proj.k[id]; kBy[normName(k.n)] = k; });
@@ -171,29 +179,41 @@
         if (!id && ids.length === 1 && (proj.players[ids[0]].p === sp.pos)) id = ids[0];
         if (id === null && ids.length > 1) { e.why = "two players share this name"; stats.ambiguous++; }
         if (id) { a = proj.players[id]; e.gsis = id; e.comp = a.c; e.app = points(a.c, site, cv, opts.scoring); e.usage = Object.assign({}, a.u, { proj_tgt: a.opp && a.opp.tgt, proj_car: a.opp && a.opp.car, proj_att: a.opp && a.opp.att, vac: a.vac });
-          if (a.inj) e.flags.push("injury report: " + a.inj); if (a.thin) e.flags.push("thin history"); if (a.new_team) e.flags.push("new team"); if (a.role === "up") e.flags.push("role growing"); if (a.role === "down") e.flags.push("role shrinking");
+          if (a.inj) { var ist = String(a.inj).toLowerCase(), gone = /^(out|doubt)/.test(ist); e.inj = a.inj;
+            if (ist === "inactive") e.flags.push("inactive on the latest roster list");
+            else if (injWeek === null) e.flags.push("injury report: " + a.inj);                       // an older data file: the report's week was not recorded
+            else if (!injFresh) { e.injStale = true; stats.stale++; e.flags.push("listed " + a.inj + " in Week " + injWeek + "; no report yet for Week " + proj.week); }
+            else if (gone) { e.out = true; e.outBy = "report"; stats.reportOut++; e.flags.push(a.inj + " on this week's injury report: left out"); }
+            else if (ist === "questionable") e.q = true;
+            else e.flags.push("injury report: " + a.inj); }
+          if (a.thin) e.flags.push("thin history"); if (a.new_team) e.flags.push("new team"); if (a.role === "up") e.flags.push("role growing"); if (a.role === "down") e.flags.push("role shrinking");
           if (a.t && normTeam(a.t) !== sp.team) e.flags.push("the app has him on " + a.t); }
         else if (!e.why) { var np = ((proj && proj.no_projection) || []).filter(function (x) { return normName(x.n) === normName(sp.name); })[0]; e.why = np ? np.why : "not in the app's player data"; } }
       ui = sp.id in upId ? upId[sp.id] : (sp.cptId && sp.cptId in upId ? upId[sp.cptId] : (normName(sp.name) + "|" + sp.team) in upName ? upName[normName(sp.name) + "|" + sp.team] : upName[normName(sp.name)]);
       u = ui === undefined ? null : opts.uploaded.rows[ui]; if (u) { usedUp[ui] = 1; e.up = u.proj; if (u.own !== null && u.own !== undefined) e.own = u.own > 1 ? u.own / 100 : u.own; }
       var mean = (src === "upload" && u && u.proj !== null) ? u.proj : e.app; e.src = mean === null || mean === undefined ? null : (src === "upload" && u && u.proj !== null ? "your file" : "app");
+      if (e.q) { if (!INJ.positions[sp.pos]) e.flags.unshift("Questionable this week (questionable quarterbacks played about half the time; no number applied)");
+        else if (e.src !== "app" || mean === null || mean === undefined) e.flags.unshift("Questionable this week" + (e.src === "your file" ? " (your file's number is used as it is)" : ""));
+        else if (!qOn) e.flags.unshift("Questionable this week (not discounted: the switch is off)");
+        else { e.fullProj = Math.max(mean, 0); mean = mean * INJ.questionable; e.qCut = INJ.questionable; stats.questionable++; e.flags.unshift("Questionable this week: counted at " + Math.round(100 * INJ.questionable) + "% (" + fmt1(e.fullProj) + " before)"); } }
       if (mean !== null && mean !== undefined && isFinite(mean)) { e.proj = Math.max(mean, 0); var tab = dist[sp.pos]; if (tab) { e.curve = outcomeCurve(tab, Math.max(e.proj, 0.01)); e.floor = e.curve[3]; e.ceil = e.curve[9]; }
         if (e.src === "your file" && u.floor !== null && u.ceil !== null) { e.floor = u.floor; e.ceil = u.ceil; e.fcSrc = "your file"; } stats.matched++; if (e.src === "your file") stats.uploaded++; }
       else stats.noProjection++;
-      if (/^(O|OUT|IR|D|DOUBTFUL|NA|PUP|SUSP)$/.test(e.status)) e.out = true; if (e.status === "Q" || e.status === "QUESTIONABLE") e.flags.push("questionable");
+      if (/^(O|OUT|IR|D|DOUBTFUL|NA|PUP|SUSP)$/.test(e.status)) { e.out = true; e.outBy = e.outBy || "site"; } if (e.status === "Q" || e.status === "QUESTIONABLE") e.flags.push("questionable");
       pool.push(e); });
     stats.uploadUnmatched = ((opts.uploaded && opts.uploaded.rows) || []).filter(function (r, i) { return !usedUp[i] && (r.proj || r.own); }).length;
     pool.siteName = siteName; var qbWarn = checkQuarterbacks(pool, stats);
     markValue(pool);
-    return { players: pool, stats: stats, hasOwnership: pool.some(function (p) { return p.own !== null; }), site: site, warnings: qbWarn }; }
+    return { players: pool, stats: stats, hasOwnership: pool.some(function (p) { return p.own !== null; }), site: site, warnings: qbWarn,
+      injuries: { week: injWeek, slateWeek: proj && proj.week !== undefined ? proj.week : null, fresh: injFresh, cut: INJ.questionable, on: qOn } }; }
   /* The site's salaries are the freshest word on who starts at quarterback. On each team: the dearest quarterback who
-     is not out is the site's starter. An app projection (which assumes its man starts) on a clearly cheaper teammate is
-     withdrawn, and a site starter the app has no projection for is called out. Projections from your own file are left alone. */
+     is not out is the site's starter. An app projection (which assumes its man starts) on any cheaper teammate is
+     withdrawn (until Dec 3 2026 only when the starter cost 12% more: Seattle's 10% gap in Week 12 slipped through), and a site starter the app has no projection for is called out. Projections from your own file are left alone. */
   function checkQuarterbacks(pool, stats) { var byTeam = {}, warn = [];
     pool.forEach(function (p) { if (p.pos === "QB") (byTeam[p.team] = byTeam[p.team] || []).push(p); });
     Object.keys(byTeam).forEach(function (t) { var qs = byTeam[t].filter(function (p) { return !p.out; }).sort(function (a, b) { return b.salary - a.salary; }), top = qs[0]; if (!top) return;
       byTeam[t].forEach(function (p) { if (p === top || p.proj === null || p.src !== "app" || p.out) return;
-        if (top.salary >= p.salary * 1.12) { p.proj = null; p.floor = null; p.ceil = null; p.curve = null; p.src = null; p.app = null; p.value = false; p.why = "backup: " + (pool.siteName || "the site") + " prices " + top.name + " as " + t + "'s starter";
+        if (top.salary > p.salary) { p.proj = null; p.floor = null; p.ceil = null; p.curve = null; p.src = null; p.app = null; p.value = false; p.why = "backup: " + (pool.siteName || "the site") + " prices " + top.name + " as " + t + "'s starter";
           stats.matched--; stats.noProjection++; warn.push(t + ": the app's data had " + p.name + " as the starting quarterback, but the salaries say " + top.name + " starts. " + p.name + "'s projection was withdrawn."); } });
       if (top.proj === null && qs.length > 1 || (top.proj === null && byTeam[t].some(function (p) { return p.out; }))) warn.push(t + ": no projection for " + top.name + ", the quarterback the salaries say starts (" + (top.why || "not in the app's data") + "). Upload a projection for him or leave " + t + "'s quarterback out."); });
     return warn; }
@@ -751,7 +771,7 @@
      the lineup was built, a player who left the slate, or a salary that changed. */
   function alerts(saved, poolObj) { var byId = {}, out = []; poolObj.players.forEach(function (p) { byId[p.id] = p; });
     saved.slots.forEach(function (x) { var p = byId[x.id]; if (!p) { out.push({ level: "high", id: x.id, text: x.name + " is no longer in this slate's player list." }); return; }
-      if (p.out) out.push({ level: "high", id: p.id, text: p.name + " is listed " + p.status + "." });
+      if (p.out) out.push({ level: "high", id: p.id, text: p.outBy === "report" ? p.name + " is " + p.inj + " on this week's injury report." : p.name + " is listed " + p.status + "." });
       else if ((p.status || "") !== (x.status || "") && p.status) out.push({ level: p.status === "Q" ? "medium" : "high", id: p.id, text: p.name + " is now listed " + p.status + (x.status ? " (was " + x.status + ")" : "") + "." });
       else if (p.status === "Q") out.push({ level: "low", id: p.id, text: p.name + " is questionable." });
       if (p.salary !== x.salary && !x.captain) out.push({ level: "medium", id: p.id, text: p.name + "'s salary changed from $" + x.salary + " to $" + p.salary + "." });
@@ -927,7 +947,7 @@
 
   var api = { RULES: RULES, SCORING: SCORING, PROBS: PROBS, rules: rules, normName: normName, normTeam: normTeam, points: points, pOver: pOver, outcomeCurve: outcomeCurve, atProb: atProb, parseCsv: parseCsv, parseGame: parseGame,
     readSalaryFile: readSalaryFile, readEntriesFile: readEntriesFile, readProjectionFile: readProjectionFile, cellId: cellId, buildPool: buildPool, simulate: simulate, solve: solve, toSlots: toSlots, validateLineup: validateLineup,
-    payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, autoSetups: autoSetups, autoBuild: autoBuild, SCRIPT_LIFT: SCRIPT_LIFT, SCRIPT_LINE: SCRIPT_LINE, SCRIPT_IDS: SCRIPT_IDS, scriptRoles: scriptRoles, scriptSide: scriptSide, scriptLabel: scriptLabel, scriptOdds: scriptOdds, applyScripts: applyScripts, scriptBuild: scriptBuild, topSlice: topSlice, LEARN: LEARN, archiveGames: archiveGames, archiveSlate: archiveSlate, archiveList: archiveList, learnWeeks: learnWeeks, realScore: realScore, realizedScript: realizedScript, bestShowdown: bestShowdown, replaySlate: replaySlate, weeklyCheck: weeklyCheck, learnVerdict: learnVerdict, learnSummary: learnSummary, winnerCompare: winnerCompare, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
+    payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, autoSetups: autoSetups, autoBuild: autoBuild, SCRIPT_LIFT: SCRIPT_LIFT, SCRIPT_LINE: SCRIPT_LINE, SCRIPT_IDS: SCRIPT_IDS, scriptRoles: scriptRoles, scriptSide: scriptSide, scriptLabel: scriptLabel, scriptOdds: scriptOdds, applyScripts: applyScripts, scriptBuild: scriptBuild, topSlice: topSlice, INJ: INJ, LEARN: LEARN, archiveGames: archiveGames, archiveSlate: archiveSlate, archiveList: archiveList, learnWeeks: learnWeeks, realScore: realScore, realizedScript: realizedScript, bestShowdown: bestShowdown, replaySlate: replaySlate, weeklyCheck: weeklyCheck, learnVerdict: learnVerdict, learnSummary: learnSummary, winnerCompare: winnerCompare, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
     lateSwap: lateSwap, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, gradeLineup: gradeLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
   if (typeof module !== "undefined") module.exports = api; else root.DFS = api;
 })(this);

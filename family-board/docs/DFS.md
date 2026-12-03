@@ -89,6 +89,32 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
   the other team's quarterback* is off unless you switch it on (it cost 1.4 real points in 431 past lineups).
   Players you lock are never dropped for either rule.
 
+## Learning from results, injuries and quarterbacks (added Dec 3 2026)
+
+**Learning from results** (bottom of the DFS tab; `LEARN`, `weeklyCheck`, `learnVerdict`, `winnerCompare` in
+`artifact/dfs.js`).
+- *The weekly check* is run by the person, in the page: it loads `data/dfs_archive.json`, rebuilds three alternative
+  single-game settings on every finished single-game slate of the week (four seeds each) and scores every lineup
+  with the real points. The week's numbers are stored in the person's private document (`data/users/<id>/dfs`,
+  under `learn.weeks`).
+- *The rule:* a change is proposed only with six weeks on record, five of the last six better on average, and the
+  90% range of those weeks pooled above zero (at least eight slates). Tested on 2021-2026: it took up a real
+  3-point improvement at 90% of weeks and never took up the two settings that hurt; a 1-point edge is mostly too
+  small for it to see. The app never applies a proposal itself. Applying sets that person's default on single-game
+  slates (`learn.applied`) and can be undone.
+- *Recorded winners* are a yardstick: the entered lineup is checked against the slate's rules and compared with the
+  best possible lineup (`bestShowdown`, an exact search) and the usual five. Nothing is ever set from a winner.
+
+**Injury report.** `data/dfs.json` carries `inj_week`, the week of the injury report its statuses come from. Only
+when that is the slate's own week does the page act: Out and Doubtful players leave the pool (`outBy: "report"`),
+Questionable running backs, receivers and tight ends count at 70% (`INJ.questionable`; switch on the slate step;
+never applied to numbers from an uploaded file or to quarterbacks). A status from last week's report is shown with
+its week and changes nothing. A file without `inj_week` behaves as before.
+
+**Quarterbacks.** The page withdraws an app projection from any quarterback with a dearer teammate on the salary
+file (equal prices name no starter). `qb_starter_source` in `data/dfs.json` says "DraftKings salaries" only when
+DraftKings' starter is the one projected; otherwise it says why he was passed over.
+
 ## Contest finder (added Dec 2 2026)
 - **Filters:** entry fee range (preset chips: $5 or less, $6 to $25, $26 to $100, $101 to $500, over $500, or your own
   from/to), type (cash games = double-ups, 50/50s, head-to-heads; tournaments = the rest), and "takes all my lineups"

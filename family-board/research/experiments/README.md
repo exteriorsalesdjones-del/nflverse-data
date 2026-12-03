@@ -38,3 +38,13 @@ Run 12 (Dec 3, build day):
   single-game rules, on the archived real single-game slates, scored with real DraftKings points. Uses the app's
   engine unchanged. Input: the app's `data/dfs_archive.json`.
 
+Run 13 (Dec 3, build day, part 2):
+- `learning_check_app.js` + `.log`, `learning_week12_app.json`: the weekly check exactly as the app runs it
+  (`D.weeklyCheck`) on the archive, with its timing; the Week 12 record it produced.
+- `injury_rules_week12.js` + `.log`: what the injury rules as built would have done with the Week 12 statuses, against
+  what those players scored.
+- `browser_learn_check.js`, `browser_injury_check.js`: the phone-width browser checks for the two new parts. They
+  answer the page's requests from a folder on disk (env `ROOT`, with the built page at `dfs1/index.html` and data in
+  `dfs1/data`; `dfs2`/`dfs3` are copies whose `dfs.json` has `inj_week` set to this week / last week) and replace the
+  database with an in-memory stand-in.
+
