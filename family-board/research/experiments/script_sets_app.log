@@ -1,0 +1,21 @@
+NYG @ IND 34-30 (shootout) best possible 137.8 | old default: best 106.8, avg 95.3 | default: best 107.7, avg 91.3 | with defense rule: best 100.9, avg 92.3 | script set: best 115.3, avg 90.9 | lineup for what happened 89.3
+NYJ @ MIA 23-12 (away) best possible 99.7 | old default: best 76.9, avg 64.6 | default: best 80.7, avg 66.7 | with defense rule: best 79.7, avg 67.7 | script set: best 76, avg 69.5 | lineup for what happened 72.2
+ATL @ MIN 14-28 (home) best possible 118.2 | old default: best 99.8, avg 81.4 | default: best 99.8, avg 80.1 | with defense rule: best 99.8, avg 81.4 | script set: best 94.4, avg 86.9 | lineup for what happened 89.8
+NO @ CIN 9-19 (home) best possible 98.8 | old default: best 77.7, avg 65.6 | default: best 82.4, avg 67.9 | with defense rule: best 78.2, avg 67.4 | script set: best 68.2, avg 60.3 | lineup for what happened 54.3
+BAL @ HOU 23-26 (close) best possible 126.7 | old default: best 107.5, avg 96.8 | default: best 108.6, avg 96.2 | with defense rule: best 107.5, avg 95.7 | script set: best 105.9, avg 94.8
+TEN @ JAX 20-37 (home) best possible 126.1 | old default: best 109.3, avg 95.1 | default: best 109.3, avg 95.8 | with defense rule: best 106.2, avg 94.9 | script set: best 96.9, avg 86.4 | lineup for what happened 80.6
+LV @ CLE 16-13 (low) best possible 101.6 | old default: best 82.7, avg 74 | default: best 83.3, avg 75.4 | with defense rule: best 81.9, avg 75 | script set: best 85.8, avg 79 | lineup for what happened 75.4
+CAR @ TB 38-20 (away) best possible 179.5 | old default: best 146.3, avg 129.3 | default: best 144.5, avg 125.6 | with defense rule: best 143.5, avg 124.5 | script set: best 147.8, avg 134.6 | lineup for what happened 147.8
+NE @ LAC 35-10 (away) best possible 142 | old default: best 130.1, avg 107.7 | default: best 130.6, avg 110.5 | with defense rule: best 129, avg 111.3 | script set: best 135.3, avg 115 | lineup for what happened 129.1
+WAS @ ARI 27-17 (away) best possible 99.9 | old default: best 69.9, avg 59.4 | default: best 74.3, avg 61.7 | with defense rule: best 73.5, avg 61.4 | script set: best 70.7, avg 65 | lineup for what happened 67.3
+SEA @ SF 17-20 (low) best possible 118.4 | old default: best 90.2, avg 78.4 | default: best 88, avg 76.3 | with defense rule: best 88, avg 76.3 | script set: best 98.3, avg 80.6 | lineup for what happened 83.8
+
+11 graded single-game slates, 4 seeds each (per-slate averages; ± is a 90% range over slates)
+old default: best of five 99.7, average lineup 86.1, a lineup near-best 55%
+default: best of five 100.8, average lineup 86.2, a lineup near-best 64%
+with defense rule: best of five 98.9, average lineup 86.2, a lineup near-best 57%
+script set: best of five 99.5, average lineup 87.6, a lineup near-best 59%
+one back per team (default minus old default): best of five +1.08 ± 1.15, average lineup +0.01 ± 1.23; old-default lineups with two backs from one team: 29 of 220
+defense rule on top (minus default): best of five -1.90 ± 1.01, average lineup +0.03 ± 0.41; old-default lineups with a quarterback captain and the other defense: 7
+script set minus default: best of five -1.33 ± 3.87, average lineup +1.40 ± 2.82; script set's best was higher on 5 of 11 slates
+games that ended in a named script: 10; the lineup built for it 89 against the default set's average lineup 85.1 and best 100

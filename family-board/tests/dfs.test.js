@@ -404,3 +404,100 @@ test("the builder decides: setups that suit the contest, judged on shared fresh 
   assert.deepStrictEqual(res.lineups.map((l) => l.type), a.picked.plan.map((t) => t), "the lineups are the kept setup's");
   assert.strictEqual(res.fieldLineups, undefined, "the assumed field is not kept on the result");
 });
+
+const twoBacks = (l) => { const c = {}; l.slots.forEach((x) => { if (x.player.pos === "RB") c[x.player.team] = (c[x.player.team] || 0) + 1; }); return Object.values(c).some((v) => v > 1); };
+const defVsQbCaptain = (l) => l.slots[0].player.pos === "QB" && l.slots.some((x) => x.player.pos === "DST" && x.player.team !== l.slots[0].player.team);
+
+test("single-game rules: one running back per team unless switched off; the defense rule only when asked; locks win; the assumed field ignores both", async () => {
+  const rl = D.rules("dk:showdown"), pool = poolOf(sd), Pl = pool.players.filter((p) => p.proj !== null && !p.out); Pl.forEach((p, i) => { p._v = i; });
+  const rbs = Pl.filter((p) => p.pos === "RB"), team = Object.keys(rbs.reduce((m, p) => { m[p.team] = (m[p.team] || 0) + 1; return m; }, {})).find((t) => rbs.filter((p) => p.team === t).length >= 2);
+  assert.ok(team, "the fixture has a team with two projected running backs");
+  const [a, b] = rbs.filter((p) => p.team === team).sort((x, y) => x.salary - y.salary), val = Float64Array.from(Pl.map((p) => (p === a || p === b ? 60 : p.proj)));
+  const free = D.mkLineup(D.solve(Pl, val, rl, {}), rl), ruled = D.mkLineup(D.solve(Pl, val, rl, { sg: { oneRb: true } }), rl);
+  assert.ok(twoBacks(free), "without the rule the two most valuable backs of one team are both used");
+  assert.ok(!twoBacks(ruled) && D.validateLineup(ruled, rl).length === 0, "with the rule only one of them is, and the lineup is still legal");
+  const both = D.mkLineup(D.solve(Pl, val, rl, { sg: { oneRb: true }, locked: [a, b] }), rl);
+  assert.ok(both.slots.some((x) => x.player === a) && both.slots.some((x) => x.player === b), "locked players are never dropped for the rule");
+  // a quarterback worth the captain spot and the other team's defense worth a spot
+  const qb = Pl.filter((p) => p.pos === "QB").sort((x, y) => y.proj - x.proj)[0], dst = Pl.find((p) => p.pos === "DST" && p.team !== qb.team), v2 = Float64Array.from(Pl.map((p) => (p === qb ? 80 : p === dst ? 40 : p.proj)));
+  assert.ok(defVsQbCaptain(D.mkLineup(D.solve(Pl, v2, rl, {}), rl)), "without the rule the pairing is used when the values say so");
+  const nd = D.mkLineup(D.solve(Pl, v2, rl, { sg: { noDstVsQb: true } }), rl);
+  assert.ok(!defVsQbCaptain(nd) && D.validateLineup(nd, rl).length === 0, "with the rule it is not");
+  // the builder: the one-back rule is the default for single games, the defense rule is not
+  const plan = ["aggressive", "aggressive", "aggressive", "balanced", "balanced"], base = { rules: rl, contest: { kind: "tournament", field: 10000 }, plan, sims: 400, genSims: 300, reportSims: 400, candidates: 120, debugField: true };
+  const def = await D.generate(poolOf(sd), M, base);
+  assert.deepStrictEqual(def.single, { oneRb: true, noDstVsQb: false }); assert.strictEqual(def.lineups.length, 5);
+  assert.ok(def.lineups.every((l) => !twoBacks(l)), "no built lineup has two backs from one team");
+  assert.ok(def.fieldLineups.some(twoBacks), "the assumed field (other people's lineups) is not held to your rule");
+  const off = await D.generate(poolOf(sd), M, { ...base, single: { oneRb: false } }); assert.deepStrictEqual(off.single, { oneRb: false, noDstVsQb: false });
+  const strict = await D.generate(poolOf(sd), M, { ...base, single: { oneRb: true, noDstVsQb: true } }); assert.ok(strict.lineups.every((l) => !twoBacks(l) && !defVsQbCaptain(l)));
+  const lk = await D.generate(poolOf(sd), M, { ...base, locks: [a.id, b.id] });
+  assert.ok(lk.lineups.every(twoBacks) && lk.warnings.some((w) => /one-back-per-team rule is not applied/.test(w)), "two locked backs from one team are kept, and the page is told");
+  assert.strictEqual((await D.generate(poolOf(main), M, { rules: D.rules("dk:classic"), plan: ["aggressive"], sims: 300, genSims: 200, reportSims: 300, candidates: 60 })).single, null, "multi-game slates have no such rule");
+});
+
+test("game scripts: the lifts are the measured ones; roles by projection rank; a scripted copy of the pool leaves the original alone", () => {
+  const meas = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "research", "game_scripts_results.json"), "utf8"));
+  ["controls", "controlled", "shootout", "low"].forEach((k) => assert.deepStrictEqual(D.SCRIPT_LIFT[k], meas.lift[k], "lift table for " + k + " equals research/game_scripts_results.json"));
+  assert.deepStrictEqual(D.SCRIPT_LINE.fav7, [meas.line["favoured by 7+"].controls, meas.line["favoured by 7+"].controlled]);
+  assert.deepStrictEqual(D.SCRIPT_LINE.fav3, [meas.line["favoured by 3 to 6.5"].controls, meas.line["favoured by 3 to 6.5"].controlled]);
+  assert.deepStrictEqual(D.SCRIPT_LINE.even, [meas.line["within 2.5 either way"].controls, meas.line["within 2.5 either way"].controlled]);
+  assert.deepStrictEqual([D.SCRIPT_LINE.total48, D.SCRIPT_LINE.totalMid, D.SCRIPT_LINE.totalLow], ["total 48+", "total 42.5 to 47.5", "total under 42.5"].map((k) => [meas.line[k].shootout, meas.line[k].low]));
+  // the line: home favoured by 6.5 with a low total
+  const o = D.scriptOdds({ away: "LV", home: "CLE", total: 41.5, implied: { LV: 17.5, CLE: 24 } });
+  assert.deepStrictEqual(o, { home: 0.315, away: 0.1, shootout: 0.121, low: 0.251 }); assert.strictEqual(D.scriptOdds({ away: "LV", home: "CLE" }), null, "no line, no ranking");
+  assert.deepStrictEqual(D.scriptOdds({ away: "A", home: "B", total: 50, implied: { A: 29, B: 21 } }), { home: 0.059, away: 0.499, shootout: 0.307, low: 0.115 });
+  assert.strictEqual(D.scriptSide("home", "CLE", "LV@CLE"), "controls"); assert.strictEqual(D.scriptSide("home", "LV", "LV@CLE"), "controlled"); assert.strictEqual(D.scriptSide("away", "LV", "LV@CLE"), "controls"); assert.strictEqual(D.scriptSide("shootout", "LV", "LV@CLE"), "shootout");
+  assert.strictEqual(D.scriptLabel("away", "LV@CLE"), "LV controls"); assert.strictEqual(D.scriptLabel("low", "LV@CLE", true), "LV @ CLE: low-scoring");
+  const pool = poolOf(sd), before = JSON.stringify(pool.players.map((p) => [p.id, p.proj, p.floor, p.ceil])), role = D.scriptRoles(pool.players), g = pool.players[0].game, home = g.split("@")[1];
+  const wr = pool.players.filter((p) => p.pos === "WR" && p.team === home && p.proj !== null).sort((x, y) => y.proj - x.proj);
+  assert.deepStrictEqual(wr.slice(0, 4).map((p) => role[p.id]), ["WR1", "WR2", "WR3", "WR3"].slice(0, Math.min(4, wr.length)), "receivers ranked by projection; the fourth takes the third's lift");
+  const sp = D.applyScripts(pool, M, { [g]: "home" }), by = Object.fromEntries(sp.players.map((p) => [p.id, p]));
+  assert.strictEqual(JSON.stringify(pool.players.map((p) => [p.id, p.proj, p.floor, p.ceil])), before, "the pool handed in is unchanged");
+  pool.players.filter((p) => p.proj !== null).forEach((p) => { const f = D.SCRIPT_LIFT[p.team === home ? "controls" : "controlled"][role[p.id]]; const q = by[p.id];
+    assert.ok(Math.abs(q.proj - p.proj * f) < 1e-9 && q.lift === f && q.baseProj === p.proj, p.name + " is multiplied by his role's lift");
+    if (p.proj > 1 && f !== 1) assert.ok(f > 1 ? q.ceil > p.ceil && q.floor >= p.floor : q.ceil < p.ceil && q.floor <= p.floor, p.name + ": floor and ceiling move with the projection"); });
+  const hd = pool.players.find((p) => p.pos === "DST" && p.team === home), ad = pool.players.find((p) => p.pos === "DST" && p.team !== home);
+  assert.ok(by[hd.id].proj > hd.proj * 1.6 && by[ad.id].proj < ad.proj * 0.34, "the defense of the team in control gains most; the other loses most");
+  // a game that is not scripted is untouched
+  const mp = poolOf(main), g1 = mp.players[0].game, ms = D.applyScripts(mp, M, { [g1]: "shootout" });
+  ms.players.forEach((q, i) => { const p = mp.players[i]; if (p.game !== g1) assert.ok(q.proj === p.proj && q.lift === 1); });
+  assert.ok(ms.players.some((q) => q.game === g1 && q.lift > 1.2));
+});
+
+test("script sets: one labeled lineup per script after the builder's own best, measured the ordinary way; one script for every lineup; saved with its label", async () => {
+  const rl = D.rules("dk:showdown"), pool = poolOf(sd), g = pool.players[0].game, [away, home] = g.split("@"), base = { rules: rl, contest: { kind: "tournament", field: 10000 }, sims: 400, genSims: 300, reportSims: 500, candidates: 120 };
+  assert.match((await D.scriptBuild(pool, M, base, 5, {})).error, /Pick a script/);
+  const odds = { [g]: D.scriptOdds({ away, home, total: 41.5, implied: { [away]: 17.5, [home]: 24 } }) }, res = await D.scriptBuild(pool, M, base, 5, { spread: g, odds });
+  assert.strictEqual(res.error, undefined); assert.strictEqual(res.lineups.length, 5); assert.strictEqual(new Set(res.lineups.map((l) => l.key)).size, 5, "five different lineups");
+  assert.strictEqual(res.lineups[0].script, null); assert.strictEqual(res.lineups[0].type, "aggressive");
+  assert.deepStrictEqual(res.script.order, ["home", "low", "shootout", "away"], "most likely script first, by the line");
+  assert.deepStrictEqual(res.lineups.slice(1).map((l) => l.script[0].label), [home + " controls", "low-scoring", "shootout", away + " controls"]);
+  const byId = Object.fromEntries(pool.players.map((p) => [p.id, p]));
+  res.lineups.forEach((l, i) => { assert.deepStrictEqual(D.validateLineup(l, rl, byId), [], "lineup " + (i + 1) + " is legal"); assert.ok(!twoBacks(l), "the one-back rule holds in script lineups too");
+    l.slots.forEach((x) => assert.strictEqual(x.player, byId[x.player.id], "lineups hold the slate's own players, not the scripted copies"));
+    const plain = l.slots.reduce((s, x) => s + (x.captain ? 1.5 : 1) * x.player.proj, 0); assert.ok(Math.abs(l.proj - plain) < 1e-6, "the projection shown is the ordinary one");
+    assert.ok(l.sim && l.sim.p15 <= l.sim.p50 && l.sim.p50 <= l.sim.p85 && l.floor === l.sim.p15 && l.ceil === l.sim.p85); });
+  res.lineups.slice(1).forEach((l) => { assert.strictEqual(l.type, "script"); const sp = D.applyScripts(pool, M, { [g]: l.script[0].id }), q = Object.fromEntries(sp.players.map((p) => [p.id, p]));
+    const adj = l.slots.reduce((s, x) => s + (x.captain ? 1.5 : 1) * q[x.player.id].proj, 0); assert.ok(Math.abs(l.scriptProj - adj) < 1e-6, "scriptProj is the projection with that script's lifts"); });
+  const sh = res.lineups.find((l) => l.script && l.script[0].id === "shootout"), lo = res.lineups.find((l) => l.script && l.script[0].id === "low");
+  assert.ok(sh.scriptProj > sh.proj && lo.scriptProj < lo.proj, "a shootout lifts the lineup built for it; a low-scoring game lowers even its own lineup");
+  assert.ok(res.set.anyTop >= Math.max(...res.lineups.map((l) => l.sim.top1)) - 1e-9 && res.report.vecs.length === 5 && res.reference.sim, "set-level numbers and the contest ranking data are there");
+  assert.match(res.fieldNote, /ordinary projections \(no script\)/);
+  // three lineups: the builder's best and the two most likely scripts; no line: the fixed order
+  const three = await D.scriptBuild(poolOf(sd), M, base, 3, { spread: g, odds }); assert.deepStrictEqual(three.lineups.map((l) => (l.script ? l.script[0].id : null)), [null, "home", "low"]);
+  const noLine = await D.scriptBuild(poolOf(sd), M, base, 3, { spread: g }); assert.deepStrictEqual(noLine.lineups.map((l) => (l.script ? l.script[0].id : null)), [null, "home", "away"]);
+  // one script for every lineup
+  const fx = await D.scriptBuild(poolOf(sd), M, base, 3, { scripts: { [g]: "away" } });
+  assert.strictEqual(fx.lineups.length, 3); assert.ok(fx.lineups.every((l) => l.script[0].label === away + " controls" && l.type === "aggressive" && l.scriptProj !== null));
+  // a locked captain and an excluded player are respected by every script lineup
+  const cap = pool.players.filter((p) => p.proj !== null && p.pos === "WR").sort((x, y) => y.proj - x.proj)[0], out = pool.players.filter((p) => p.proj !== null && p.pos === "QB").sort((x, y) => y.proj - x.proj)[0];
+  const lk = await D.scriptBuild(poolOf(sd), M, { ...base, cptLock: cap.id, exclude: { [out.id]: 1 } }, 5, { spread: g });
+  assert.ok(lk.lineups.length >= 3 && lk.lineups.every((l) => l.slots[0].player.id === cap.id && !l.slots.some((x) => x.player.id === out.id)));
+  // saved and read back with its label
+  const packed = D.pack(res.lineups[1]); assert.strictEqual(packed.script, home + " controls"); assert.ok(Math.abs(packed.scriptProj - res.lineups[1].scriptProj) < 1e-9);
+  const back = D.unpack(packed, pool, rl); assert.strictEqual(back.script, home + " controls"); assert.strictEqual(D.pack(back).script, home + " controls"); assert.strictEqual(D.pack(res.lineups[0]).script, null);
+  // a multi-game slate: one game's scripts, labeled with the game
+  const mp = poolOf(main), g1 = mp.players[0].game, cl = await D.scriptBuild(mp, M, { rules: D.rules("dk:classic"), contest: { kind: "tournament", field: 10000 }, sims: 300, genSims: 200, reportSims: 300, candidates: 60 }, 3, { spread: g1 });
+  assert.strictEqual(cl.lineups.length, 3); assert.ok(cl.lineups[1].script[0].label.startsWith(g1.replace("@", " @ ") + ": ")); cl.lineups.forEach((l) => assert.deepStrictEqual(D.validateLineup(l, D.rules("dk:classic")), []));
+});
