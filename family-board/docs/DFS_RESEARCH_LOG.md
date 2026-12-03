@@ -16,8 +16,8 @@ Rules for every run
 ## Owner's priority items (added Mon Nov 30 2026, 11 PM ET; worked before the rest of the agenda)
 | # | Topic | Status |
 |---|---|---|
-| A | Game-script builds: the owner picks a script for a game (home controls, away controls, shootout, low-scoring) and a set of 3 to 5 lineups spreads across scripts, each lineup labeled with its script | **decided (runs 6 and 7): adopt.** On 1,538 past games a set spread over the scripts had the better best lineup by 3.4 points; build Thursday |
-| B | Showdown rules: no defense with the opposing quarterback as captain; no two running backs from the same team; captain chosen by ceiling within the script | **decided (run 7):** one back per team passes (adopt); the defense rule and the ceiling captain did not pass (not defaults; the defense rule can be an off-by-default switch) |
+| A | Game-script builds: the owner picks a script for a game (home controls, away controls, shootout, low-scoring) and a set of 3 to 5 lineups spreads across scripts, each lineup labeled with its script | **decided (runs 6 and 7): adopt.** On 1,538 past games a set spread over the scripts had the better best lineup by 3.4 points. **Built Dec 3 (run 12), local, awaits "push and publish"** |
+| B | Showdown rules: no defense with the opposing quarterback as captain; no two running backs from the same team; captain chosen by ceiling within the script | **decided (run 7):** one back per team passes (adopt); the defense rule and the ceiling captain did not pass (not defaults; the defense rule can be an off-by-default switch). **Built Dec 3 (run 12), local, awaits "push and publish"** |
 | C | Learning loop: the owner records each contest's winning lineup; each week the app compares it with its own builds; settings change only when several weeks agree | **decided (run 8): adopt, with a tested rule.** A setting is proposed for change only after it was better in 5 of the last 6 weeks on every archived slate and the pooled range is above zero. Winners are the yardstick, not the trigger. Build Thursday |
 
 Each idea is tested before it is adopted; what passes is implemented on Thursday as planned.
@@ -53,7 +53,7 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | 13 | Late swap strategy and the FLEX spot | |
 | 14 | Contest selection: rake, field size, payout shape, bankroll for a small player | built Dec 2 by the owner's other chat (contest finder on the DFS tab: fee bands, house cut, payout shape); not researched or tested in these runs |
 | 15 | Outcome curves: are our floors/ceilings right for stacks (lineup level), not just players | done Dec 2 (run 11): the simulated ceiling of a stack's combined score holds on real games (15.2-15.5% above it, target 15%). The highest-projected players' curves are about 9% too wide, so a lineup's total swings 26.6 points in the simulation against 24.7 in real weeks |
-| 16 | Thursday: implement the queued changes that passed their tests | |
+| 16 | Thursday: implement the queued changes that passed their tests | in progress. Run 12 (morning): owner's items A and B built with tests. Still to build: item C and the rest of the queue |
 | 17 | Friday: re-test everything, freeze, prepare the publish list | |
 | 18 | Saturday: final summary: what improved, what did not, what awaits "push and publish" | |
 
@@ -84,10 +84,10 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | Multi-game slates, sets of five: replace the rule "no player in all five lineups" with "two lineups' simulated scores correlate at most 0.65" (the fixed numbers stay as options) | Run 5: on 4 Week 12 slates x 2 plans, "at least one lineup in the top slice" rose in 8 of 8 cells (+0.5 to +1.4 points on about 14-24%). Run 9, Week 13 (new slates and projections): ahead in 4 of 4 cells but by less (+0.05 to +0.44), clearly in 1; cash coverage level on average over the 12 cells (+0.1, from -1.1 to +0.8). With 2 to 4 lineups it did nothing on large slates and lost on small ones (-1.08 ± 0.24 on a 3-game slate), because the app has no exposure rule to replace there. Simulated slates and the assumed field only; real Week 12 points showed no difference either way | **adopt for sets of five on multi-game slates only, build Thursday (#16).** A small gain (about half a point of chance), not shown on real results. Sets of 2 to 4: no change |
 | Single-game slates: the same correlation cap | Run 5: worse on 2 of 4 games (top slice -2.3 to -2.7 points, cash coverage -7 to -10), level on the other 2: lineups from one game move together by nature | **dropped** for single games |
 | Remove the limits altogether | Run 5: top slice up a little, cash coverage down about 1 to 2.5 points everywhere | **dropped** as a default (still available by raising both limits) |
-| Game-script builds (owner's item A): pick a script per game; lineups built from projections multiplied by the measured lift for each role under that script; each lineup labeled | Run 6: lifts are large and stable (2021-2026, and 2026 alone). On 11 real single games a set spread over four scripts had the higher best lineup in 8, by 1 point on average: not separable from chance | **adopt, build Thursday (#16)**: run 7's larger test passed. Captain inside a script lineup by script-adjusted projection (ceiling was no better). Re-test with the app's own builder on real slates after building |
+| Game-script builds (owner's item A): pick a script per game; lineups built from projections multiplied by the measured lift for each role under that script; each lineup labeled | Run 6: lifts are large and stable (2021-2026, and 2026 alone). On 11 real single games a set spread over four scripts had the higher best lineup in 8, by 1 point on average: not separable from chance | **adopt, build Thursday (#16)**: run 7's larger test passed. Captain inside a script lineup by script-adjusted projection (ceiling was no better). **Built Dec 3 (run 12), local.** Re-test with the app's own builder on Week 12's 11 real single games: the script five's best lineup scored 99.5 against 100.8 for the usual five (-1.3 ± 3.9), level within noise. Offered as the owner's choice; not claimed as better than the usual build |
 | Exact search for the best single-game lineup | Run 6: the app's solver missed the true highest-projection lineup in 4 of 11 slates (by 0.5 to 0.9 points) and the true best in hindsight in 2 of 11 | test speed on a phone, then build Thursday (#16) |
-| Single-game slates: at most one running back per team (owner's item B) | Run 7, 979 lineups with two backs from one team: the one-back version scored +1.15 ± 0.40 real points and reached 80% of the best possible 23.3% of the time against 20.7% | **adopt, build Thursday (#16)**: on by default for single games, can be switched off |
-| Single-game slates: no defense beside the opposing quarterback at captain (owner's item B) | Run 7, 431 such lineups: without that defense -1.4 ± 0.58 real points, near-best 18.3% against 20.4% | **not a default.** Build Thursday as a switch that is off unless the owner turns it on |
+| Single-game slates: at most one running back per team (owner's item B) | Run 7, 979 lineups with two backs from one team: the one-back version scored +1.15 ± 0.40 real points and reached 80% of the best possible 23.3% of the time against 20.7% | **built Dec 3 (run 12), local:** on by default for single games, with a switch. With the app's builder on 11 real slates: best of five +1.08 ± 1.15 |
+| Single-game slates: no defense beside the opposing quarterback at captain (owner's item B) | Run 7, 431 such lineups: without that defense -1.4 ± 0.58 real points, near-best 18.3% against 20.4% | **not a default. Built Dec 3 (run 12), local,** as a switch that is off unless the owner turns it on. With the app's builder on 11 real slates it cost 1.90 ± 1.01 points on the best of five |
 | Single-game slates: captain chosen by ceiling instead of projection (owner's item B) | Run 7, 1,538 games: lineup -1.31 ± 0.28 real points, near-best 25.9% against 27.5% (the ceiling captain is the game's top scorer a little more often, 23% against 20%) | **dropped** |
 | Learning loop (owner's item C): record winning lineups; weekly replay of the settings on every archived slate; propose a change only when 5 of the last 6 weeks agree and the pooled range is above zero; the owner applies it | Run 8, replayed over 102 past weeks: that rule proposed the truly good big change 90% of the time and the two truly bad ones 0%. "3 of the last 4 weeks" proposed a bad one 17% of the time. Judging from one contest a week, or from what winners looked like, did not work | **adopt, build Thursday (#16)** |
 | One lineup (single entry): pick it by its chance of a top finish instead of by projection | Run 9, 6 slates: the tournament pick against the highest-projection lineup, chance of the top 1%: -0.29, +0.09, +0.07, +0.13, -0.11, -0.13 points (each ± about 0.14); the "balanced" pick -0.18 on average | **no change.** For one lineup the highest projection is as good as anything the builder finds. Not claimed as a gain |
@@ -1085,3 +1085,68 @@ tournament lineups, 8 seeds; change in the set's average projection against "bui
 - Items 6, 8 and 15 are closed. Left on the agenda: 7 (assumed field), 10 and 11 (Showdown extras, defenses and
   kickers), 13 (late swap). From Thursday the runs build what is queued, the owner's items first; those four topics
   are taken only if time remains, and are otherwise listed as not done in Saturday's summary.
+
+---
+
+## Run 12 — Thu Dec 3 2026, 7:45 AM ET — build day, part 1: game-script builds (item A) and the single-game rules (item B)
+No new topic and no web research: this run builds what passed its tests. The live app was checked first: still the
+version published last night, so there was nothing from the owner's other chat to bring in.
+
+**Built (local only; nothing pushed or published).**
+- **Single-game rules** (`artifact/dfs.js`, the single-game solver and the builder). *At most one running back from
+  each team* is on for single-game slates unless switched off. *No defense when the captain is the other team's
+  quarterback* is a switch that is off unless turned on. Locked players are never dropped for either rule (two locked
+  backs from one team stay, with a warning). The assumed field of other people's lineups is not held to them. Both
+  switches are on the DFS tab for single-game slates, each with its measured number, and apply in all three build modes.
+- **Game scripts** (a third choice under "How to build", beside "Builder decides" and "I'll set goal and risk").
+  The owner picks how a game goes: home team controls, away team controls, shootout, low-scoring, or *spread the
+  lineups across the scripts* (the default). Projections in that game are multiplied by run 6's measured lift for each
+  role, and floors and ceilings follow.
+  - Spread: lineup 1 is the builder's best with no script; each other lineup is the highest-projected lineup if one
+    script happens, labeled with it. With fewer than five lineups the most likely scripts come first, ranked by how
+    often each happened in past games with a similar line (run 6's table; fixed order when the app has no line).
+  - One script: every lineup is built for it by the usual builder and labeled.
+  - Every floor, ceiling and finish rate is measured the ordinary way, on fresh simulated slates from the unadjusted
+    projections against one assumed field, so script lineups and ordinary ones can be compared. Each script lineup also
+    shows what it projects if its script happens. The label is kept when a lineup is saved.
+  - The page shows the lift table, how often each script happened with a line like this game's, and what was and
+    was not tested. On slates with several games the owner picks the game; spreading there is marked untested.
+
+**Re-test with the app's own builder on real slates** (`research/experiments/script_sets_app.js`; Week 12's 11
+graded single-game slates, real DraftKings salaries and points, 4 seeds; ± is a 90% range over slates).
+
+| Set of five | Best lineup | Average lineup | A lineup within 80% of the best possible |
+|---|---|---|---|
+| Before today (3 aggressive + 2 balanced, no rule) | 99.7 | 86.1 | 55% |
+| Today's default (one back per team) | 100.8 | 86.2 | 64% |
+| With the defense rule as well | 98.9 | 86.2 | 57% |
+| Script set (builder's best + one per script) | 99.5 | 87.6 | 59% |
+
+- One back per team: best of five +1.08 ± 1.15, average lineup level. Same direction and size as run 7's test on
+  979 lineups (+1.15 ± 0.40); eleven slates alone cannot separate it from zero. 29 of 220 lineups built the old way
+  had two backs from one team.
+- The defense rule: best of five -1.90 ± 1.01. Agrees with run 7 (it does not pass); it stays off by default.
+- Script set against today's default: best of five -1.33 ± 3.87, average lineup +1.40 ± 2.82; its best was the
+  higher on 5 of 11 slates. Level within noise. In the 10 games that ended in a named script, the lineup built for
+  that script averaged 89.0 against 85.1 for an average default lineup (run 6: 91.2 against 85.0).
+- Carolina at Tampa Bay (the owner's test case): the script set's best was the lineup built for "Carolina controls",
+  147.8 points; the default five's best averaged 144.5; the best possible was 179.5.
+
+**What this means.** Run 7's larger test showed a script set beating five lineups built around the five best
+captains. Against this app's own five, which already vary, eleven real slates show no difference at the top. So the
+script build is offered as the owner's tool for a game he has a view on, labeled as such, and the page says the two
+were level. It is not described as better than the usual build.
+
+**Tests.** JavaScript suites 86 of 86 (3 new: the rules in the solver and the builder, the lift table equal to the
+research file, script sets and their labels). Python suites all pass (bets 23, blend switch 13, DFS refresh 35,
+live feed 19, live touchdowns 24, odds feed 64, grading). In a browser at phone size: 16 new checks on the script mode
+and the switches, and the 25 existing DFS checks, all pass. Feed requests: none.
+
+**Limits.** One week of real single-game slates. The script lineup is the solver's best for the adjusted
+projections, and the solver is a quick search, not an exact one (run 6); the exact search is still in the queue.
+Script choice on multi-game slates is untested.
+
+**Decision.** Items A and B are built and wait for "push and publish". Next: item C (the learning loop), then the
+injury and quarterback items from run 10, the correlation cap for sets of five, the exact single-game search, the two
+simulation accuracy fixes from run 11 and the measured stack numbers on the page.
+

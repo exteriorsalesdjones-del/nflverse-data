@@ -32,3 +32,9 @@ player's role comes from his rank on the team (WR1, WR2, WR, TE1, TE) when `mode
 report can be drawn from `settings.judgeModel`. `dfs_both.js`: the same, plus in `outcomeCurve()` beyond the last
 range the quantiles above the median become `median * r + (q - median) * r ** tab.k`, with `r` the projection over
 the last range's mean (`tab.k` 0.5 in the trial, 1 = today's rule).
+
+Run 12 (Dec 3, build day):
+- `script_sets_app.js` + `.log`: the game-script set as the app now builds it (`D.scriptBuild`) and the two
+  single-game rules, on the archived real single-game slates, scored with real DraftKings points. Uses the app's
+  engine unchanged. Input: the app's `data/dfs_archive.json`.
+

@@ -71,6 +71,24 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
 - **Value play** = cheaper than most at the position AND a real projected role AND a ceiling that is high for the
   price. A low salary alone never qualifies.
 
+## Game scripts and the single-game rules (added Dec 3 2026)
+- **Game scripts** is a third choice under "How to build". You say how a game goes: the home team controls it
+  (wins by 10 or more), the away team controls it, a shootout (closer than 10, 51+ points), a low-scoring game
+  (closer than 10, 37 or fewer), or *spread the lineups across the scripts*. Projections in that game are multiplied
+  by the lift measured for each role under that script (every regular-season game 2021-2026; the table is on the
+  page). With "spread", lineup 1 is the builder's best with no script and each other lineup is the highest-projected
+  lineup if one script happens; every lineup is labeled with its script and the label is kept when you save it.
+- Floors, ceilings and finish rates of script lineups are measured like every other lineup's, on simulated slates
+  from the unadjusted projections. "If that happens" is the lineup's projection with the script's lifts applied.
+- What was tested: on 1,538 past games as single-game slates (stand-in salaries) the best of five script lineups
+  beat the best of five lineups built around the five best captains by 3.4 points. Against this builder's usual five
+  on Week 12's 11 real single-game slates the two were level. Nobody knows the script beforehand; this is a tool for
+  a game you have a view on. On slates with several games, spreading across scripts is untested.
+- **Single-game rules.** *At most one running back from each team* is on unless you switch it off (979 past lineups
+  with two backs from one team: the one-back version scored 1.2 more real points). *No defense when the captain is
+  the other team's quarterback* is off unless you switch it on (it cost 1.4 real points in 431 past lineups).
+  Players you lock are never dropped for either rule.
+
 ## Contest finder (added Dec 2 2026)
 - **Filters:** entry fee range (preset chips: $5 or less, $6 to $25, $26 to $100, $101 to $500, over $500, or your own
   from/to), type (cash games = double-ups, 50/50s, head-to-heads; tournaments = the rest), and "takes all my lineups"
