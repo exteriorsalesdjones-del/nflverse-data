@@ -185,4 +185,7 @@ FanDuel roster slots are also read from your uploaded template header, and the e
   Earlier in the day it only refreshes prices.
 - The Tuesday/Friday full refresh does the same (task updated Nov 29, first run with it Tue Dec 1), so a new week's
   projections and DraftKings slates appear on Tuesday morning.
+- Since Dec 3 2026 that refresh also runs on Saturday at 8:40 AM ET (the owner's decision), so Friday afternoon's
+  game statuses (Out, Doubtful, Questionable) reach the app before Sunday morning. It uses no extra price-feed
+  requests: the price step only contacts the feed when a kickoff slot is due.
 The cloud environment allows `www.draftkings.com` and `api.draftkings.com` (approved Nov 29).
