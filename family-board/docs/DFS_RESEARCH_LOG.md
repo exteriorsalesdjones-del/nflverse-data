@@ -54,7 +54,7 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | 14 | Contest selection: rake, field size, payout shape, bankroll for a small player | built Dec 2 by the owner's other chat (contest finder on the DFS tab: fee bands, house cut, payout shape); not researched or tested in these runs |
 | 15 | Outcome curves: are our floors/ceilings right for stacks (lineup level), not just players | done Dec 2 (run 11): the simulated ceiling of a stack's combined score holds on real games (15.2-15.5% above it, target 15%). The highest-projected players' curves are about 9% too wide, so a lineup's total swings 26.6 points in the simulation against 24.7 in real weeks |
 | 16 | Thursday: implement the queued changes that passed their tests | in progress. Run 12: items A and B. Run 13: item C, the injury-report rules, the stricter quarterback rule and the truthful source label. Run 14: the measured stack numbers, the missed-games flag, the score rule for sets of five (as a choice, not the default: see run 14) and DraftKings' season average in the archive. **Not built before the freeze:** the two simulation accuracy fixes, the exact single-game search for builds, the standings reader (reasons in run 14) |
-| 17 | Friday: re-test everything, freeze, prepare the publish list | |
+| 17 | Friday: re-test everything, freeze, prepare the publish list | done Dec 4 (run 15): the live page had been replaced by another session's build, so the frozen build is the merge of both; every suite re-run on it; the publish list is in run 15. Later Friday runs only re-check that the live page has not changed again |
 | 18 | Saturday: final summary: what improved, what did not, what awaits "push and publish" | |
 
 ## Changes queue
@@ -1300,3 +1300,95 @@ file that lacks the field).
 
 **Decision.** Committed locally; waits for "push and publish". Friday: re-test on Friday's data and freeze; list
 exactly what would be published.
+
+## Run 15 — Fri Dec 4 2026, 7:45 AM ET — re-test and freeze; another session's page found on the live app, and merged
+
+**Nothing new was researched or built.** No feed requests, nothing pushed or published.
+
+**What the live check found.** The page published as Version 193 (this session, Dec 3) is no longer the live page.
+Another session published a newer one overnight (live page 1,103,663 bytes; five of its published source files
+differ from GitHub: `artifact/dfs.js`, `ui/src/dfs.jsx`, `ui/src/store.js`, `tests/dfs.test.js`, `docs/DFS.md`). It
+adds two features:
+
+- **Build around players you pick**: name the players to put in every lineup and the ones to leave out; the builder
+  fills the rest.
+- **Check my own lineups**: type or paste lineups, read them from an entries file, or from a photo or screenshot
+  (Claude transcribes the names; the page's `sample` permission now includes images); each lineup is scored like the
+  builder's.
+
+That work exists only in the published files; it was never pushed to GitHub. Run 14's commit was built on the last
+pushed commit and so did not contain it. **Publishing run 14 as it stood would have removed both features from the
+app.** So the build that is frozen today is a merge of the two.
+
+**The merge.** A three-way merge of each of the five files: base = the last pushed commit (`ae4df23`, the sources
+of Version 193), theirs = the files published with the live page, mine = run 14 (`3439188`). `ui/src/store.js` is
+taken as published (this session had not changed it). `docs/DFS.md` merged without conflict. One conflict in each of
+the other three, all of the "both sides added at the same place" kind: the export list in `artifact/dfs.js`, the
+page-state line in `ui/src/dfs.jsx`, the appended tests in `tests/dfs.test.js`; both sides were kept in each.
+
+- **One rule at the seam.** The score rule for sets of five (run 14, a choice, off by default) was tested only on
+  builds without locked players. With "build around", a locked player is in all five lineups. So the rule is **not
+  offered and not applied when any player is locked in** (engine and page; unit test and browser check). Not a new
+  finding: it keeps the rule inside what was tested.
+- **One sentence.** When a set was built around players, the line that reports the fixed limits adds "the players
+  you put in every lineup aside", since a locked player is in more lineups than the limit named.
+- **Are the published sources really the live page's sources?** Building them here gives a page of 1,102,506 bytes
+  against the live 1,103,117 (without the wrapper). Not byte-identical. All 919 runs of prose text and every test id
+  are identical, and the React version is the same; the differences are in minified library code, which points to
+  slightly different library versions where the other session builds. That is an inference, not something checked
+  further.
+
+**Re-tests on the merged build** (page 1,108,323 bytes).
+
+| Suite | Result |
+|---|---|
+| Engine and page unit tests (`tests/dfs.test.js` 47, `tests/lib.test.js` 52) | 99 of 99 (run 14's and the other session's, plus the lock assertions) |
+| Refresh tests (`tests/test_dfs.py`) | 43 of 43 |
+| Bets 23, blend switch 13, grading, live feed 19, live touchdowns 24, odds feed 64 | all pass |
+| Browser, phone width: run 14's check | 16 of 16 |
+| Browser: injuries 12, learning 25, game scripts 16, DFS regressions 25 | all pass |
+| Browser: the other session's two features after the merge (`browser_run15_merge_check.js`) | 8 of 8 |
+| Browser: this morning's live Week 13 files (`browser_run15_week13_check.js`) | 10 of 10 |
+
+- **Week 13 as published at 12:08 AM ET today:** 19 DraftKings slates for Sunday and Monday (6 multi-game, 13 single
+  games), 281 projected players, the injury report is Week 13's. Nobody carries a game status yet (Out, Doubtful,
+  Questionable): those come with Friday's report, which the 8:40 AM ET refresh reads. The page says so ("Nobody on
+  this slate is listed Out or Doubtful on it so far"). Default builds of five work on the Main slate and on a single
+  game (DAL @ SEA), no page errors, no sideways scroll. The six season files that are not about DFS were the Week 12
+  test copies in this check.
+- No "back from missed games" line shows on the live data, as expected: the refresh code that writes the field is
+  not pushed.
+
+**Frozen. Exactly what a "push and publish" would do** (nothing below happens without it).
+
+1. **Push** the branch `claude/nfl-nerd-repo-j74hx3` to GitHub: run 14's commit and today's. This puts the other
+   session's two features into GitHub for the first time (as part of the merged files).
+2. **Publish** to the app:
+   - the merged page;
+   - 8 source files that differ from the live ones: `artifact/dfs.js`, `ui/src/dfs.jsx`, `tests/dfs.test.js`,
+     `tests/test_dfs.py`, `refresh/dfs.py`, `docs/DFS.md`, `docs/DFS_RESEARCH_LOG.md`,
+     `research/experiments/README.md`;
+   - 6 new files under `research/experiments/`: `corr_rule_port_check.js` and `.log`, `missed_games_week13.log`,
+     `browser_run14_check.js`, `browser_run15_merge_check.js`, `browser_run15_week13_check.js`.
+   - **Not touched:** every data file (21), the other 162 source files, the database and its 11 rules, the page's
+     permissions (carried forward as they are, including the image reading the other session added), picks,
+     parlays, lines, logins, scheduled tasks.
+3. **Before publishing, check the live page again.** If the page or any of the eight files has changed since this
+   morning (another publish by the other session), merge again first. A data refresh changes only data files and
+   needs no merge.
+
+**What the owner would see after it.** From runs 12 to 14: game-script builds, the single-game rules, the learning
+loop, the injury and quarterback rules, the stack numbers, the score-rule switch. The "back from missed games" flag
+and the season average in the archive start with the first full refresh after the push. Both of the other session's
+features stay.
+
+**What stays open.**
+- How the two sessions should work together. Today's merge was only possible because the other session publishes its
+  source files. If it publishes again before a push, the merge has to be repeated; if this session publishes without
+  looking, its work is lost. One of them pushing to GitHub, or one of them owning the DFS page, would end that.
+- Whether the owner entered a DraftKings contest in Week 12 (a standings file would give the first real check).
+- Queued for after the weekend, unbuilt: the two simulation accuracy fixes, the exact single-game search for
+  one-off builds, the standings reader, more weeks for the score rule.
+
+**Decision.** Frozen as today's local commit; waits for "push and publish". The 1:42 PM run checks that Friday's
+refresh brought the game statuses and that the live page is unchanged.

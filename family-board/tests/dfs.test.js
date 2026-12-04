@@ -406,6 +406,22 @@ test("the builder decides: setups that suit the contest, judged on shared fresh 
   assert.strictEqual(res.fieldLineups, undefined, "the assumed field is not kept on the result");
 });
 
+test("build around players: the builder decides the setup with the players you pick in every lineup and the ones you leave out in none", async () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), contest = { kind: "tournament", fee: 20, field: 50000, prizes: 850000 };
+  const P = pool.players.filter((p) => p.proj !== null && !p.out).sort((a, b) => b.proj - a.proj);
+  const qb = P.find((p) => p.pos === "QB"), wr = P.find((p) => p.pos === "WR" && p.team === qb.team) || P.find((p) => p.pos === "WR"), out = P.find((p) => p.pos === "RB");
+  const res = await D.autoBuild(pool, M, { rules: rl, contest, locks: [qb.id, wr.id], exclude: { [out.id]: 1 }, genSims: 150, sims: 200, reportSims: 200, judgeSims: 300, candidates: 50, seed: 4 }, 3);
+  assert.ok(!res.error, res.error); assert.strictEqual(res.lineups.length, 3);
+  res.lineups.forEach((l) => { const ids = l.slots.map((x) => x.player.id);
+    assert.ok(ids.includes(qb.id) && ids.includes(wr.id), "each picked player is in every lineup");
+    assert.ok(!ids.includes(out.id), "a player left out is in none");
+    assert.ok(l.salary <= rl.cap, "the rest is filled within the cap"); });
+  assert.ok(res.auto && res.auto.tried.length >= 3, "the builder still tries setups for the contest");
+  const dear = P.filter((p) => p.pos !== "DST").sort((a, b) => b.salary - a.salary).slice(0, 7);
+  const bad = await D.autoBuild(pool, M, { rules: rl, contest, locks: dear.map((p) => p.id), genSims: 60, sims: 60, reportSims: 60, judgeSims: 60, candidates: 10, seed: 4 }, 2);
+  assert.ok(bad.error, "locks over the cap give a plain error, not a lineup");
+});
+
 const twoBacks = (l) => { const c = {}; l.slots.forEach((x) => { if (x.player.pos === "RB") c[x.player.team] = (c[x.player.team] || 0) + 1; }); return Object.values(c).some((v) => v > 1); };
 const defVsQbCaptain = (l) => l.slots[0].player.pos === "QB" && l.slots.some((x) => x.player.pos === "DST" && x.player.team !== l.slots[0].player.team);
 
@@ -631,6 +647,40 @@ test("injury report: this week's Out and Doubtful leave the pool whatever the sa
   const saved = { slots: [{ id: out.id, name: out.name, salary: out.salary, status: "" }] }, al = D.alerts(saved, fresh); assert.ok(al.some((a) => a.level === "high" && a.text === `${out.name} is Out on this week's injury report.`), JSON.stringify(al));
 });
 
+test("your own lineups: pasted text read into lineups, problems named, scored beside the builder's", async () => {
+  const pool = poolOf(sd), rl = D.rules("dk:showdown");
+  // name matching: site ID, full name, initial and last name, team as defense, ambiguous and unknown names
+  const deshaun = P(pool, "Deshaun Watson");
+  assert.strictEqual(D.findPlayer(`Deshaun Watson (${deshaun.cptId})`, pool.players).player, deshaun); assert.strictEqual(D.findPlayer(`Deshaun Watson (${deshaun.cptId})`, pool.players).cpt, true);
+  assert.strictEqual(D.findPlayer("A. Jeanty", pool.players).player.name, "Ashton Jeanty"); assert.strictEqual(D.findPlayer("Raiders DST", pool.players).player.pos, "DST"); assert.strictEqual(D.findPlayer("CLE", pool.players).player.name, "Browns");
+  assert.strictEqual(D.findPlayer("Bowers", pool.players).player.name, "Brock Bowers"); assert.ok(D.findPlayer("Nobody Here", pool.players).none);
+  const twins = [{ name: "Jaylen Smith", pos: "WR", team: "A" }, { name: "Jordan Smith", pos: "WR", team: "B" }]; assert.strictEqual(D.findPlayer("J. Smith", twins).many.length, 2);
+  const text = ["Entry ID,Contest Name,CPT,FLEX,FLEX,FLEX,FLEX,FLEX", "CPT Deshaun Watson, Bowers, A. Jeanty, Tre Tucker, Kansei Matsuzawa, Raiders DST", "",
+    "Brock Bowers (C)", "Quinshon Judkins", "Harold Fannin Jr.", "Tre Tucker", "Andre Szmyt", "Browns", "", "CPT Fernando Mendoza, Nobody Here, Tre Tucker", "", "CPT Mendoza, Bowers, Jeanty, Judkins, Watson, Browns"].join("\n");
+  const read = D.readLineups(text, pool, rl);
+  assert.strictEqual(read.lineups.length, 4); assert.strictEqual(read.skipped, 1, "the header line is skipped");
+  const [a, b, c, d] = read.lineups;
+  assert.ok(a.lu && a.lu.slots[0].player === deshaun && a.lu.slots[0].captain && a.lu.salary === 48600, JSON.stringify(a.problems)); assert.deepStrictEqual(a.noProj, ["Kansei Matsuzawa"]);
+  assert.ok(b.lu && b.lu.slots[0].player.name === "Brock Bowers", "the (C) marker makes the captain, across several lines");
+  assert.ok(!c.lu && c.problems.some((p) => /“Nobody Here” is not a player/.test(p)));
+  assert.ok(!d.lu && d.problems.some((p) => /salary|cap/i.test(p)), "a lineup over the cap is named: " + d.problems.join(" "));
+  // notes: a player with no projection, two backs from one team, the captain
+  const notes = D.lineupNotes(a.lu, rl, pool).map((n) => n.text).join(" | ");
+  assert.ok(/Kansei Matsuzawa has no projection in the app, so it counts as 0/.test(notes) && /Captain Deshaun Watson \(QB\)/.test(notes), notes);
+  // scored with the builder's machinery; players with no projection are put back afterwards; the builder's lineups are not changed
+  const built = await D.generate(pool, M, { rules: rl, contest: { kind: "tournament", field: 1000, fee: 5, maxPerUser: 20 }, sims: 300, seed: 5, plan: ["balanced", "aggressive"] });
+  const before = JSON.stringify(built.lineups.map((l) => l.sim));
+  const chk = await D.checkLineups(pool, M, [a.lu, b.lu], { rules: rl, contest: { kind: "tournament", field: 1000 }, compare: built.lineups, sims: 400 });
+  assert.ok(!chk.error, chk.error); assert.strictEqual(chk.lineups.length, 2); assert.strictEqual(chk.compare.length, 2);
+  chk.lineups.forEach((x) => { const s = x.lu.sim; assert.ok(s && s.p15 <= s.p50 && s.p50 <= s.p85 && s.cash >= 0 && s.cash <= 1); });
+  assert.ok(chk.best && chk.best.proj >= Math.max(a.lu.proj, b.lu.proj) - 1e-9, "the highest-projected lineup is at least as high as yours");
+  assert.ok(chk.set.anyCash >= Math.max(a.lu.sim.cash, b.lu.sim.cash) - 1e-9 && chk.compareSet.n === 2);
+  assert.strictEqual(chk.maxShared, D.overlap([a.lu, b.lu])[0][1]);
+  assert.strictEqual(P(pool, "Kansei Matsuzawa").proj, null, "the stand-in 0 is removed again");
+  assert.strictEqual(JSON.stringify(built.lineups.map((l) => l.sim)), before, "the builder's own numbers are left as they were");
+  assert.ok((await D.checkLineups(pool, M, [], { rules: rl })).error);
+});
+
 // ---- run 14 (Dec 3): the score rule for sets of five, the measured stack numbers, players back from missed games
 test("score rule: a choice, off by default, and offered only for five tournament lineups on a multi-game slate with at least three aggressive", () => {
   const cl = D.rules("dk:classic"), sh = D.rules("dk:showdown"), t = { kind: "tournament", field: 10000, fee: 5 }, A = (n, k) => Array.from({ length: n }, (_, i) => (i < k ? "aggressive" : "balanced")), on = { scoreRule: true };
@@ -644,6 +694,7 @@ test("score rule: a choice, off by default, and offered only for five tournament
   assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t), false, "off unless asked for"); assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t, {}), false); assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t, on), true); assert.strictEqual(D.scoreRuleOn(cl, A(5, 3), t, on), true);
   assert.strictEqual(D.scoreRuleOn(cl, A(4, 4), t, on), false); assert.strictEqual(D.scoreRuleOn(sh, A(5, 5), t, on), false); assert.strictEqual(D.scoreRuleOn(cl, A(5, 2), t, on), false);
   assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t, { scoreRule: true, maxShared: 6 }), false); assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t, { scoreRule: true, maxExposure: 4 }), false); assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t, { scoreRule: true, maxCorr: 0.5 }), false, "a number given by the caller is used as given");
+  assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t, { scoreRule: true, locks: ["1"] }), false, "not with players locked into every lineup"); assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t, { scoreRule: true, locks: [] }), true); assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t, { scoreRule: true, cptLock: "1" }), false);
 });
 
 test("score rule: when chosen, the set of five is built under it and equals the tested setting; the default, smaller sets and single games stay on the fixed limits", async () => {

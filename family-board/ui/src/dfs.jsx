@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Box, Button, Card, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, LinearProgress, MenuItem, Slider, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Alert, Autocomplete, Box, Button, Card, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, LinearProgress, MenuItem, Slider, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import DFS from "../../artifact/dfs.js";
-import { FB, useStore, state as S, toast, ensureDfs, ensureDfsArchive, loadDfsDoc, saveDfsDoc, saveTextFile, bump } from "./store.js";
+import { FB, useStore, state as S, toast, ensureDfs, ensureDfsArchive, loadDfsDoc, saveDfsDoc, saveTextFile, bump, readLineupShots } from "./store.js";
 import { Icon, P } from "./icons.jsx";
 
 /* DFS tab. Slates come from the sites' own files (DraftKings also from the hourly import); lineups are built in the
@@ -19,7 +19,7 @@ const TYPE = { aggressive: ["Aggressive", "secondary"], balanced: ["Balanced", "
 // what stacks did on real results (research log, run 11), from the numbers kept in the engine
 export const stackMeasured = () => { const m = DFS.STACK_MEASURED, p = (k) => (100 * m.top1[k]).toFixed(2) + "%";
   return `Measured on real results (${m.weeks} weeks, ${m.seasons}): lineups with the same projection that differ only in the stack reached the top 1% of comparable lineups this often: no stack ${p("none")}, quarterback + 1 ${p("1")}, quarterback + 2 ${p("2")}, + 1 and an opponent ${p("1b")}, + 2 and an opponent ${p("2b")}. That is a place among matched lineups, not in a real contest. Forcing a stack also costs projection (on four test slates ${m.cost["1"][0]} to ${m.cost["1"][1]} points for + 1 and ${m.cost["2"][0]} to ${m.cost["2"][1]} for + 2, about what the stack is worth), so the default lets the builder decide; it already pairs a quarterback with a teammate in most lineups.`; };
-export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, mode: "auto", goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, scoreRule: false, oneRb: true, noDstQb: false, qCut: true, applied: {}, scriptGame: null, script: "spread", result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, ctype: "all", csort: "fit", roomOnly: false };   // kept while you move between tabs
+export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, mode: "auto", goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, scoreRule: false, oneRb: true, noDstQb: false, qCut: true, applied: {}, scriptGame: null, script: "spread", result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, mineText: "", mine: null, ctype: "all", csort: "fit", roomOnly: false };   // kept while you move between tabs
 const tick = () => new Promise((r) => setTimeout(r, 0));
 // entry fee ranges for the contest finder: [label, lowest fee, highest fee] (null = no limit)
 const FEES = [["Any fee", null, null], ["$5 or less", null, 5], ["$6 to $25", 5.01, 25], ["$26 to $100", 25.01, 100], ["$101 to $500", 100.01, 500], ["Over $500", 500.01, null]];
@@ -82,7 +82,7 @@ export function DfsView() {
   if (proj === undefined) return <Box sx={{ p: 2, color: "text.secondary" }}>Loading DFS data…</Box>;
   const model = (proj && proj.model) || {}; const noProj = !proj || !Object.keys(proj.players || {}).length;
   const plan = Array.from({ length: U.n }, (_, i) => (U.goal === "ceiling" ? "ceiling" : i < Math.min(U.aggr, U.n) ? "aggressive" : "balanced"));
-  const ruleFits = DFS.scoreRuleFits(rl, plan, contest), ruleOn = ruleFits && U.scoreRule;   // five tournament lineups on a multi-game slate: the score rule can replace the two fixed limits (a choice, off by default)
+  const ruleFits = DFS.scoreRuleFits(rl, plan, contest) && !Object.values(U.marks).some((m) => m === "lock" || m === "cpt"), ruleOn = ruleFits && U.scoreRule;   // five tournament lineups on a multi-game slate with nobody locked in: the score rule can replace the two fixed limits (a choice, off by default)
   const myForContest = contest ? doc.lineups.filter((l) => l.cid === contest.id) : [];
   const room = contest ? DFS.entryRoom(contest, (+contest.have || 0), U.n) : null;
   // Picking an imported contest. From the ranking after a build, the lineups stay on screen (they are what was ranked).
@@ -101,7 +101,7 @@ export function DfsView() {
       // what the builder picked becomes the starting point if you switch to setting it yourself
       if (auto && res.auto) { const pk = res.auto.picked; U.risk = pk.risk; U.value = pk.value; U.stack = "none"; U.maxShared = null; U.maxExp = null;
         if (pk.plan.every((t) => t === "ceiling")) U.goal = "ceiling"; else { U.goal = "mix"; U.aggr = pk.plan.filter((t) => t === "aggressive").length; } }
-      if (res.error) { setErr(res.error + (res.warnings && res.warnings.length ? " " + res.warnings.join(" ") : "")); U.result = null; } else U.result = { ...res, at: new Date().toISOString(), rules: rl, slateKey: slate.key, contest: { ...contest } };
+      if (res.error) { setErr(res.error + (res.warnings && res.warnings.length ? " " + res.warnings.join(" ") : "")); U.result = null; } else U.result = { ...res, at: new Date().toISOString(), rules: rl, slateKey: slate.key, contest: { ...contest }, around: aroundNames(pool) };
     } catch (e) { setErr("The lineup builder stopped: " + ((e && e.message) || e)); }
     setBusy(null); re();
   }
@@ -163,6 +163,7 @@ export function DfsView() {
             <FormControlLabel control={<Switch checked={U.noDstQb} onChange={(e) => { U.noDstQb = e.target.checked; U.result = null; re(); }} slotProps={{ input: { "data-testid": "dfs-nodstqb" } }} />} label="No defense when the captain is the other team's quarterback" />
             <Est>Off unless you turn it on. In 431 past lineups this rule cost 1.4 real points on average, so the builder does not apply it by itself.</Est>
           </Box>}
+          <BuildAround pool={pool} rl={rl} re={re} />
           {room && room.message && <Alert severity={room.ok ? "info" : "error"} sx={{ borderRadius: 2 }} data-testid="dfs-room">{room.message}</Alert>}
           {pool.stats.matched < rl.slots.length && <Alert severity="error" sx={{ borderRadius: 2 }}>Only {pool.stats.matched} players in this slate have a projection. Upload a projections file or wait for the next data refresh.</Alert>}
           {err && <Alert severity="error" sx={{ borderRadius: 2 }} data-testid="dfs-error">{err}</Alert>}
@@ -171,6 +172,7 @@ export function DfsView() {
         </Sec>)}
 
       {U.result && rl && pool && <Results res={U.result} rl={U.result.rules} pool={pool} contest={contest} slate={slate} onSave={saveLineups} download={download} re={re} saved={new Set(myForContest.map((l) => l.saved.key))} fits={fits} pick={pickContest} />}
+      {slate && contest && rl && pool && <CheckMine slate={slate} pool={pool} rl={rl} contest={contest} model={model} re={re} />}
       <Saved doc={doc} persist={persist} slate={slate} pool={pool} dk={dk} results={results} setSlate={setSlate} download={download} re={re} />
       <ReportCard results={results} site={slate ? slate.site : "dk"} />
       <LearnBox doc={doc} persist={persist} model={model} />
@@ -257,6 +259,40 @@ function RulesBox({ rl, slate, re }) {
       </Box>}
     </Box>
   );
+}
+
+// "Build around": the players you pick go in every lineup (the same locks as the Lock buttons under Players and
+// projections, kept in step 3 where you build), and the ones you leave out go in none. The builder fills the rest.
+const lockOf = (v) => v === "lock" || v === "cpt";
+export function aroundNames(pool) { const by = {}; pool.players.forEach((p) => { by[p.id] = p; });
+  return Object.keys(U.marks).filter((id) => lockOf(U.marks[id]) && by[id]).map((id) => by[id].name + (U.marks[id] === "cpt" ? " (captain)" : "")); }
+export function aroundRoom(pool, rl) { const by = {}; pool.players.forEach((p) => { by[p.id] = p; });
+  const ids = Object.keys(U.marks).filter((id) => lockOf(U.marks[id]) && by[id]), mult = (rl.slots[0] && rl.slots[0][3]) || 1;
+  const used = ids.reduce((t, id) => t + (U.marks[id] === "cpt" && rl.single ? (by[id].cptSalary || Math.round(by[id].salary * mult)) : by[id].salary), 0), open = rl.slots.length - ids.length;
+  return { n: ids.length, used, left: rl.cap - used, open, each: open > 0 ? (rl.cap - used) / open : 0 }; }
+export function BuildAround({ pool, rl, re }) {
+  const opts = useMemo(() => pool.players.filter((p) => p.proj !== null || U.marks[p.id]).slice().sort((a, b) => (b.proj || 0) - (a.proj || 0)), [pool]);
+  const label = (p) => `${p.name} · ${p.pos} ${p.team} · ${money(p.salary)}${p.proj !== null ? ` · proj ${f1(p.proj)}` : ""}${p.out ? ` · ${p.status}` : ""}`;
+  const pick = (kind) => opts.filter((p) => (kind === "x" ? U.marks[p.id] === "x" : lockOf(U.marks[p.id])));
+  const setKind = (kind, list) => { const want = new Set(list.map((p) => p.id));
+    Object.keys(U.marks).forEach((id) => { const m = U.marks[id]; if ((kind === "x" ? m === "x" : lockOf(m)) && !want.has(id)) delete U.marks[id]; });
+    list.forEach((p) => { if (kind === "x" ? U.marks[p.id] !== "x" : !lockOf(U.marks[p.id])) U.marks[p.id] = kind === "x" ? "x" : "lock"; });
+    U.result = null; re(); };
+  const room = aroundRoom(pool, rl), outIds = new Set(pick("x").map((p) => p.id)), inIds = new Set(pick("lock").map((p) => p.id));
+  return (
+    <Box sx={{ display: "grid", gap: 1 }} data-testid="dfs-around">
+      <Typography variant="subtitle2">Build around players you pick</Typography>
+      <Autocomplete multiple options={opts.filter((p) => !outIds.has(p.id))} value={pick("lock")} onChange={(e, v) => setKind("lock", v)} getOptionLabel={label} isOptionEqualToValue={(a, b) => a.id === b.id}
+        filterSelectedOptions renderInput={(params) => <TextField {...params} label="In every lineup" placeholder={inIds.size ? "Add another" : "Type a player or team"} slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps?.htmlInput, ...params.inputProps, "data-testid": "dfs-around-in" } }} />}
+        renderValue={(v, getItemProps) => v.map((p, i) => { const { key, ...rest } = getItemProps({ index: i }); return <Chip key={key} {...rest} color="primary" label={`${p.name}${U.marks[p.id] === "cpt" ? ` (${rl.slots[0][0]})` : ""} ${money(U.marks[p.id] === "cpt" ? (p.cptSalary || Math.round(p.salary * ((rl.slots[0] && rl.slots[0][3]) || 1))) : p.salary)}`} />; })} />
+      <Autocomplete multiple options={opts.filter((p) => !inIds.has(p.id))} value={pick("x")} onChange={(e, v) => setKind("x", v)} getOptionLabel={label} isOptionEqualToValue={(a, b) => a.id === b.id}
+        filterSelectedOptions renderInput={(params) => <TextField {...params} label="Leave out" placeholder="Type a player or team" slotProps={{ ...params.slotProps, htmlInput: { ...params.slotProps?.htmlInput, ...params.inputProps, "data-testid": "dfs-around-out" } }} />}
+        renderValue={(v, getItemProps) => v.map((p, i) => { const { key, ...rest } = getItemProps({ index: i }); return <Chip key={key} {...rest} label={p.name} />; })} />
+      {room.n > 0 ? (room.n >= rl.slots.length ? <Alert severity={room.left < 0 ? "error" : "info"} sx={{ borderRadius: 2 }}>You picked a full lineup{room.left < 0 ? `, ${money(-room.left)} over the cap` : ""}. Every lineup would be the same, so the builder can make only one.</Alert>
+        : room.left < 0 ? <Alert severity="error" sx={{ borderRadius: 2 }}>These players cost {money(room.used)}, {money(-room.left)} over the {money(rl.cap)} cap. Take one out.</Alert>
+        : <Est>In every lineup: {room.n} player{room.n > 1 ? "s" : ""} for {money(room.used)}. The builder fills the other {room.open} spot{room.open > 1 ? "s" : ""} with {money(room.left)} (about {money(room.each)} each){U.mode === "auto" ? ", still picking the setup that suits your contest" : ""}.{rl.single ? ` To make one of them ${rl.slots[0][0]}, use the ${rl.slots[0][0]} button under Players and projections.` : ""}</Est>)
+        : <Est>Pick the players you want in every lineup and the builder fills the rest within the salary cap. Leave both empty to let it choose everyone.</Est>}
+    </Box>);
 }
 
 function PoolStep({ pool, rl, re }) {
@@ -400,6 +436,17 @@ export function ContestFinder({ list, contest, fits, pick, re }) {
   );
 }
 
+function LineupTable({ lu }) {
+  return (
+    <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", "& td, & th": { py: 0.5, pr: 1, textAlign: "left", verticalAlign: "top", fontSize: 14 }, "& th": { color: "text.secondary", fontWeight: 500 } }}>
+        <thead><tr><th scope="col">Spot</th><th scope="col">Player and game</th><th scope="col" style={{ textAlign: "right" }}>Salary</th><th scope="col" style={{ textAlign: "right" }}>Proj</th><th scope="col" style={{ textAlign: "right" }}>Ceil</th></tr></thead>
+        <tbody>{lu.slots.map((x, k) => { const p = x.player, m = x.captain ? lu.capPtsMult : 1; return (
+          <tr key={k}><td>{x.slot}</td><td><b>{p.name}</b>{p.value ? " ★" : ""}{p.out ? ` (${p.outBy === "report" ? p.inj : p.status})` : p.status === "Q" ? " (Q)" : ""}
+            <span style={{ display: "block", opacity: 0.75, fontSize: 13 }}>{p.pos} {p.team}{p.opp ? ` v ${p.opp}` : ""}{p.startMs ? ` · ${FB.fmtEt(p.startMs, {})}` : ""}</span></td>
+            <td style={{ textAlign: "right" }}>{money(x.captain ? (p.cptSalary || p.salary * (lu.capSalMult || 1)) : p.salary)}</td><td style={{ textAlign: "right" }}>{f1(p.proj == null ? null : m * p.proj)}</td><td style={{ textAlign: "right" }}>{f1(p.ceil == null ? null : m * p.ceil)}</td></tr>); })}</tbody>
+      </Box>
+  );
+}
 function LineupCard({ lu, i, rl, children }) {
   const ex = DFS.explain(lu, rl), unused = rl.cap - lu.salary;
   return (
@@ -409,13 +456,7 @@ function LineupCard({ lu, i, rl, children }) {
         {scriptText(lu) && <Chip size="small" variant="outlined" color="info" label={`Script: ${scriptText(lu)}`} data-testid="dfs-script-chip" />}
         <Typography variant="body2" color="text.secondary">{money(lu.salary)} used · {money(unused)} left · projected {f1(lu.proj)}{lu.sim ? ` · floor ${f1(lu.sim.p15)} · ceiling ${f1(lu.sim.p85)}` : ""}</Typography>
       </Stack>
-      <Box component="table" sx={{ width: "100%", borderCollapse: "collapse", "& td, & th": { py: 0.5, pr: 1, textAlign: "left", verticalAlign: "top", fontSize: 14 }, "& th": { color: "text.secondary", fontWeight: 500 } }}>
-        <thead><tr><th scope="col">Spot</th><th scope="col">Player and game</th><th scope="col" style={{ textAlign: "right" }}>Salary</th><th scope="col" style={{ textAlign: "right" }}>Proj</th><th scope="col" style={{ textAlign: "right" }}>Ceil</th></tr></thead>
-        <tbody>{lu.slots.map((x, k) => { const p = x.player, m = x.captain ? lu.capPtsMult : 1; return (
-          <tr key={k}><td>{x.slot}</td><td><b>{p.name}</b>{p.value ? " ★" : ""}{p.out ? ` (${p.outBy === "report" ? p.inj : p.status})` : p.status === "Q" ? " (Q)" : ""}
-            <span style={{ display: "block", opacity: 0.75, fontSize: 13 }}>{p.pos} {p.team}{p.opp ? ` v ${p.opp}` : ""}{p.startMs ? ` · ${FB.fmtEt(p.startMs, {})}` : ""}</span></td>
-            <td style={{ textAlign: "right" }}>{money(x.captain ? (p.cptSalary || p.salary * (lu.capSalMult || 1)) : p.salary)}</td><td style={{ textAlign: "right" }}>{f1(m * p.proj)}</td><td style={{ textAlign: "right" }}>{f1(p.ceil == null ? null : m * p.ceil)}</td></tr>); })}</tbody>
-      </Box>
+      <LineupTable lu={lu} />
       {scriptText(lu) && lu.scriptProj != null && <Typography variant="body2" data-testid="dfs-script-line">Built for: <b>{scriptText(lu)}</b>. If that happens this lineup projects {f1(lu.scriptProj)}; with no script it projects {f1(lu.proj)}.</Typography>}
       {ex.notes.map((n, k) => <Typography key={k} variant="body2">{n}</Typography>)}
       {lu.sim && <Est>On simulated slates against an assumed field: beat its cash line {pc(lu.sim.cash)} of the time, finished in its top {pc(lu.sim.tail)} {pc(lu.sim.top1)} of the time. Unvalidated: use these to compare lineups, not as odds.</Est>}
@@ -484,7 +525,7 @@ function Results({ res, rl, pool, contest, slate, onSave, download, re, saved, f
     const out = DFS.exportEntries(ef, assign, rl); download(`${slate.site === "dk" ? "DKEntries" : "FanDuel-entries"}-updated.csv`, out.text); toast(`${out.changed} entr${out.changed === 1 ? "y" : "ies"} filled in the file. Upload it on ${SITE[slate.site]} to make the change real.`); };
   const warn = res.warnings || [];
   return (
-    <Sec id="results" title="4. Lineups" sub={`${L.length} of ${U.n} built from ${res.candidates} candidates in ${(res.ms / 1000).toFixed(1)} s. The numbers shown come from ${res.reportSims} simulated slates that were not used to build or choose the lineups.`}>
+    <Sec id="results" title="4. Lineups" sub={`${res.around && res.around.length ? `Built around ${res.around.join(", ")}. ` : ""}${L.length} of ${U.n} built from ${res.candidates} candidates in ${(res.ms / 1000).toFixed(1)} s. The numbers shown come from ${res.reportSims} simulated slates that were not used to build or choose the lineups.`}>
       {L.length < U.n && <Alert severity="warning" sx={{ borderRadius: 2 }}>Only {L.length} of the {U.n} lineups you asked for could be built.</Alert>}
       {res.auto && <AutoPicked auto={res.auto} contest={res.contest} />}
       {warn.map((w, i) => <Alert key={i} severity="warning" sx={{ borderRadius: 2 }}>{w}</Alert>)}
@@ -498,7 +539,7 @@ function Results({ res, rl, pool, contest, slate, onSave, download, re, saved, f
         {L.some((l) => l.type === "ceiling") && <Typography variant="body2">Ceilings (85th-percentile total on simulated slates): {L.map((l, i) => `L${i + 1} ${f1(l.sim.p85)}`).join(", ")}. For comparison, the highest-projection lineup's ceiling is {f1(res.reference.sim.p85)} (projection {f1(res.reference.proj)}).</Typography>}
         {A.proj != null && B.proj != null && <Typography variant="body2">Aggressive vs balanced (averages): projection {f1(A.proj)} vs {f1(B.proj)}; ceiling {f1(A.ceil)} vs {f1(B.ceil)}; beat the assumed cash line {pc(A.cash)} vs {pc(B.cash)}; reached the top slice {pc(A.top)} vs {pc(B.top)}.</Typography>}
         {res.set && L.length > 1 && <Typography variant="body2">As a set, on the simulated slates: at least one lineup beat the assumed cash line on {pc(res.set.anyCash)} of them, and at least one reached the top {pc(res.set.tail)} on {pc(res.set.anyTop)}. Unvalidated, like the single-lineup rates.</Typography>}
-        {res.diversity && L.length > 1 && res.diversity.corr !== null && <Typography variant="body2" data-testid="dfs-diversity">How alike the lineups are: any two share {f1(res.diversity.shared)} players on average and their simulated scores correlate {res.diversity.corr.toFixed(2)} ({res.diversity.rule === "corr" ? `rule: at most ${res.diversity.maxCorr}, in place of the two fixed limits` : `limits: two lineups share at most ${res.diversity.maxShared}, one player is in at most ${res.diversity.maxExposure}`}{res.diversity.loosened ? "; loosened for at least one lineup" : ""}).</Typography>}
+        {res.diversity && L.length > 1 && res.diversity.corr !== null && <Typography variant="body2" data-testid="dfs-diversity">How alike the lineups are: any two share {f1(res.diversity.shared)} players on average and their simulated scores correlate {res.diversity.corr.toFixed(2)} ({res.diversity.rule === "corr" ? `rule: at most ${res.diversity.maxCorr}, in place of the two fixed limits` : `limits: two lineups share at most ${res.diversity.maxShared}, one player is in at most ${res.diversity.maxExposure}${res.around && res.around.length ? ", the players you put in every lineup aside" : ""}`}{res.diversity.loosened ? "; loosened for at least one lineup" : ""}).</Typography>}
         <Typography variant="body2" sx={{ mt: 0.5 }}><b>Player exposure:</b> {expo.filter((e) => e.count > 1).map((e) => `${e.name} ${e.count}/${L.length}`).join(", ") || "no player appears twice"}. {expo.filter((e) => e.count === 1).length} players appear once.</Typography>
         {res.script && <Typography variant="body2" data-testid="dfs-script-set"><b>Scripts:</b> {L.map((l, i) => `L${i + 1}: ${scriptText(l) || "no script"}`).join(" | ")}. A script lineup is the highest-projected lineup if that script happens; its floor, ceiling and finish rates above are measured with no script, like every other lineup.</Typography>}
         <Typography variant="body2"><b>Stacks:</b> {L.map((l, i) => `L${i + 1}: ${rl.single ? `${l.slots[0].player.name} ${rl.slots[0][0]}` : l.stack.label}`).join(" | ")}</Typography>
@@ -515,6 +556,83 @@ function Results({ res, rl, pool, contest, slate, onSave, download, re, saved, f
       </Stack>
       <Est>{slate.site === "dk" ? "DraftKings: on a computer, open Lineups → Upload Lineups and choose the downloaded file (the upload page does not work on a phone); to change entries you already made, use Edit Entries → upload the filled entries file. " : "FanDuel: open Upcoming → Upload / CSV Edit and choose the downloaded file. "}
         On a phone, type the lineups in by hand from the tables above. The app cannot see your {SITE[slate.site]} account: an entry exists only after {SITE[slate.site]} confirms it.</Est>
+    </Sec>
+  );
+}
+
+/* Your own lineups: typed, pasted or read from an entries file, scored with the same projections, simulated slates and
+   assumed field as the builder's (DFS.checkLineups). Nothing here goes to the site. */
+export function entriesText(ef, rl, contest) {
+  const here = ef.entries.filter((e) => contest && contest.siteId && e.contestId === String(contest.siteId)), use = here.length ? here : ef.entries;
+  return use.filter((e) => e.cells.every((c) => c && cellOk(c))).map((e) => e.cells.map((c, i) => (rl.single && i === 0 ? rl.slots[0][0] + " " : "") + c).join(", ")).join("\n\n");
+}
+const cellOk = (c) => !!DFS.cellId(c);
+const TONE = { bad: "error.main", warn: "warning.main", info: "text.primary" };
+const range = (a) => (a.length ? (a.length === 1 ? f1(a[0]) : `${f1(Math.min(...a))} to ${f1(Math.max(...a))}`) : "—");
+export function CheckMine({ slate, pool, rl, contest, model, re }) {
+  const [busy, setBusy] = useState(null), [err, setErr] = useState(null);
+  const read = U.mineText.trim() ? DFS.readLineups(U.mineText, pool, rl) : null, good = read ? read.lineups.filter((l) => l.lu) : [], badOnes = read ? read.lineups.filter((l) => !l.lu) : [];
+  const res = U.mine && U.mine.slateKey === slate.key && U.mine.text === U.mineText ? U.mine : null;
+  const setText = (t) => { U.mineText = t; setErr(null); re(); };
+  const fromEntries = (ef) => { if (!ef || !ef.entries.length) { toast((ef && ef.problems[0]) || "No entries found in that file."); return; }
+    if (ef.site !== slate.site || ef.slots.length !== rl.slots.length) { toast(`That file is for a different ${ef.site !== slate.site ? "site" : "format"} than this slate.`); return; }
+    const t = entriesText(ef, rl, contest); if (!t) { toast("None of the entries in that file has a full lineup yet."); return; } setText(t); };
+  const builder = U.result && U.result.slateKey === slate.key ? U.result.lineups : [];
+  const [reading, setReading] = useState(null);
+  async function fromPictures(list) {
+    if (!list || !list.length) return; setErr(null); setReading([0, list.length]);
+    try {
+      const names = pool.players.filter((p) => p.pos !== "DST").map((p) => p.name).concat(pool.players.filter((p) => p.pos === "DST").map((p) => p.name + " DST"));
+      const lines = await readLineupShots(list, { names: rl.single || names.length <= 400 ? names : [], capLabel: rl.single ? rl.slots[0][0] : null, progress: (i, n) => setReading([i, n]) });
+      if (lines && lines.length) { setText((U.mineText.trim() ? U.mineText.trim() + "\n\n" : "") + lines.join("\n\n")); toast(`Read ${lines.length} lineup${lines.length === 1 ? "" : "s"} from the picture${list.length > 1 ? "s" : ""}. Check the names below before you check the lineups.`); }
+      else if (lines) toast("No lineups found in that picture.");
+    } catch (e) { setErr("Reading the picture stopped: " + ((e && e.message) || e)); }
+    setReading(null);
+  }
+  async function check() {
+    setErr(null); setBusy([0, "Starting"]); await tick();
+    try {
+      const r = await DFS.checkLineups(pool, model, good.map((l) => l.lu), { rules: rl, contest, compare: builder, useOwnership: pool.hasOwnership }, (f, t) => setBusy([f, t]), tick);
+      if (r.error) setErr(r.error); else U.mine = { ...r, slateKey: slate.key, text: U.mineText, at: new Date().toISOString(), contestName: contest.name || "", fromBuilder: builder.length };
+    } catch (e) { setErr("The check stopped: " + ((e && e.message) || e)); }
+    setBusy(null); re();
+  }
+  const mine = res ? res.lineups.map((x) => x.lu) : [], cmp = res ? res.compare : [], expo = res ? res.exposure.filter((e) => e.count > 1) : [];
+  const label = rl.single ? rl.slots[0][0] : null;
+  return (
+    <Sec id="mine" title="Check my own lineups" sub={`Paste or type lineups you made, one per line or with a blank line between them${label ? `. Put ${label} before the ${label === "MVP" ? "MVP" : "captain"} (or the ${label === "MVP" ? "MVP" : "captain"} first)` : ""}. Names can be full, like Patrick Mahomes, or short, like P. Mahomes. Or read a photo or screenshot of your lineups: Claude reads the names into the box, and you check them before scoring. They are scored with the same projections and simulated slates as the builder's lineups. Nothing is sent to ${SITE[slate.site]}.`}>
+      <TextField multiline minRows={3} maxRows={14} fullWidth label="My lineups" value={U.mineText} onChange={(e) => setText(e.target.value)}
+        placeholder={rl.single ? `${label} First player, second player, third player, ...` : "First player, second player, ..."}
+        slotProps={{ htmlInput: { "data-testid": "dfs-mine-text", "aria-describedby": "dfs-mine-read" } }} />
+      <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}>
+        <Button component="label" variant="contained" disabled={!!reading} sx={{ minHeight: 44 }} data-testid="dfs-mine-photo">{reading ? (reading[1] > 1 ? `Reading picture ${reading[0] + 1} of ${reading[1]}…` : "Reading the picture…") : "Read a photo or screenshot"}
+          <input hidden type="file" accept="image/*" multiple onChange={(e) => { const l = Array.from(e.target.files || []); e.target.value = ""; fromPictures(l); }} /></Button>
+        <FileButton label={`Read my ${SITE[slate.site]} entries file`} onText={(t) => fromEntries(DFS.readEntriesFile(t))} testid="dfs-mine-file" />
+        {U.entries && <Button variant="outlined" onClick={() => fromEntries(U.entries)} sx={{ minHeight: 44 }} data-testid="dfs-mine-step2">Use the entries file from step 2</Button>}
+        {U.mineText && <Button onClick={() => { setText(""); U.mine = null; re(); }} sx={{ minHeight: 44 }}>Clear</Button>}
+      </Stack>
+      {read && <Typography id="dfs-mine-read" variant="body2" aria-live="polite" data-testid="dfs-mine-read">{good.length} complete lineup{good.length === 1 ? "" : "s"} read{badOnes.length ? `, ${badOnes.length} with a problem` : ""}{read.skipped ? `. ${read.skipped} line${read.skipped === 1 ? "" : "s"} with no player name skipped` : ""}.</Typography>}
+      {badOnes.map((l, k) => <Alert key={k} severity="warning" sx={{ borderRadius: 2 }}><b>{l.text.length > 90 ? l.text.slice(0, 90) + "…" : l.text}</b>: {l.problems.join(" ")}</Alert>)}
+      {err && <Alert severity="error" sx={{ borderRadius: 2 }}>{err}</Alert>}
+      {busy ? <Box aria-live="polite"><LinearProgress variant="determinate" value={Math.round(busy[0] * 100)} /><Est>{busy[1]}…</Est></Box>
+        : <Button variant="contained" onClick={check} disabled={!good.length} sx={{ minHeight: 48 }} data-testid="dfs-mine-go">Check {good.length || ""} lineup{good.length === 1 ? "" : "s"}</Button>}
+      {res && <Box sx={{ display: "grid", gap: 1 }} data-testid="dfs-mine-result">
+        <Typography variant="body1"><b>Your {mine.length} project {range(mine.map((l) => l.proj))}</b>{cmp.length ? `; the builder's ${cmp.length} for this slate project ${range(cmp.map((l) => l.proj))}` : ""}. The highest-projected lineup that fits projects {res.best ? f1(res.best.proj) : "—"}.</Typography>
+        {res.set && <Typography variant="body2">As a set, on {res.sims.toLocaleString()} simulated slates against an assumed field for {res.contestName || "this contest"}: at least one of yours beat the cash line on {pc(res.set.anyCash)} and reached the top {pc(res.tail)} on {pc(res.set.anyTop)}.{res.compareSet ? ` The builder's ${cmp.length}: ${pc(res.compareSet.anyCash)} and ${pc(res.compareSet.anyTop)}.` : " Build lineups in step 3 to compare them with the builder's."}</Typography>}
+        {mine.length > 1 && <Typography variant="body2"><b>Overlap:</b> your lineups share {f1(res.avgShared)} players on average, {res.maxShared} at most. {expo.length ? `In more than one: ${expo.map((e) => `${e.name} ${e.count}/${mine.length}`).join(", ")}.` : "No player is in more than one."}</Typography>}
+        <Est>These are projections and estimates from simulated slates, not predictions. They rank lineups against each other; they are not odds of winning.</Est>
+        {res.lineups.map((x, i) => (
+          <Box key={i} sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25, display: "grid", gap: 0.75 }} data-testid="dfs-mine-lineup">
+            <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
+              <Typography sx={{ fontWeight: 700 }}>Your lineup {i + 1}</Typography>
+              <Typography variant="body2" color="text.secondary">{money(x.lu.salary)} used · {money(rl.cap - x.lu.salary)} left · projected {f1(x.lu.proj)} · floor {f1(x.lu.sim.p15)} · ceiling {f1(x.lu.sim.p85)}</Typography>
+            </Stack>
+            <LineupTable lu={x.lu} />
+            {x.notes.map((n, k) => <Typography key={k} variant="body2" sx={{ color: TONE[n.tone] || "text.primary" }}>{n.text}</Typography>)}
+            <Est>On the simulated slates: beat the assumed cash line on {pc(x.lu.sim.cash)} of them and finished in the top {pc(res.tail)} on {pc(x.lu.sim.top1)}. Estimates for comparing lineups, not odds.</Est>
+          </Box>))}
+        <Est>Checked {stamp(res.at)} with the app's projections{pool.hasOwnership ? " and the ownership in your file" : ""}.</Est>
+      </Box>}
     </Sec>
   );
 }

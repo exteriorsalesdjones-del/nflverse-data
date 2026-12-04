@@ -13,7 +13,9 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
    tournaments, "takes all my lineups", sorted by house cut, field, fee or prize pool) or type the details: fee, field size, entries per person, prize
    structure, late swap, how many entries you already have. Uploading your entries file (DraftKings "DKEntries.csv" or
    FanDuel's entries template) counts your existing entries and lets the app fill new lineups into it.
-4. **Build.** Choose one to five lineups and the goal: an aggressive / balanced split (five defaults to 3 and 2) or
+4. **Build.** "Build around players you pick" (step 3, Dec 3) takes the players you want in every lineup and the
+   ones to leave out, by typing a name or team; they are the same locks and exclusions as the Lock and Out buttons
+   under Players and projections, and the builder fills the other spots within the cap in every build mode. Choose one to five lineups and the goal: an aggressive / balanced split (five defaults to 3 and 2) or
    **Highest ceilings**, which picks the lineups whose own ceiling (the 85th percentile of the lineup's total on the
    simulated slates, so players who score together count) is highest. Then the value emphasis, the risk, and the
    overlap and exposure limits. The limits still apply to a highest-ceiling set, so it is five different lineups;
@@ -25,7 +27,15 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
    the file the site's upload page takes; "Fill my entries file" writes lineups into your own entries file. After a
    site confirms an entry, tick "I entered this on the site". "Check swaps for news" proposes replacements for players
    who are out, only in spots whose game has not started; "Re-optimize open spots" improves every open spot.
-7. **After the games.** Once a game's official stats are posted, every saved lineup shows what its players scored
+7. **Check my own lineups** (added Dec 3 2026). Paste or type lineups you made (one per line or a blank line between
+   them; CPT or MVP before the captain; full names, "P. Mahomes" or a team name for the defense), or read them from a
+   DraftKings or FanDuel entries file, or from a photo or screenshot ("Read a photo or screenshot": Claude, through
+   the page's sample capability, transcribes the names into the box, and the usual name matching checks them). Each is scored like the builder's: projection, floor, ceiling and finish rates
+   on the same simulated slates and assumed field for the contest in step 2, with notes (captain, a better captain
+   that fits, two backs from one team, no quarterback, unused salary, players out or without a projection, who count
+   as 0). The set shows how often at least one cashes or reaches the top slice, the overlap and the exposure, next to
+   the builder's lineups when there are some for the slate. Nothing goes to the site.
+8. **After the games.** Once a game's official stats are posted, every saved lineup shows what its players scored
    under that site's rules, spot by spot, and each set shows its best and average score. "How the projections did"
    shows the week's projections against the results: typical miss, and how often players finished above their
    ceiling or below their floor (each is meant to be about 15%). The app never sees contest results, so a score
@@ -38,7 +48,7 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
 | Fitting and testing the projection model | `research/dfs_model.py` → `research/dfs_model_results.json` |
 | Lineup engine (rules, file readers, optimizer, simulation, late swap, export) | `artifact/dfs.js` |
 | Screen | `ui/src/dfs.jsx`; storage helpers in `ui/src/store.js` |
-| Tests | `tests/dfs.test.js` (29), `tests/test_dfs.py` (34); browser runs in the session scratchpad |
+| Tests | `tests/dfs.test.js` (47), `tests/test_dfs.py` (43); browser checks in `research/experiments/browser_run1*_check.js` |
 | Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests), `data/dfs_results.json` (graded results, recent weeks) |
 | The weekly archive (the page never loads it) | `data/dfs_archive.json`: written by `archive()` and `grade()` in `refresh/dfs.py` |
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
@@ -103,7 +113,9 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
 - **The score rule** (`DIVERSITY`, `scoreRuleFits`, `scoreRuleOn`, `settings.scoreRule`). A choice, off by default,
   in "I'll set goal and risk": for five tournament lineups on a multi-game slate with at least three aggressive, the
   simulated scores of any two lineups may correlate at most 0.65, in place of the two fixed limits. It was ahead of
-  the limits on simulated Week 12 slates and level on the Week 13 main slate, so it is not the default. Every built
+  the limits on simulated Week 12 slates and level on the Week 13 main slate, so it is not the default. It is not
+  offered, and not applied, when a player is locked into every lineup ("build around"): it was never tested with
+  locks. Every built
   set now reports how alike its lineups are (`result.diversity`: average shared players, average score correlation,
   which rule applied).
 - **The archive** keeps DraftKings' season average with each salary row written from now on (`dk_avg`, the seventh

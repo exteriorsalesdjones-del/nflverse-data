@@ -926,6 +926,47 @@ export async function readLinesShots(files, book) {
 }
 export const readLinesShot = (file, book) => readLinesShots([file], book);
 
+/* DFS: read photos or screenshots of your own lineups into text for the lineup checker (dfs.jsx CheckMine).
+   Claude only transcribes; dfs.js readLineups then matches every name to the slate and names any problem. */
+export function lineupsFromJson(v, capLabel) {
+  const arr = Array.isArray(v) ? v : v && typeof v === "object" ? (v.lineups || Object.values(v).find(Array.isArray) || []) : [];
+  const clean = (x) => String(x == null ? "" : x).replace(/[,\n\r;|]/g, " ").replace(/\s+/g, " ").trim();
+  return arr.filter((l) => l && typeof l === "object").map((l) => { const c = clean(l.captain), ps = (Array.isArray(l.players) ? l.players : []).map(clean).filter(Boolean);
+    return (c ? [`${capLabel || "CPT"} ${c}`] : []).concat(ps).join(", "); }).filter(Boolean);
+}
+export async function readLineupShots(files, opts) {
+  opts = opts || {};
+  files = Array.from(files || []).filter((f) => f && (!f.type || f.type.startsWith("image/")));
+  if (!files.length) { toast("Pick a photo or screenshot (PNG or JPEG)."); return null; }
+  if (files.length > MAX_SHOTS) { toast(`Up to ${MAX_SHOTS} pictures at a time; reading the first ${MAX_SHOTS}.`); files = files.slice(0, MAX_SHOTS); }
+  const sample = S.sample || (window.claude && (await window.claude.use("sample")));
+  if (!sample) { toast("Picture reading isn't available for your account on this page. Type or paste the lineups instead."); return null; }
+  S.sample = sample;
+  const lim = sample.limits ? await sample.limits().catch(() => null) : null;
+  if (lim && !lim.images) { toast("Image reading isn't enabled for you on this page. Reload the app and allow it to send images to Claude when asked, or type the lineups."); return null; }
+  const types = (lim && lim.images && lim.images.mediaTypes) || ["image/jpeg", "image/png", "image/webp", "image/gif"];
+  const maxBytes = (lim && lim.images && lim.images.maxInputBytes) || 20 * 1024 * 1024;
+  const bad = files.filter((f) => (f.type && !types.includes(f.type)) || f.size > maxBytes);
+  files = files.filter((f) => !bad.includes(f));
+  if (!files.length) { toast(`That picture can't be read: use a PNG or JPEG under ${Math.round(maxBytes / 1048576)} MB (iPhone HEIC photos: take a screenshot instead).`); return null; }
+  const names = (opts.names || []).slice(0, 400).join("; ");
+  const prompt = "Read this photo or screenshot of daily fantasy football lineups (DraftKings or FanDuel). Return a JSON array with one object per lineup, in the order shown: {\"captain\": name or \"\", \"players\": [the other players' names in the order shown]}. " +
+    "The captain is the player marked CPT, Captain or MVP; use \"\" when the lineup has no captain. Write each name as shown, but when an abbreviated name (like P. Mahomes) clearly matches exactly one of the slate's players listed below, write that full name. Write a defense as its team name followed by DST. " +
+    "Skip entry fees, points, salaries, contest names, buttons and anything that is not a player. If a lineup is cut off, include the players you can see. Return only the array." + (names ? " Players in this slate: " + names + "." : "");
+  const out = []; const failed = [];
+  for (let i = 0; i < files.length; i++) {
+    const name = files[i].name || `Picture ${i + 1}`;
+    if (opts.progress) opts.progress(i, files.length);
+    try { out.push(...lineupsFromJson(await sample.json(prompt, { images: [files[i]] }), opts.capLabel)); }
+    catch (e) { const stop = ["not_granted", "images_unavailable", "not_declared", "sampling_disabled", "capability_disabled", "capability_removed", "session_expired", "rate_limited", "queue_overflow"].includes(e && e.code);
+      if (stop) { toast(`Stopped: ${shotErrorMessage(e, name)}.${e && e.code ? ` (${e.code})` : ""}`); break; }
+      failed.push(name); }
+  }
+  if (failed.length) toast(`Couldn't read ${failed.join(", ")}.`);
+  if (bad.length) toast(`Skipped ${bad.map((f) => f.name || "a picture").join(", ")} (use PNG or JPEG under ${Math.round(maxBytes / 1048576)} MB).`);
+  return out;
+}
+
 /* ---------- parlays ---------- */
 const draftKey = "fb_parlay_draft";
 try { S.draft = JSON.parse(localStorage.getItem(draftKey) || "[]"); } catch (e) { S.draft = []; }

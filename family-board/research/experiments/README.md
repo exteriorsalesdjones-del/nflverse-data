@@ -58,3 +58,10 @@ Run 14 (Dec 3, build day, part 3):
 - `browser_run14_check.js`: the phone-width browser check for the stack numbers, the score-rule switch and the
   "back from missed games" line (same folder layout as the run 13 checks; `dfs2/data/dfs.json` carries `miss` on two
   playable players and one who is out, named in `run14/back_names.json` under `S`).
+
+Run 15 (Dec 4, re-test and freeze):
+- `browser_run15_merge_check.js`: after merging another session's published page changes ("build around players",
+  "check my own lineups") with run 14's, do both still work, and is the score rule withheld when a player is locked.
+- `browser_run15_week13_check.js`: the merged page on a copy of the live Week 13 files of Dec 4 (folder `dfs13`
+  under the same test root): slates load, the injury line names the week, default builds work on the Main slate and
+  on a single game.
