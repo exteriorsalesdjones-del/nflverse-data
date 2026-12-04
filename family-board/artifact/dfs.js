@@ -164,9 +164,13 @@
      week and changes nothing (41% of players listed Out the week before played the next game). Questionable
      quarterbacks played 53% of the time (85 cases): flagged, no number. */
   var INJ = { questionable: 0.7, positions: { RB: 1, WR: 1, TE: 1 } };
+  /* Back from missed games (research log, run 10; real results 2021-2026). Running backs, receivers and tight ends who averaged 8+ points,
+     missed 1, 2 or 3+ of their team's games and came back with no injury flag (208, 68 and 78 player-weeks) scored 78%, 72% and 77% of
+     their usual points, against 90% for players who had not missed. Small samples, so the page flags them and applies no number. */
+  var BACK = { lo: 0.72, hi: 0.78, rest: 0.9, n: 354, minAvg: 8 };
   function buildPool(slate, proj, opts) { opts = opts || {}; var injWeek = proj && proj.inj_week !== undefined ? proj.inj_week : null, injFresh = injWeek !== null && proj.week !== undefined && +injWeek === +proj.week, qOn = !(opts.injuries && opts.injuries.questionable === false);
     var site = slate.site, siteName = site === "dk" ? "DraftKings" : "FanDuel", model = (proj && proj.model) || {}, dist = (model.dist || {})[site] || {}, cv = (model.dist || {}).yard_cv || model.yard_cv || {};
-    var byKey = {}, byName = {}, dstBy = {}, kBy = {}, upId = {}, upName = {}, src = opts.source || "app", pool = [], stats = { matched: 0, noProjection: 0, ambiguous: 0, uploaded: 0, uploadUnmatched: 0, reportOut: 0, questionable: 0, stale: 0 }, usedUp = {};
+    var byKey = {}, byName = {}, dstBy = {}, kBy = {}, upId = {}, upName = {}, src = opts.source || "app", pool = [], stats = { matched: 0, noProjection: 0, ambiguous: 0, uploaded: 0, uploadUnmatched: 0, reportOut: 0, questionable: 0, stale: 0, back: 0 }, usedUp = {};
     Object.keys((proj && proj.players) || {}).forEach(function (id) { var p = proj.players[id], k = normName(p.n) + "|" + normTeam(p.t); byKey[k] = byKey[k] === undefined ? id : null; (byName[normName(p.n)] = byName[normName(p.n)] || []).push(id); });
     Object.keys((proj && proj.dst) || {}).forEach(function (t) { dstBy[normTeam(t)] = proj.dst[t]; });
     Object.keys((proj && proj.k) || {}).forEach(function (id) { var k = proj.k[id]; kBy[normName(k.n)] = k; });
@@ -186,6 +190,7 @@
             else if (gone) { e.out = true; e.outBy = "report"; stats.reportOut++; e.flags.push(a.inj + " on this week's injury report: left out"); }
             else if (ist === "questionable") e.q = true;
             else e.flags.push("injury report: " + a.inj); }
+          if (a.miss && a.miss.n >= 1 && a.miss.last) { e.miss = { n: +a.miss.n, last: +a.miss.last, avg: a.miss.avg === undefined ? null : a.miss.avg }; stats.back++; e.flags.push("has not played since Week " + e.miss.last + " (missed his team's last " + (e.miss.n === 1 ? "game" : e.miss.n + " games") + "); no number applied"); }
           if (a.thin) e.flags.push("thin history"); if (a.new_team) e.flags.push("new team"); if (a.role === "up") e.flags.push("role growing"); if (a.role === "down") e.flags.push("role shrinking");
           if (a.t && normTeam(a.t) !== sp.team) e.flags.push("the app has him on " + a.t); }
         else if (!e.why) { var np = ((proj && proj.no_projection) || []).filter(function (x) { return normName(x.n) === normName(sp.name); })[0]; e.why = np ? np.why : "not in the app's player data"; } }
@@ -393,8 +398,28 @@
 
   /* the top slice of a contest that the "aggressive" goal aims at: the top 1/sqrt(field), never deeper than the top 1% or wider than 15% */
   function topSlice(contest) { return Math.min(0.15, Math.max(0.01, 1 / Math.sqrt(Math.max(+(contest && contest.field) || 1000, 2)))); }
+  /* How different the lineups of a set must be. The default is two fixed limits (two lineups share at most 6 of 9 players, or 4 of 6 in a
+     single game; on a multi-game slate no player is in every lineup of a set of five). A second rule can be CHOSEN for five tournament
+     lineups on a multi-game slate: the simulated scores of any two lineups may correlate at most 0.65, in place of both limits.
+     Tested on simulated slates only (research log, runs 5, 9 and 14): the chance that at least one of five reaches the top 1% was ahead
+     in 8 of 8 comparisons on Week 12 (+0.5 to +1.4 points on about 14-24%), and on Week 13 level on the main slate (-0.07 and -0.15,
+     each within its error) and ahead on the Thursday-to-Monday slate (+0.45 and +0.74); cash coverage level throughout. Level on the
+     main slate is why it is a choice and not the default (DIVERSITY.auto). It lost on single games and did nothing for sets of 2 to 4,
+     so it is offered only where it was tested: tournaments, plans of aggressive and balanced lineups with at least three aggressive. */
+  var DIVERSITY = { corr: 0.65, lineups: 5, step: 0.05, minAggressive: 3, auto: false };
+  function scoreRuleFits(rl, plan, contest) { if (!rl || rl.single || !plan || plan.length !== DIVERSITY.lineups || isCash(contest || {})) return false;
+    var a = 0; for (var i = 0; i < plan.length; i++) { if (plan[i] === "aggressive") a++; else if (plan[i] !== "balanced") return false; } return a >= DIVERSITY.minAggressive; }
+  // in force for this build? Only where it fits, when asked for (settings.scoreRule) and when no fixed limit or other cap was given
+  function scoreRuleOn(rl, plan, contest, settings) { settings = settings || {}; if (settings.maxShared || settings.maxExposure || settings.maxCorr !== undefined) return false;
+    return (settings.scoreRule === undefined ? DIVERSITY.auto : !!settings.scoreRule) && scoreRuleFits(rl, plan, contest); }
+  /* What stacks did on real results (research log, run 11): 101 weeks of Sunday-afternoon games, 3,000 lineups a week, each built in
+     versions that differ only in the stack (all project 125.3 on average). top1 = share that reached the top 1% of the week's matched
+     lineups: a place among those lineups, not in a real contest. cost = points of the set's average projection a forced rule took on
+     four slates with real salaries. Shown beside the stack option; not used by the builder. */
+  var STACK_MEASURED = { weeks: 101, seasons: "2021-2026", top1: { none: 0.0075, "1": 0.0093, "2": 0.0119, "1b": 0.0102, "2b": 0.0132 }, cost: { "1": [0.4, 0.95], "2": [1.1, 3.7] } };
+
   /* Builds the candidate lineups, scores them on simulated slates against an ASSUMED field, and picks the set.
-     settings: { rules, contest, plan: ["aggressive"|"balanced", ...], risk 0-1, valueEmphasis 0-1, maxShared, maxExposure (lineups),
+     settings: { rules, contest, plan: ["aggressive"|"balanced", ...], risk 0-1, valueEmphasis 0-1, maxShared, maxExposure (lineups), scoreRule (true: the score rule in place of both, where it fits; see DIVERSITY),
                  locks: [id], cptLock: id, exclude: {id:1}, existing: [lineup keys], sims, candidates, seed, useOwnership,
                  single: { oneRb (default true), noDstVsQb (default false) } for single-game slates }
      Runs in slices (await tick()) so a phone stays responsive; `progress(fraction, text)` is optional. */
@@ -461,7 +486,8 @@
     for (i = 0; i < C; i++) { order[i]._k = i; order[i].sim = evS.metrics[i]; order[i].floor = order[i].sim.p15; order[i].ceil = order[i].sim.p85; order[i].stack = stackOf(order[i]); }
     progress(0.9, "Choosing the set"); await tick();
     // ---- choose the set jointly: best lineup for its job that still differs enough from the ones already chosen
-    var plan = settings.plan || ["aggressive"], nL = plan.length, maxShared = settings.maxShared || (rl.single ? 4 : 6), maxExp = settings.maxExposure || Math.max(1, Math.ceil(nL * (rl.single ? 1 : 0.8))), chosen = [], expo = {}, stackUse = {}, existing = {};
+    var plan = settings.plan || ["aggressive"], nL = plan.length, corrAuto = scoreRuleOn(rl, plan, settings.contest, settings), maxCorr = corrAuto ? DIVERSITY.corr : settings.maxCorr || null,
+      maxShared = settings.maxShared || (corrAuto ? rl.slots.length - 1 : rl.single ? 4 : 6), maxExp = settings.maxExposure || (corrAuto ? nL : Math.max(1, Math.ceil(nL * (rl.single ? 1 : 0.8)))), chosen = [], expo = {}, stackUse = {}, existing = {};
     (settings.existing || []).forEach(function (k) { existing[k] = 1; });
     var lockIds = {}; locks.forEach(function (p) { lockIds[p.id] = 1; }); if (cptLock) lockIds[cptLock.id] = 1;
     var nLock = Object.keys(lockIds).length; if (maxShared < nLock) { warn.push("You locked " + nLock + " players, so lineups must share at least that many; the overlap limit was raised to " + Math.min(rl.slots.length - 1, nLock + 2) + "."); maxShared = Math.min(rl.slots.length - 1, nLock + 2); }
@@ -498,6 +524,9 @@
         var r2 = type === "balanced" ? solve(P, val, rl, { locked: st.locked, lockedCpt: st.lockedCpt, exclude: ex, sg: sgl }) : solveStacked(ex); if (r2.error) continue; var l2 = mkLineup(r2, rl); if (validateLineup(l2, rl).length || cands[l2.key]) continue; l2.tag = "sim"; cands[l2.key] = l2; made.push(l2); }
       if (!made.length) return; var e2 = evaluate(made, field, simS, paid, tail, fcS);
       made.forEach(function (l, j) { l._k = order.length; order.push(l); evS.metrics.push(e2.metrics[j]); evS.hits.push(e2.hits[j]); evS.cashes.push(e2.cashes[j]); l.sim = e2.metrics[j]; l.floor = l.sim.p15; l.ceil = l.sim.p85; l.stack = stackOf(l); }); renorm(); };
+    // how alike two lineups are, as the correlation of their scores over the choosing slates (centred once per lineup, kept only while picking)
+    var svOf = function (l) { if (l._sv) return l._sv; var v = scoreVec(l, simS), m = 0, q, sd = 0; for (q = 0; q < nS; q++) m += v[q]; m /= nS; for (q = 0; q < nS; q++) { v[q] -= m; sd += v[q] * v[q]; } return (l._sv = { c: v, sd: Math.sqrt(sd) || 1 }); };
+    var corrOf = function (a, b) { var x = svOf(a), y = svOf(b), t = 0; for (var q = 0; q < nS; q++) t += x.c[q] * y.c[q]; return t / (x.sd * y.sd); };
     for (var k = 0; k < nL; k++) { var type = plan[turn[k]], relax = 0, pick = null;
       if (chosen.length && settings.extra !== 0) { grow(type); if (Date.now() - lastTick > 40) { await tick(); lastTick = Date.now(); } }
       while (relax <= rl.slots.length) { var bestS = -Infinity; pick = null;
@@ -507,6 +536,7 @@
           if (ok) l.slots.forEach(function (x) { if (!lockIds[x.player.id] && (expo[x.player.id] || 0) >= maxExp + relax) ok = false; });
           if (ok && !rl.single && l.stack.qb && (stackUse[l.stack.qb.id] || 0) >= Math.max(1, Math.ceil(nL / 2)) + relax && !lockIds[l.stack.qb.id]) ok = false;
           if (ok && rl.single && (stackUse["C" + l.slots[0].player.id] || 0) >= Math.max(1, Math.ceil(nL / 2)) + relax && !(cptLock)) ok = false;
+          if (ok && maxCorr) for (j = 0; j < chosen.length && ok; j++) if (corrOf(l, chosen[j]) > maxCorr + DIVERSITY.step * relax) ok = false;
           if (!ok) return; var sc2 = scoreIn(l, type);
           if (chosen.length && type !== "ceiling" && !(coverage && type === "aggressive")) { var avg = 0; for (j = 0; j < chosen.length; j++) avg += shared(l, chosen[j]); sc2 -= 0.07 * Math.abs(avg / chosen.length - tgtShared); }   // share the strong plays, vary the rest
           if (sc2 > bestS) { bestS = sc2; pick = l; } });
@@ -516,7 +546,9 @@
       if (relax > 0) loosened = true;
       pick.picked = true; pick.type = type; chosen.push(pick); slotOf.push(turn[k]); var hk = evS.hits[pick._k]; for (var q2 = 0; q2 < nS; q2++) if (hk[q2]) covered[q2] = 1; nCov++; pick.slots.forEach(function (x) { expo[x.player.id] = (expo[x.player.id] || 0) + 1; });
       if (pick.stack.qb) stackUse[pick.stack.qb.id] = (stackUse[pick.stack.qb.id] || 0) + 1; if (rl.single) stackUse["C" + pick.slots[0].player.id] = (stackUse["C" + pick.slots[0].player.id] || 0) + 1; }
-    order.forEach(function (l) { delete l.picked; });
+    var pc0 = 0, ps0 = 0, np0 = 0; for (var a1 = 0; a1 < chosen.length; a1++) for (var b1 = a1 + 1; b1 < chosen.length; b1++) { pc0 += corrOf(chosen[a1], chosen[b1]); ps0 += shared(chosen[a1], chosen[b1]); np0++; }
+    var diversity = { rule: maxCorr ? "corr" : "limits", auto: corrAuto, maxCorr: maxCorr, maxShared: maxShared, maxExposure: maxExp, corr: np0 ? Math.round(1000 * pc0 / np0) / 1000 : null, shared: np0 ? Math.round(100 * ps0 / np0) / 100 : null, loosened: loosened };
+    order.forEach(function (l) { delete l.picked; delete l._sv; });
     if (loosened) warn.push("The overlap or exposure limits were loosened for at least one lineup: with this slate" + (nLock ? " and your locks" : "") + " no lineup fits them as set.");
     chosen = chosen.map(function (l, i) { return [slotOf[i], l]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
     // ---- report on fresh slates: the numbers shown were not used to build or choose anything
@@ -525,7 +557,7 @@
     for (s = 0; s < nR; s++) { var t1 = 0, c1 = 0; for (i = 0; i < chosen.length; i++) { if (rp.hits[i][s]) t1 = 1; if (rp.cashes[i][s]) c1 = 1; } anyTop += t1; anyCash += c1; }
     var reference = Object.assign({}, order[0], { sim: rp.metrics[chosen.length] }); reference.ceil = reference.sim.p85; reference.floor = reference.sim.p15;
     progress(1, "Done");
-    return { lineups: chosen, warnings: warn, candidates: order.length, sims: nG + nS + nR, reportSims: nR, ms: Date.now() - t0, set: { anyTop: anyTop / nR, anyCash: anyCash / nR, tail: tail, paid: paid },
+    return { lineups: chosen, warnings: warn, candidates: order.length, sims: nG + nS + nR, reportSims: nR, ms: Date.now() - t0, diversity: diversity, set: { anyTop: anyTop / nR, anyCash: anyCash / nR, tail: tail, paid: paid },
       fieldNote: "Finish rates, floors and ceilings are measured on " + nR + " simulated slates that were NOT used to build or choose the lineups, against an assumed field of " + field.length + " other lineups built from the same projections with their own opinions and short lists. That field is an assumption" + (useOwn ? " (your ownership file steers lineups away from popular players but does not build the field)" : " (no ownership data)") + ", so treat them as a way to rank lineups, not as real odds.",
       reference: reference, fieldLineups: settings.debugField ? field : undefined, single: sgl,
       // kept for ranking contests (contestFit): each chosen lineup's score on the report slates and the field's sorted scores
@@ -947,7 +979,7 @@
 
   var api = { RULES: RULES, SCORING: SCORING, PROBS: PROBS, rules: rules, normName: normName, normTeam: normTeam, points: points, pOver: pOver, outcomeCurve: outcomeCurve, atProb: atProb, parseCsv: parseCsv, parseGame: parseGame,
     readSalaryFile: readSalaryFile, readEntriesFile: readEntriesFile, readProjectionFile: readProjectionFile, cellId: cellId, buildPool: buildPool, simulate: simulate, solve: solve, toSlots: toSlots, validateLineup: validateLineup,
-    payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, autoSetups: autoSetups, autoBuild: autoBuild, SCRIPT_LIFT: SCRIPT_LIFT, SCRIPT_LINE: SCRIPT_LINE, SCRIPT_IDS: SCRIPT_IDS, scriptRoles: scriptRoles, scriptSide: scriptSide, scriptLabel: scriptLabel, scriptOdds: scriptOdds, applyScripts: applyScripts, scriptBuild: scriptBuild, topSlice: topSlice, INJ: INJ, LEARN: LEARN, archiveGames: archiveGames, archiveSlate: archiveSlate, archiveList: archiveList, learnWeeks: learnWeeks, realScore: realScore, realizedScript: realizedScript, bestShowdown: bestShowdown, replaySlate: replaySlate, weeklyCheck: weeklyCheck, learnVerdict: learnVerdict, learnSummary: learnSummary, winnerCompare: winnerCompare, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
+    payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, autoSetups: autoSetups, autoBuild: autoBuild, BACK: BACK, DIVERSITY: DIVERSITY, scoreRuleOn: scoreRuleOn, scoreRuleFits: scoreRuleFits, STACK_MEASURED: STACK_MEASURED, SCRIPT_LIFT: SCRIPT_LIFT, SCRIPT_LINE: SCRIPT_LINE, SCRIPT_IDS: SCRIPT_IDS, scriptRoles: scriptRoles, scriptSide: scriptSide, scriptLabel: scriptLabel, scriptOdds: scriptOdds, applyScripts: applyScripts, scriptBuild: scriptBuild, topSlice: topSlice, INJ: INJ, LEARN: LEARN, archiveGames: archiveGames, archiveSlate: archiveSlate, archiveList: archiveList, learnWeeks: learnWeeks, realScore: realScore, realizedScript: realizedScript, bestShowdown: bestShowdown, replaySlate: replaySlate, weeklyCheck: weeklyCheck, learnVerdict: learnVerdict, learnSummary: learnSummary, winnerCompare: winnerCompare, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
     lateSwap: lateSwap, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, gradeLineup: gradeLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
   if (typeof module !== "undefined") module.exports = api; else root.DFS = api;
 })(this);

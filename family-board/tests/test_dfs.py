@@ -135,7 +135,8 @@ d0 = D.archive(ar, now=datetime(2026, 10, 4, 15, 0, tzinfo=UTC)); A = json.loads
 check("before kickoff: every game's projections are kept with site points, floor and ceiling", d0["games_frozen"] == 2 and set(W["players"]) == {"q1", "w1", "w2", "DST:BBB", "k1"} and not any(g["late"] for g in W["games"].values())
       and abs(W["players"]["q1"][4] - round(D.mean_points(comp, "dk", cvs), 2)) < 1e-9 and W["players"]["q1"][5] < W["players"]["q1"][4] < W["players"]["q1"][6] and W["players"]["w1"][4] > W["players"]["w1"][7], str(W["players"]["q1"]))
 check("slates: salaries kept without the duplicate captain rows, team codes matched to the stats', statuses and the biggest contests kept",
-      [len(A["slates"][k]["players"]) for k in ("501", "502")] == [2, 1] and A["slates"]["501"]["players"][1] == ["Ram Receiver", "WR", "LA", 5000, 0, "Q"] and A["slates"]["502"]["players"][0][:4] == ["Wes Wideout", "WR", "CCC", 10000]
+      [len(A["slates"][k]["players"]) for k in ("501", "502")] == [2, 1] and A["slates"]["501"]["players"][1] == ["Ram Receiver", "WR", "LA", 5000, 0, "Q", 10.0] and A["slates"]["502"]["players"][0][:4] == ["Wes Wideout", "WR", "CCC", 10000]
+      and A["slates"]["501"]["players"][0] == ["Quinn Back", "QB", "AAA", 6000, 0, "", 10.0] and A["slates"]["501"]["cols"][-1] == "dk_avg"
       and A["slates"]["501"]["contests"][0][:4] == ["Big One", 20, 1000, 640], str(A["slates"]["501"]["players"]))
 # Sunday 2 PM: the first game has kicked off. A later run (new numbers, new salaries) must leave it alone and still refresh Monday's game.
 pj = week(ar); pj["generated_at"] = "2026-10-04T18:00:00+00:00"; pj["players"]["q1"]["c"] = dict(comp, pass_yds=10.0); pj["players"]["w1"]["c"] = {"rec": 9.0, "rec_yds": 120.0, "rec_td": 1.0}; (ar / "dfs.json").write_text(json.dumps(pj))
@@ -174,4 +175,29 @@ D.grade(gc, ar, now=datetime(2026, 10, 6, 12, 0, tzinfo=UTC)); W4 = json.loads((
 check("a later run adds newly finished games and keeps the ones already graded", W4["results"]["q1"] == R["q1"] and W4["results"]["w1"][4] == 7 + 10.1 + 6 + 3 and W4["results"]["k1"][4] == 9 and W4["summary"]["games_graded"] == 2 and RD2["weeks"][0]["complete"] is True and W4["summary"]["dk"]["n"] == 2)
 before = (ar / D.ARCHIVE).read_text(); D.grade(gc, ar, now=datetime(2026, 11, 20, 12, 0, tzinfo=UTC))
 check("a week is left alone once its results have settled (ten days after its last kickoff)", json.loads((ar / D.ARCHIVE).read_text())["weeks"] == json.loads(before)["weeks"])
+# ---- players back from missed games (run 10's finding; a flag on the page, no number)
+import pandas as pd  # noqa: E402
+def wk(pid, pos, team, season, week, yds):       # one stat line: rushing yards only (10 yards = 1 DraftKings point)
+    return {"player_id": pid, "player_display_name": pid.upper(), "position": pos, "season": season, "week": week, "team": team, "season_type": "REG", "rushing_yards": yds}
+lines = ([wk("a", "RB", "GB", 2026, w, 90) for w in (5, 6, 7, 8)]                       # averaged 9, last played Week 8
+         + [wk("b", "WR", "GB", 2026, w, 90) for w in (8, 9, 11)]                       # played his team's last game
+         + [wk("c", "RB", "GB", 2026, w, 20) for w in (5, 6, 7, 8)]                     # missed games, but averaged 2
+         + [wk("d", "WR", "GB", 2025, w, 90) for w in (15, 16, 17)]                     # nothing this season
+         + [wk("e", "TE", "GB", 2026, w, 90) for w in (7, 8, 9)]                        # no stat line since Week 9, but on the field in Week 11
+         + [wk("f", "QB", "GB", 2026, w, 250) for w in (5, 6, 7, 8)]                    # a quarterback: not in the measured group
+         + [wk("g", "RB", "CHI", 2026, w, 90) for w in (7, 8, 9)]                       # traded to GB after Week 9
+         + [wk("h", "WR", "GB", 2026, 9, 150)]                                          # one game only: no average yet
+         + [wk("i", "RB", "GB", 2026, w, 90) for w in (8, 9)] + [wk("i", "RB", "GB", 2026, 12, 90)])   # the slate week itself must not count
+mw = pd.DataFrame(lines); msn = pd.DataFrame([{"pid": "e", "season": 2026, "week": 11, "snap": 0.4, "team": "GB", "pos": "TE", "name": "E"}])
+gm = lambda w, h, a, done=True: {"game_type": "REG", "season": 2026, "week": w, "home_team": h, "away_team": a, "home_score": 20.0 if done else None, "away_score": 17.0 if done else None}
+mg = pd.DataFrame([gm(w, "GB", "DET") for w in (5, 6, 7, 8, 9, 11)] + [gm(10, "CHI", "MIN"), gm(12, "GB", "CHI", done=False)] + [dict(gm(1, "GB", "DET"), game_type="POST")])   # GB's bye is Week 10
+mteams = {k: "GB" for k in "abcdefghi"}
+miss = D.missed_games(mw[mw.week < 12], msn, mg, mteams, 2026, 12)
+check("missed games: a back who averaged 8+ and sat out his team's last two games is flagged with the week he last played (the bye is not a missed game)",
+      miss.get("a") == {"n": 2, "last": 8, "avg": 9.0}, str(miss.get("a")))
+check("missed games: not flagged when he played the team's last game, averaged under 8, has no game this season, has a single game, or is a quarterback",
+      not any(k in miss for k in "bcdfh"), str(sorted(miss)))
+check("missed games: an offensive snap counts as playing even with no stat line", "e" not in miss and D.missed_games(mw[mw.week < 12], msn.iloc[0:0], mg, mteams, 2026, 12).get("e") == {"n": 1, "last": 9, "avg": 9.0}, str(miss.get("e")))
+check("missed games: a traded player is counted against the team he is on now", miss.get("g") == {"n": 1, "last": 9, "avg": 9.0}, str(miss.get("g")))
+check("missed games: only finished games before the slate week count", miss.get("i") == {"n": 1, "last": 9, "avg": 9.0} and D.missed_games(mw[mw.week < 12], msn, mg, {}, 2026, 12) == {} and D.missed_games(mw.iloc[0:0], msn, mg, mteams, 2026, 12) == {}, str(miss.get("i")))
 print(f"\n{sum(res)} passed, {len(res) - sum(res)} failed"); sys.exit(0 if all(res) else 1)

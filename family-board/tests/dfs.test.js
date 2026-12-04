@@ -139,6 +139,7 @@ test("Showdown: captain pays his own 1.5x salary and scores 1.5x; both teams; ca
 test("generating a set: five different valid lineups, three aggressive and two balanced, with honest counts", async () => {
   const pool = poolOf(main), rl = D.rules("dk:classic");
   const res = await D.generate(pool, M, { rules: rl, contest: { kind: "tournament", field: 100000, fee: 20, maxPerUser: 150 }, plan: ["aggressive", "aggressive", "aggressive", "balanced", "balanced"], sims: 400, candidates: 200, seed: 5 });
+  assert.deepStrictEqual({ rule: res.diversity.rule, maxShared: res.diversity.maxShared, maxExposure: res.diversity.maxExposure, maxCorr: res.diversity.maxCorr }, { rule: "limits", maxShared: 6, maxExposure: 4, maxCorr: null }, "the default is still the two fixed limits");
   assert.strictEqual(res.error, undefined); assert.strictEqual(res.lineups.length, 5); assert.deepStrictEqual(res.lineups.map((l) => l.type), ["aggressive", "aggressive", "aggressive", "balanced", "balanced"]);
   assert.strictEqual(new Set(res.lineups.map((l) => l.key)).size, 5, "no duplicate lineups"); res.lineups.forEach((l) => assert.deepStrictEqual(D.validateLineup(l, rl), []));
   const ov = D.overlap(res.lineups); for (let i = 0; i < 5; i++) { assert.strictEqual(ov[i][i], 9); for (let j = 0; j < 5; j++) if (i !== j) assert.ok(ov[i][j] <= 6 && ov[i][j] === ov[j][i]); }
@@ -628,4 +629,56 @@ test("injury report: this week's Out and Doubtful leave the pool whatever the sa
   assert.strictEqual(old.injuries.week, null); assert.strictEqual(by(old, out).out, undefined); assert.ok(by(old, out).flags.includes("injury report: Out")); assert.strictEqual(by(old, quest).proj, full);
   // the salary file's own tag still removes a player, and a saved lineup's alert names the right source
   const saved = { slots: [{ id: out.id, name: out.name, salary: out.salary, status: "" }] }, al = D.alerts(saved, fresh); assert.ok(al.some((a) => a.level === "high" && a.text === `${out.name} is Out on this week's injury report.`), JSON.stringify(al));
+});
+
+// ---- run 14 (Dec 3): the score rule for sets of five, the measured stack numbers, players back from missed games
+test("score rule: a choice, off by default, and offered only for five tournament lineups on a multi-game slate with at least three aggressive", () => {
+  const cl = D.rules("dk:classic"), sh = D.rules("dk:showdown"), t = { kind: "tournament", field: 10000, fee: 5 }, A = (n, k) => Array.from({ length: n }, (_, i) => (i < k ? "aggressive" : "balanced")), on = { scoreRule: true };
+  assert.deepStrictEqual(D.DIVERSITY, { corr: 0.65, lineups: 5, step: 0.05, minAggressive: 3, auto: false });
+  assert.strictEqual(D.scoreRuleFits(cl, A(5, 5), t), true); assert.strictEqual(D.scoreRuleFits(cl, A(5, 3), t), true); assert.strictEqual(D.scoreRuleFits(cl, A(5, 5)), true, "no contest named counts as a tournament");
+  assert.strictEqual(D.scoreRuleFits(cl, A(5, 2), t), false, "mostly balanced plans were not tested"); assert.strictEqual(D.scoreRuleFits(cl, Array(5).fill("ceiling"), t), false, "highest-ceiling plans were not tested");
+  assert.strictEqual(D.scoreRuleFits(cl, A(4, 4), t), false, "sets of two to four keep the fixed limits"); assert.strictEqual(D.scoreRuleFits(cl, A(6, 6), t), false);
+  assert.strictEqual(D.scoreRuleFits(sh, A(5, 5), t), false, "single games keep the fixed limits: the rule lost there"); assert.strictEqual(D.scoreRuleFits(null, A(5, 5), t), false);
+  const cash = ["double_up", "fifty_fifty", "5050", "h2h", "cash"].find((k) => D.isCash({ kind: k })); assert.ok(cash, "a cash kind exists"); assert.strictEqual(D.scoreRuleFits(cl, A(5, 5), { kind: cash, field: 100, fee: 5 }), false, "cash games were not tested");
+  // in force only when asked for, where it fits, and with no fixed limit or other cap given
+  assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t), false, "off unless asked for"); assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t, {}), false); assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t, on), true); assert.strictEqual(D.scoreRuleOn(cl, A(5, 3), t, on), true);
+  assert.strictEqual(D.scoreRuleOn(cl, A(4, 4), t, on), false); assert.strictEqual(D.scoreRuleOn(sh, A(5, 5), t, on), false); assert.strictEqual(D.scoreRuleOn(cl, A(5, 2), t, on), false);
+  assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t, { scoreRule: true, maxShared: 6 }), false); assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t, { scoreRule: true, maxExposure: 4 }), false); assert.strictEqual(D.scoreRuleOn(cl, A(5, 5), t, { scoreRule: true, maxCorr: 0.5 }), false, "a number given by the caller is used as given");
+});
+
+test("score rule: when chosen, the set of five is built under it and equals the tested setting; the default, smaller sets and single games stay on the fixed limits", async () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), base = { rules: rl, contest: { kind: "tournament", field: 100000, fee: 20 }, sims: 400, candidates: 200, seed: 5 }, five = ["aggressive", "aggressive", "aggressive", "balanced", "balanced"], keys = (r) => r.lineups.map((l) => l.key);
+  const def = await D.generate(pool, M, { ...base, plan: five }), lim = await D.generate(pool, M, { ...base, plan: five, maxShared: 6, maxExposure: 4 });
+  assert.strictEqual(def.diversity.rule, "limits"); assert.strictEqual(def.diversity.auto, false); assert.deepStrictEqual(keys(def), keys(lim), "the default is the fixed limits, as before"); assert.ok(D.exposure(def.lineups)[0].count <= 4);
+  assert.ok(typeof def.diversity.corr === "number" && def.diversity.corr > -1 && def.diversity.corr < 1 && def.diversity.shared <= 6, "the result says how alike its lineups are");
+  const on = await D.generate(pool, M, { ...base, plan: five, scoreRule: true });
+  assert.strictEqual(on.error, undefined); assert.strictEqual(on.lineups.length, 5); assert.strictEqual(new Set(keys(on)).size, 5); on.lineups.forEach((l) => { assert.deepStrictEqual(D.validateLineup(l, rl), []); assert.strictEqual(l._sv, undefined, "working data is not left on the lineups"); });
+  assert.deepStrictEqual({ rule: on.diversity.rule, auto: on.diversity.auto, maxCorr: on.diversity.maxCorr, maxShared: on.diversity.maxShared, maxExposure: on.diversity.maxExposure }, { rule: "corr", auto: true, maxCorr: 0.65, maxShared: 8, maxExposure: 5 });
+  assert.ok(on.diversity.corr <= 0.65 + (on.diversity.loosened ? 0.45 : 1e-9), "the average pair is within the rule: " + on.diversity.corr);
+  const spelled = await D.generate(pool, M, { ...base, plan: five, maxShared: 8, maxExposure: 5, maxCorr: 0.65 }); assert.deepStrictEqual(keys(spelled), keys(on), "choosing it gives exactly the tested setting"); assert.strictEqual(spelled.diversity.auto, false);
+  // a tighter cap pulls the lineups further apart; no cap at all lets them sit closer
+  const tight = await D.generate(pool, M, { ...base, plan: five, maxShared: 8, maxExposure: 5, maxCorr: 0.3 }), free = await D.generate(pool, M, { ...base, plan: five, maxShared: 8, maxExposure: 5 });
+  assert.strictEqual(free.diversity.rule, "limits"); assert.strictEqual(free.diversity.maxCorr, null); assert.ok(tight.diversity.corr < free.diversity.corr, `cap 0.3 gives ${tight.diversity.corr}, no cap ${free.diversity.corr}`); assert.ok(tight.diversity.loosened || tight.diversity.corr <= 0.3 + 1e-9);
+  // asked for where it does not fit: ignored, the fixed limits apply
+  const four = five.slice(0, 4), d4 = await D.generate(pool, M, { ...base, plan: four, scoreRule: true }), o4 = await D.generate(pool, M, { ...base, plan: four });
+  assert.strictEqual(d4.diversity.rule, "limits"); assert.strictEqual(d4.diversity.maxShared, 6); assert.strictEqual(d4.diversity.maxExposure, 4); assert.deepStrictEqual(keys(d4), keys(o4));
+  const hi = await D.generate(pool, M, { ...base, plan: Array(5).fill("ceiling"), scoreRule: true }); assert.strictEqual(hi.diversity.rule, "limits"); assert.strictEqual(hi.diversity.maxExposure, 4);
+  const sp = poolOf(sd), srl = D.rules("dk:showdown"), s5 = await D.generate(sp, M, { rules: srl, contest: base.contest, plan: five, sims: 300, candidates: 120, seed: 5, scoreRule: true });
+  assert.strictEqual(s5.diversity.rule, "limits"); assert.strictEqual(s5.diversity.maxShared, 4); assert.strictEqual(s5.diversity.maxCorr, null);
+});
+
+test("stack numbers shown beside the stack option are the measured ones (research log, run 11)", () => {
+  const m = D.STACK_MEASURED; assert.strictEqual(m.weeks, 101); assert.deepStrictEqual(m.top1, { none: 0.0075, "1": 0.0093, "2": 0.0119, "1b": 0.0102, "2b": 0.0132 });
+  assert.ok(m.top1.none < m.top1["1"] && m.top1["1"] < m.top1["1b"] && m.top1["1b"] < m.top1["2"] && m.top1["2"] < m.top1["2b"]); assert.deepStrictEqual(m.cost, { "1": [0.4, 0.95], "2": [1.1, 3.7] });
+});
+
+test("back from missed games: the player is flagged with the week he last played, and his projection is not touched", () => {
+  const sl = { site: "dk", players: [{ id: "1", name: "Back Runner", pos: "RB", team: "GB", opp: "CHI", game: "GB@CHI", salary: 6000, status: "" }, { id: "2", name: "Steady Runner", pos: "RB", team: "CHI", opp: "GB", game: "GB@CHI", salary: 6000, status: "" }] };
+  const rb = (n, t, miss) => Object.assign({ n, t, p: "RB", c: { rush_yds: 70, rush_td: 0.5, rec: 2, rec_yds: 15 }, u: {}, opp: { car: 16 } }, miss ? { miss } : {});
+  const mk = (miss) => D.buildPool(sl, { model: M, week: 13, players: { a: rb("Back Runner", "GB", miss), b: rb("Steady Runner", "CHI") }, dst: {}, k: {} }, {});
+  const pool = mk({ n: 2, last: 9, avg: 11.3 }), plain = mk(null), a = P(pool, "Back Runner"), b = P(pool, "Steady Runner");
+  assert.deepStrictEqual(a.miss, { n: 2, last: 9, avg: 11.3 }); assert.ok(a.flags.includes("has not played since Week 9 (missed his team's last 2 games); no number applied")); assert.strictEqual(pool.stats.back, 1);
+  assert.strictEqual(a.proj, P(plain, "Back Runner").proj, "a flag only"); assert.strictEqual(a.out, undefined); assert.strictEqual(b.miss, undefined); assert.ok(!b.flags.some((f) => /has not played/.test(f))); assert.strictEqual(plain.stats.back, 0);
+  assert.ok(P(mk({ n: 1, last: 11, avg: 9 }), "Back Runner").flags.includes("has not played since Week 11 (missed his team's last game); no number applied"));
+  assert.deepStrictEqual(D.BACK, { lo: 0.72, hi: 0.78, rest: 0.9, n: 354, minAvg: 8 });
 });

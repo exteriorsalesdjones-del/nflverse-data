@@ -53,7 +53,7 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | 13 | Late swap strategy and the FLEX spot | |
 | 14 | Contest selection: rake, field size, payout shape, bankroll for a small player | built Dec 2 by the owner's other chat (contest finder on the DFS tab: fee bands, house cut, payout shape); not researched or tested in these runs |
 | 15 | Outcome curves: are our floors/ceilings right for stacks (lineup level), not just players | done Dec 2 (run 11): the simulated ceiling of a stack's combined score holds on real games (15.2-15.5% above it, target 15%). The highest-projected players' curves are about 9% too wide, so a lineup's total swings 26.6 points in the simulation against 24.7 in real weeks |
-| 16 | Thursday: implement the queued changes that passed their tests | in progress. Run 12: items A and B. Run 13: item C, the injury-report rules, the stricter quarterback rule and the truthful source label. Still to build (run 14): missed-games flag, correlation cap for sets of five, the two simulation accuracy fixes, measured stack numbers on the page, DraftKings season average in the archive |
+| 16 | Thursday: implement the queued changes that passed their tests | in progress. Run 12: items A and B. Run 13: item C, the injury-report rules, the stricter quarterback rule and the truthful source label. Run 14: the measured stack numbers, the missed-games flag, the score rule for sets of five (as a choice, not the default: see run 14) and DraftKings' season average in the archive. **Not built before the freeze:** the two simulation accuracy fixes, the exact single-game search for builds, the standings reader (reasons in run 14) |
 | 17 | Friday: re-test everything, freeze, prepare the publish list | |
 | 18 | Saturday: final summary: what improved, what did not, what awaits "push and publish" | |
 
@@ -77,15 +77,15 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | Archive each week's salaries and pre-kickoff projections, and grade them after the games | No free salary + ownership history found; our own archive is the reliable route. Built Nov 30: archive, grading, scores on saved lineups, report card | **built Nov 30**, local; needs publishing before Tue Dec 1 8:40 AM ET or Week 12's slates are overwritten |
 | Ownership estimate from salary, projection and position | Needs realized ownership to fit and check. Run 4: none free in bulk; a contest standings file gives it for one contest | blocked until a standings file is on hand |
 | Replay the lineup builder on each graded week's real slates (`research/dfs_replay.js`) | Run 3: works on 14 Week 12 slates in under a minute | **adopted** as a weekly measurement (research only, nothing in the app) |
-| Keep DraftKings' season average with each archived salary row | Run 3 used it as a benchmark for Week 12 from a one-off copy; the archive does not keep it | to build Thursday (#16) |
+| Keep DraftKings' season average with each archived salary row | Run 3 used it as a benchmark for Week 12 from a one-off copy; the archive does not keep it | **built Dec 3 (run 14):** slate rows written from now on end with it (`dk_avg`); rows already kept are unchanged |
 | Change a goal's rule or the projection by position because of Week 12 | Run 3: the three goals did not separate on real results; Week 12's position gaps (QB, RB, TE) are within one week's noise and absent over 2026 Weeks 1-11 | **not now**: look again after Week 13 |
-| Read a DraftKings contest standings file: real ownership, the real spread of scores, the user's real finish | Run 4: the file exists and is free to any entrant for about 10 days; its layout is known from DraftKings' help pages and open-source readers, not yet from a real file | to build Thursday (#16); needs one real file to confirm the layout. Keep only percentages and score levels, never other entrants' names |
+| Read a DraftKings contest standings file: real ownership, the real spread of scores, the user's real finish | Run 4: the file exists and is free to any entrant for about 10 days; its layout is known from DraftKings' help pages and open-source readers, not yet from a real file | **not built (run 14):** still no real file to confirm the layout. Keep only percentages and score levels, never other entrants' names |
 | Let the assumed field pile onto an obvious play (above 40% on one player) | Run 4: real chalk reached 65-71% in Weeks 10-11; our field tops out near 31% | test more once real ownership is on hand; no change on anecdotes |
-| Multi-game slates, sets of five: replace the rule "no player in all five lineups" with "two lineups' simulated scores correlate at most 0.65" (the fixed numbers stay as options) | Run 5: on 4 Week 12 slates x 2 plans, "at least one lineup in the top slice" rose in 8 of 8 cells (+0.5 to +1.4 points on about 14-24%). Run 9, Week 13 (new slates and projections): ahead in 4 of 4 cells but by less (+0.05 to +0.44), clearly in 1; cash coverage level on average over the 12 cells (+0.1, from -1.1 to +0.8). With 2 to 4 lineups it did nothing on large slates and lost on small ones (-1.08 ± 0.24 on a 3-game slate), because the app has no exposure rule to replace there. Simulated slates and the assumed field only; real Week 12 points showed no difference either way | **adopt for sets of five on multi-game slates only, build Thursday (#16).** A small gain (about half a point of chance), not shown on real results. Sets of 2 to 4: no change |
+| Multi-game slates, sets of five: replace the rule "no player in all five lineups" with "two lineups' simulated scores correlate at most 0.65" (the fixed numbers stay as options) | Run 5: on 4 Week 12 slates x 2 plans, "at least one lineup in the top slice" rose in 8 of 8 cells (+0.5 to +1.4 points on about 14-24%). Run 9, Week 13 (new slates and projections): ahead in 4 of 4 cells but by less (+0.05 to +0.44), clearly in 1; cash coverage level on average over the 12 cells (+0.1, from -1.1 to +0.8). With 2 to 4 lineups it did nothing on large slates and lost on small ones (-1.08 ± 0.24 on a 3-game slate), because the app has no exposure rule to replace there. Simulated slates and the assumed field only; real Week 12 points showed no difference either way | **built Dec 3 (run 14) as a choice, off by default.** The check of the built version on Week 13 was level on the main slate (-0.07 ± 0.19, -0.15 ± 0.22) and ahead on the Thursday-to-Monday slate (+0.74 ± 0.18, +0.45 ± 0.25), which did not meet the bar for a default. Test more: new weeks' slates. Sets of 2 to 4: no change |
 | Single-game slates: the same correlation cap | Run 5: worse on 2 of 4 games (top slice -2.3 to -2.7 points, cash coverage -7 to -10), level on the other 2: lineups from one game move together by nature | **dropped** for single games |
 | Remove the limits altogether | Run 5: top slice up a little, cash coverage down about 1 to 2.5 points everywhere | **dropped** as a default (still available by raising both limits) |
 | Game-script builds (owner's item A): pick a script per game; lineups built from projections multiplied by the measured lift for each role under that script; each lineup labeled | Run 6: lifts are large and stable (2021-2026, and 2026 alone). On 11 real single games a set spread over four scripts had the higher best lineup in 8, by 1 point on average: not separable from chance | **adopt, build Thursday (#16)**: run 7's larger test passed. Captain inside a script lineup by script-adjusted projection (ceiling was no better). **Built Dec 3 (run 12), local.** Re-test with the app's own builder on Week 12's 11 real single games: the script five's best lineup scored 99.5 against 100.8 for the usual five (-1.3 ± 3.9), level within noise. Offered as the owner's choice; not claimed as better than the usual build |
-| Exact search for the best single-game lineup | Run 6: the app's solver missed the true highest-projection lineup in 4 of 11 slates (by 0.5 to 0.9 points) and the true best in hindsight in 2 of 11 | test speed on a phone, then build Thursday (#16) |
+| Exact search for the best single-game lineup | Run 6: the app's solver missed the true highest-projection lineup in 4 of 11 slates (by 0.5 to 0.9 points) and the true best in hindsight in 2 of 11 | **not built for one-off builds (run 14):** the exact search is in the engine since run 13 (the weekly check uses it) but has not been timed on a phone |
 | Single-game slates: at most one running back per team (owner's item B) | Run 7, 979 lineups with two backs from one team: the one-back version scored +1.15 ± 0.40 real points and reached 80% of the best possible 23.3% of the time against 20.7% | **built Dec 3 (run 12), local:** on by default for single games, with a switch. With the app's builder on 11 real slates: best of five +1.08 ± 1.15 |
 | Single-game slates: no defense beside the opposing quarterback at captain (owner's item B) | Run 7, 431 such lineups: without that defense -1.4 ± 0.58 real points, near-best 18.3% against 20.4% | **not a default. Built Dec 3 (run 12), local,** as a switch that is off unless the owner turns it on. With the app's builder on 11 real slates it cost 1.90 ± 1.01 points on the best of five |
 | Single-game slates: captain chosen by ceiling instead of projection (owner's item B) | Run 7, 1,538 games: lineup -1.31 ± 0.28 real points, near-best 25.9% against 27.5% (the ceiling captain is the game's top scorer a little more often, 23% against 20%) | **dropped** |
@@ -95,12 +95,12 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | Count a Questionable running back, receiver or tight end at 70% of his projection, labeled, with a switch | Run 10: fitted on 2021-2024 (503 player-weeks: 0.69 of the usual level); checked on 2025-2026 (146): 15.6% of squared error removed (90% range 5.9% to 25.9%), 75% played, 72% of the usual points | **built Dec 3 (run 13)**: 70%, labeled with the number before it, switch on the slate step; only on a report for the slate's own week |
 | Say which week's report a status comes from; show last week's "Out" as "out last week, no new report yet" instead of "Out" | Run 10: early in the week the app carries last week's report. Of 408 players listed Out the week before and still on the team, 41% played the next game (32% of their usual points) | **built Dec 3 (run 13)**: the projections file now records the report's week; last week's statuses read "listed Out in Week 12; no report yet for Week 13" and change nothing |
 | Page: withdraw a quarterback's projection whenever DraftKings prices a teammate quarterback higher (today only when 12% higher), and name the source truthfully | Run 10, Week 12: DraftKings' dearest quarterback was the main passer on 24 of 24 teams, including all 5 where the gap was under 12% (Seattle's Lock slipped through at 10%). This week the file says "DraftKings salaries" for San Francisco and the Chargers while projecting the other quarterback | **built Dec 3 (run 13)**: any dearer teammate; the file's source label now says when DraftKings' starter was passed over because the report lists him out |
-| Flag a player who has missed his team's recent games ("has not played since Week 7") | Run 10: back with no flag after 1, 2, 3+ missed games (208, 68, 78 player-weeks) they scored 78%, 72%, 77% of their average against 90% for players who had not missed; 85-91% played | **adopt the flag, build Thursday (#16).** A discount: test more (small samples) |
+| Flag a player who has missed his team's recent games ("has not played since Week 7") | Run 10: back with no flag after 1, 2, 3+ missed games (208, 68, 78 player-weeks) they scored 78%, 72%, 77% of their average against 90% for players who had not missed; 85-91% played | **built Dec 3 (run 14):** flag and a line on the slate step, no number applied. A discount: test more (small samples) |
 | One full refresh on Saturday morning | Run 10: game statuses for Sunday's teams are published Friday afternoon, after the Friday 8:40 AM refresh; the next full refresh is Sunday about 10 AM ET. A lineup built on Saturday sees no Out or Questionable tags from the report | **done Dec 3:** the owner said yes. The weekly full refresh now runs Tuesday, Friday and Saturday at 8:40 AM ET (one field of its schedule changed; its instructions and the hourly task are untouched). It asks the price feed for nothing extra: the price step only contacts the feed when a kickoff slot is due. To check on Sat Dec 5: that the run happened and Friday's game statuses reached the app |
 | A default stack rule for tournament lineups (QB + 1 or QB + 2 on every lineup) | Run 11. Worth on real results, 101 weeks, same lineup with and without the stack: QB + 1 is worth 1.9 points of score at the top 1% (1.3 to 2.4), QB + 2 4.2 (3.1 to 5.3). Cost with real salaries, 4 slates: the set's average projection falls 0.4 to 0.95 points (QB + 1) and 1.1 to 3.7 (QB + 2). Gain minus cost by slate: QB + 1 +0.1, 0.0, +0.5, -0.3; QB + 2 -1.3, 0.0, -0.5, +0.6. In the simulation, with or without the two corrections below, no rule beat "builder decides" | **no change.** The rule stays an option |
-| Simulation: give the quarterback's second wide receiver and first tight end their own tie with him (0.32 and 0.25; today every wide receiver after the first shares 0.23 and every tight end 0.19) | Run 11, each season from the other five: real tie with the second receiver 0.32 (0.30 to 0.35), third and later 0.18, first tight end 0.25, later tight ends 0.12. Both having a big game together: real 4.85% for a quarterback and a second usable receiver, today's table 3.66%, finer table 4.12%. The simulated worth of a double stack moves from 2.6 to 2.8 points against 4.2 real. Lineup sets built with it were no better on fresh slates (-0.3 to -0.7 points of top-1% chance on 4 slates, each within noise) | **adopt as an accuracy fix, build Thursday after the owner's items (#16).** No lineup gain shown or claimed |
-| Outcome curves for the highest-projected players: ten ranges instead of seven, and beyond the last range the upper half widens with the square root of the projection instead of in proportion | Run 11, each season from the other five, 3,585 player-games projected at 20+ (QB), 14+ (RB), 16+ (WR), 11+ (TE): results above the ceiling 13.6% today, 14.8% with the change (target 15%); above the 95th percentile 3.7% and 4.3% (target 5%); simulated spread 9% too wide today, 4% with the change. Everyone else unchanged (15.3%, 5.2%). A lineup's swing around its projection: real 24.7 points, simulated 26.6 today and 25.5 with both corrections | **adopt as an accuracy fix, build Thursday after the owner's items (#16);** compare the builder's sets on fresh slates before Friday's freeze. Shown ceilings of top players and of lineups come down a little (2 to 4 points on a lineup on the four test slates) |
-| Show the measured stack numbers beside the stack option on the DFS tab | Run 11: at equal projection, top 1% of comparable lineups 0.75% with no stack, 0.93% with QB + 1, 1.19% with QB + 2, 1.32% with QB + 2 and a bring-back (real results 2021-2026); what a rule costs in projection is shown by the build itself | **adopt, build Thursday (#16)** |
+| Simulation: give the quarterback's second wide receiver and first tight end their own tie with him (0.32 and 0.25; today every wide receiver after the first shares 0.23 and every tight end 0.19) | Run 11, each season from the other five: real tie with the second receiver 0.32 (0.30 to 0.35), third and later 0.18, first tight end 0.25, later tight ends 0.12. Both having a big game together: real 4.85% for a quarterback and a second usable receiver, today's table 3.66%, finer table 4.12%. The simulated worth of a double stack moves from 2.6 to 2.8 points against 4.2 real. Lineup sets built with it were no better on fresh slates (-0.3 to -0.7 points of top-1% chance on 4 slates, each within noise) | adopt as an accuracy fix. **Not built before the freeze (run 14):** build after the weekend, with the builder comparison first. No lineup gain shown or claimed |
+| Outcome curves for the highest-projected players: ten ranges instead of seven, and beyond the last range the upper half widens with the square root of the projection instead of in proportion | Run 11, each season from the other five, 3,585 player-games projected at 20+ (QB), 14+ (RB), 16+ (WR), 11+ (TE): results above the ceiling 13.6% today, 14.8% with the change (target 15%); above the 95th percentile 3.7% and 4.3% (target 5%); simulated spread 9% too wide today, 4% with the change. Everyone else unchanged (15.3%, 5.2%). A lineup's swing around its projection: real 24.7 points, simulated 26.6 today and 25.5 with both corrections | adopt as an accuracy fix. **Not built before the freeze (run 14):** build after the weekend; compare the builder's sets on fresh slates first. Shown ceilings of top players and of lineups come down a little (2 to 4 points on a lineup on the four test slates) |
+| Show the measured stack numbers beside the stack option on the DFS tab | Run 11: at equal projection, top 1% of comparable lineups 0.75% with no stack, 0.93% with QB + 1, 1.19% with QB + 2, 1.32% with QB + 2 and a bring-back (real results 2021-2026); what a rule costs in projection is shown by the build itself | **built Dec 3 (run 14)** |
 | Make shared big games more likely in the simulation than one tie number allows | Run 11: after both corrections a double stack is still worth 1.5 points more on real results than in the simulation (0.4 to 2.6), and a quarterback and his receiver both have big games more often than the simulation's method gives even at the right tie (5.3% against 4.7%) | **test more, after the weekend.** Not built |
 
 ---
@@ -1223,3 +1223,80 @@ standings reader still needs a real file.
 
 **Decision.** Built and committed locally; waits for "push and publish". Next run: the remaining queue above, then
 Friday's re-test and freeze.
+
+## Run 14 — Thu Dec 3 2026, 7:45 PM ET — build day, part 3: the rest of the queue, and a check that changed one decision
+
+**What was built.** Nothing new was researched. No feed requests, nothing pushed or published.
+
+1. **Measured stack numbers beside the stack option** (queue, run 11). The text under "Stack rule" now gives what
+   stacks did on real results: lineups of equal projection that differ only in the stack reached the top 1% of
+   comparable lineups 0.75% of the time with no stack, 0.93% with quarterback + 1, 1.19% with + 2, 1.02% with + 1 and an
+   opponent, 1.32% with + 2 and an opponent (101 weeks, 2021-2026). It says this is a place among matched lineups, not
+   in a real contest, and that a forced rule cost 0.4 to 0.95 points of projection (+ 1) and 1.1 to 3.7 (+ 2) on four
+   test slates, about what the stack is worth. The numbers live in one place (`DFS.STACK_MEASURED`); the builder does
+   not use them.
+2. **Flag for players back from missed games** (queue, run 10). The refresh now marks a running back, receiver or
+   tight end who averaged 8+ DraftKings points over his last four games and has sat out his team's finished games
+   since (`missed_games()` in `refresh/dfs.py`; a stat line or an offensive snap counts as playing; a bye is not a
+   missed game; a traded player is counted against his new team). The page shows "has not played since Week N (missed
+   his team's last K games); no number applied" on the player, and one line on the slate step with the measured
+   numbers (72 to 78% of usual points on return against 90% for the rest, 354 player-weeks, a small sample). **No
+   projection is changed.** On the real Week 13 files: 9 of 292 projected players are flagged; 6 of them are Out,
+   Doubtful or inactive this week and 3 are Questionable; every other field of every projection is identical to
+   before (`research/experiments/missed_games_week13.log`).
+3. **The score rule for sets of five** (queue, runs 5 and 9): built, but as a **choice that is off by default**
+   (next section).
+4. **DraftKings' season average kept with archived salary rows.** Slate rows written from now on are
+   `[name, pos, team, salary, game, status, dk_avg]`. Rows already in the archive are not rewritten, and every reader
+   uses the first six columns.
+
+**Check of the built score rule, before making it the default.** The app's own engine (not the trial copy), real
+Week 13 DraftKings salaries, the projections published on Dec 3, 12 seeds, every rate on 4,000 slates not used for
+building or choosing. "Fixed limits" is today's default (two lineups share at most 6 of 9, one player in at most 4
+of 5). `research/experiments/corr_rule_port_check.js` and `.log`.
+
+| Slate | Plan | Top slice, fixed limits | Top slice, score rule | Change | Cash coverage change | Players in all five |
+|---|---|---|---|---|---|---|
+| Main | 5 aggressive | 13.71% | 13.64% | -0.07 ± 0.19 (ahead in 3 of 12 seeds) | +0.0 ± 0.6 | 0.4 |
+| Main | 3 aggressive + 2 balanced | 13.78% | 13.64% | -0.15 ± 0.22 (5 of 12) | +0.3 ± 0.5 | 0.3 |
+| Thu-Mon | 5 aggressive | 15.66% | 16.40% | **+0.74 ± 0.18** (12 of 12) | +0.9 ± 0.6 | 1.4 |
+| Thu-Mon | 3 aggressive + 2 balanced | 15.83% | 16.28% | +0.45 ± 0.25 (8 of 12) | -0.2 ± 0.5 | 0.9 |
+
+- Mean change +0.24 points. Clearly ahead in 1 of 4 cells, clearly behind in none. Build time is the same (3.1 and
+  3.9 seconds a set either way).
+- The bar for making it the default was set after the main slate's two cells were in and before the
+  Thursday-to-Monday cells finished: a positive mean **and** at least 3 of 4 cells ahead. It is ahead in 2 of 4.
+  **Not met.**
+- Across all three tests: Week 12, ahead in 8 of 8 cells (+0.5 to +1.4); Week 13 in run 9, ahead in 4 of 4 by less
+  (+0.05 to +0.44); Week 13 today with newer projections, level on the main slate and ahead on Thursday-to-Monday.
+  Where it gains, one or more players sit in all five lineups, which the default forbids.
+- So: **built as a choice, the default unchanged.** In "I'll set goal and risk", with five tournament lineups on a
+  multi-game slate and at least three of them aggressive, a switch offers it; it replaces both limits, and the result
+  says which rule applied and how alike the lineups came out (average shared players and score correlation, shown
+  for every set now). It is not offered where it was not tested or lost: single games, sets of 2 to 4, cash games,
+  highest-ceiling plans. The automatic builder does not use it. Choosing it gives exactly the tested setting (unit
+  test).
+
+**Not built, and why.**
+- **The two simulation accuracy fixes** (the finer table of ties; the curve rule for top players). They change the
+  simulation, the outcome curves in the page and in the refresh code, the model file and every ceiling the app shows,
+  on the evening before the freeze. Neither showed a lineup gain, and the queue asked for a comparison of the
+  builder's sets on fresh slates first, which did not fit in this run. They stay queued for after the weekend; the
+  tested tables and trial code are in `research/experiments`.
+- **Exact single-game search for one-off builds.** The exact search is in the engine since run 13 (the weekly check
+  uses it), but it has not been timed on a phone, which the queue made a condition.
+- **The DraftKings standings reader.** Still no real file to confirm the layout.
+
+**Re-tests after the build.** Engine and page unit tests 97 of 97 (four new: the score rule's scope, the build under
+it, the stack numbers, the missed-games flag). Refresh tests 43 of 43 (five new on missed games, one extended for the
+archive column); bets 23, blend switch 13, grading ok, live feed 19, live touchdowns 24, odds feed 64. In a browser at
+phone width: this run's check 16 of 16 (`research/experiments/browser_run14_check.js`), injuries 12 of 12, learning 25
+of 25, game scripts 16 of 16, DFS regressions 25 of 25. No page errors, no sideways scroll.
+
+**What the owner will see after a publish.** The stack numbers at once. The score-rule switch at once (set it
+yourself, five lineups, multi-game tournament). The "back from missed games" flag and the archive column only after
+the refresh code is pushed and a full refresh has run; until then the page shows no such line (tested with a data
+file that lacks the field).
+
+**Decision.** Committed locally; waits for "push and publish". Friday: re-test on Friday's data and freeze; list
+exactly what would be published.

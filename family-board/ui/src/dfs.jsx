@@ -16,7 +16,10 @@ const stamp = (iso) => (iso ? FB.fmtEt(Date.parse(iso), { month: "short", day: "
 const SITE = { dk: "DraftKings", fd: "FanDuel" };
 const KINDS = [["tournament", "Tournament (top-heavy prizes)"], ["double_up", "Double-up"], ["fifty_fifty", "50/50"], ["h2h", "Head-to-head"], ["winner_take_all", "Winner takes all"]];
 const TYPE = { aggressive: ["Aggressive", "secondary"], balanced: ["Balanced", "primary"], ceiling: ["Highest ceiling", "warning"], script: ["Built for a script", "info"] };
-export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, mode: "auto", goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, oneRb: true, noDstQb: false, qCut: true, applied: {}, scriptGame: null, script: "spread", result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, ctype: "all", csort: "fit", roomOnly: false };   // kept while you move between tabs
+// what stacks did on real results (research log, run 11), from the numbers kept in the engine
+export const stackMeasured = () => { const m = DFS.STACK_MEASURED, p = (k) => (100 * m.top1[k]).toFixed(2) + "%";
+  return `Measured on real results (${m.weeks} weeks, ${m.seasons}): lineups with the same projection that differ only in the stack reached the top 1% of comparable lineups this often: no stack ${p("none")}, quarterback + 1 ${p("1")}, quarterback + 2 ${p("2")}, + 1 and an opponent ${p("1b")}, + 2 and an opponent ${p("2b")}. That is a place among matched lineups, not in a real contest. Forcing a stack also costs projection (on four test slates ${m.cost["1"][0]} to ${m.cost["1"][1]} points for + 1 and ${m.cost["2"][0]} to ${m.cost["2"][1]} for + 2, about what the stack is worth), so the default lets the builder decide; it already pairs a quarterback with a teammate in most lineups.`; };
+export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, mode: "auto", goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, scoreRule: false, oneRb: true, noDstQb: false, qCut: true, applied: {}, scriptGame: null, script: "spread", result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, ctype: "all", csort: "fit", roomOnly: false };   // kept while you move between tabs
 const tick = () => new Promise((r) => setTimeout(r, 0));
 // entry fee ranges for the contest finder: [label, lowest fee, highest fee] (null = no limit)
 const FEES = [["Any fee", null, null], ["$5 or less", null, 5], ["$6 to $25", 5.01, 25], ["$26 to $100", 25.01, 100], ["$101 to $500", 100.01, 500], ["Over $500", 500.01, null]];
@@ -40,7 +43,7 @@ const FileButton = ({ label, onText, accept = ".csv,.txt,text/csv,text/plain", t
   <Button component="label" variant="outlined" sx={{ minHeight: 44 }} data-testid={testid}>{label}
     <input hidden type="file" accept={accept} onChange={async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) onText(await readFile(f), f.name); }} /></Button>
 );
-const Est = ({ children }) => <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>{children}</Typography>;
+const Est = ({ children, ...p }) => <Typography variant="caption" color="text.secondary" sx={{ display: "block" }} {...p}>{children}</Typography>;
 
 /* the imported DraftKings slate rows -> the same shape an uploaded file gives */
 export function slateFromDk(sl, at) {
@@ -79,6 +82,7 @@ export function DfsView() {
   if (proj === undefined) return <Box sx={{ p: 2, color: "text.secondary" }}>Loading DFS data…</Box>;
   const model = (proj && proj.model) || {}; const noProj = !proj || !Object.keys(proj.players || {}).length;
   const plan = Array.from({ length: U.n }, (_, i) => (U.goal === "ceiling" ? "ceiling" : i < Math.min(U.aggr, U.n) ? "aggressive" : "balanced"));
+  const ruleFits = DFS.scoreRuleFits(rl, plan, contest), ruleOn = ruleFits && U.scoreRule;   // five tournament lineups on a multi-game slate: the score rule can replace the two fixed limits (a choice, off by default)
   const myForContest = contest ? doc.lineups.filter((l) => l.cid === contest.id) : [];
   const room = contest ? DFS.entryRoom(contest, (+contest.have || 0), U.n) : null;
   // Picking an imported contest. From the ranking after a build, the lineups stay on screen (they are what was ranked).
@@ -93,7 +97,7 @@ export function DfsView() {
       const sp = U.mode === "script" ? scriptPick(pool, proj) : null;
       const res = sp ? await DFS.scriptBuild(pool, model, base, U.n, U.script === "spread" ? { spread: sp.game, odds: sp.odds ? { [sp.game]: sp.odds } : null } : { scripts: { [sp.game]: U.script } }, (f, t) => setBusy([f, t]), tick)
         : auto ? await DFS.autoBuild(pool, model, base, U.n, (f, t) => setBusy([f, t]), tick)
-        : await DFS.generate(pool, model, { ...base, plan, stack, risk: U.risk, valueEmphasis: U.value, maxShared: U.maxShared || undefined, maxExposure: U.maxExp || undefined }, (f, t) => setBusy([f, t]), tick);
+        : await DFS.generate(pool, model, { ...base, plan, stack, risk: U.risk, valueEmphasis: U.value, ...(ruleOn ? { scoreRule: true } : { maxShared: U.maxShared || undefined, maxExposure: U.maxExp || undefined }) }, (f, t) => setBusy([f, t]), tick);
       // what the builder picked becomes the starting point if you switch to setting it yourself
       if (auto && res.auto) { const pk = res.auto.picked; U.risk = pk.risk; U.value = pk.value; U.stack = "none"; U.maxShared = null; U.maxExp = null;
         if (pk.plan.every((t) => t === "ceiling")) U.goal = "ceiling"; else { U.goal = "mix"; U.aggr = pk.plan.filter((t) => t === "aggressive").length; } }
@@ -139,13 +143,17 @@ export function DfsView() {
               <Slider aria-labelledby="dfs-risk-l" value={U.risk} min={0} max={1} step={0.1} onChange={(e, v) => { U.risk = v; re(); }} /><Est>Higher risk builds more lineups around boom outcomes and stacks instead of the steady projection.</Est></Box>
           </Box>
           <Stack direction="row" sx={{ gap: 2, flexWrap: "wrap" }}>
-            <TextField select label="Most players two lineups share" value={U.maxShared || (rl.single ? 4 : 6)} onChange={(e) => { U.maxShared = +e.target.value; re(); }} sx={{ minWidth: 230 }}>
+            <TextField select label="Most players two lineups share" value={ruleOn ? 0 : U.maxShared || 0} disabled={ruleOn} onChange={(e) => { U.maxShared = +e.target.value || null; re(); }} sx={{ minWidth: 230 }} slotProps={{ htmlInput: { "data-testid": "dfs-max-shared" } }}>
+              <MenuItem value={0}>{ruleOn ? "Replaced by the score rule" : `Automatic (${rl.single ? 4 : 6} of ${rl.slots.length})`}</MenuItem>
               {Array.from({ length: rl.slots.length - 1 }, (_, i) => i + 1).map((n) => <MenuItem key={n} value={n}>{n} of {rl.slots.length}</MenuItem>)}</TextField>
-            <TextField select label="Most lineups one player is in" value={U.maxExp || Math.max(1, Math.ceil(U.n * (rl.single ? 1 : 0.8)))} onChange={(e) => { U.maxExp = +e.target.value; re(); }} sx={{ minWidth: 230 }}>
+            <TextField select label="Most lineups one player is in" value={ruleOn ? 0 : U.maxExp || 0} disabled={ruleOn} onChange={(e) => { U.maxExp = +e.target.value || null; re(); }} sx={{ minWidth: 230 }} slotProps={{ htmlInput: { "data-testid": "dfs-max-exp" } }}>
+              <MenuItem value={0}>{ruleOn ? "Replaced by the score rule" : `Automatic (${Math.max(1, Math.ceil(U.n * (rl.single ? 1 : 0.8)))} of ${U.n})`}</MenuItem>
               {Array.from({ length: U.n }, (_, i) => i + 1).map((n) => <MenuItem key={n} value={n}>{n} of {U.n}</MenuItem>)}</TextField>
           </Stack>
+          {ruleFits && <Box data-testid="dfs-score-rule"><FormControlLabel control={<Switch checked={!!U.scoreRule} onChange={(e) => { U.scoreRule = e.target.checked; U.result = null; re(); }} slotProps={{ input: { "data-testid": "dfs-score-rule-switch" } }} />} label="Keep the five lineups apart by their simulated scores instead (a choice, off by default)" />
+            <Est>In place of the two limits above, any two lineups' simulated scores may correlate at most {DFS.DIVERSITY.corr}. Tested on simulated slates only, for the chance that at least one of the five reaches the top 1%: ahead of the limits in 8 of 8 comparisons on Week 12 (by 0.5 to 1.4 points on about 14 to 24%); on Week 13 level on the main slate and ahead on the Thursday-to-Monday slate (by 0.5 to 0.7). Cash coverage was level. One player can then be in all five lineups. It stays a choice until it holds up on more weeks; real results so far show no difference either way.</Est></Box>}
           {!rl.single && <TextField select label="Stack rule for aggressive and highest-ceiling lineups" value={U.stack} onChange={(e) => { U.stack = e.target.value; U.result = null; re(); }} slotProps={{ htmlInput: { "data-testid": "dfs-stack" } }}
-            helperText="The builder already pairs a quarterback with a teammate in most lineups. In our tests on simulated slates, requiring one teammate changed nothing and requiring two lowered the projection without a clear gain at the top; analyses of real contests favour double stacks, which this app cannot confirm without ownership data.">
+            helperText={<span data-testid="dfs-stack-measured">{stackMeasured()}</span>}>
             <MenuItem value="none">Let the builder decide (default)</MenuItem><MenuItem value="1">Quarterback + 1 of his pass catchers</MenuItem><MenuItem value="2">Quarterback + 2 of his pass catchers</MenuItem>
             <MenuItem value="1b">Quarterback + 1, and a player from the other team</MenuItem><MenuItem value="2b">Quarterback + 2, and a player from the other team</MenuItem></TextField>}
           </>}
@@ -205,6 +213,7 @@ function SlateStep({ proj, dk, slate, pool, rl, setSlate, re }) {
         {games.length > 0 && <Typography variant="body2">{games.map((g) => `${g.key} ${g.startMs ? FB.fmtEt(g.startMs, {}) : ""}`).join(" · ")}</Typography>}
         {(pool.warnings || []).map((w, i) => <Alert key={i} severity="warning" sx={{ borderRadius: 2 }} data-testid="dfs-qb-warning">{w}</Alert>)}
         <InjuryLine pool={pool} re={re} />
+        <BackLine pool={pool} />
         <RulesBox rl={rl} slate={slate} re={re} />
       </>}
     </Sec>
@@ -214,6 +223,11 @@ const model_name = (proj) => (proj.model && proj.model.name) || "app model";
 
 /* Which week's injury report the statuses are from, and what was done with it. Only a report for the slate's own
    week removes or discounts anyone (research log, run 10); last week's is shown as last week's. */
+// Players coming back from missed games: a plain list and what was measured. A flag only; nothing is reduced.
+export function BackLine({ pool }) {
+  const back = pool.players.filter((p) => p.miss && !p.out && p.proj !== null).sort((a, b) => b.proj - a.proj); if (!back.length) return null; const B = DFS.BACK;
+  return (<Typography variant="caption" color="text.secondary" sx={{ display: "block" }} data-testid="dfs-back-line"><b>Back from missed games:</b> {back.slice(0, 8).map((p) => `${p.name} (last played Week ${p.miss.last}, missed ${p.miss.n})`).join(", ")}{back.length > 8 ? ` and ${back.length - 8} more` : ""}. In real results from 2021 to 2026, players like these who returned with no injury flag scored {Math.round(100 * B.lo)} to {Math.round(100 * B.hi)}% of their usual points, against {Math.round(100 * B.rest)}% for players who had not missed ({B.n} player-weeks, a small sample). Shown as a flag only: their projections are not reduced.</Typography>);
+}
 export function InjuryLine({ pool, re }) {
   const j = pool.injuries, st = pool.stats; if (!j || j.week == null) return null;
   const outs = pool.players.filter((p) => p.outBy === "report"), qs = pool.players.filter((p) => p.q && p.fullProj != null), names = (a) => a.slice(0, 6).map((p) => p.name).join(", ") + (a.length > 6 ? ` and ${a.length - 6} more` : "");
@@ -484,6 +498,7 @@ function Results({ res, rl, pool, contest, slate, onSave, download, re, saved, f
         {L.some((l) => l.type === "ceiling") && <Typography variant="body2">Ceilings (85th-percentile total on simulated slates): {L.map((l, i) => `L${i + 1} ${f1(l.sim.p85)}`).join(", ")}. For comparison, the highest-projection lineup's ceiling is {f1(res.reference.sim.p85)} (projection {f1(res.reference.proj)}).</Typography>}
         {A.proj != null && B.proj != null && <Typography variant="body2">Aggressive vs balanced (averages): projection {f1(A.proj)} vs {f1(B.proj)}; ceiling {f1(A.ceil)} vs {f1(B.ceil)}; beat the assumed cash line {pc(A.cash)} vs {pc(B.cash)}; reached the top slice {pc(A.top)} vs {pc(B.top)}.</Typography>}
         {res.set && L.length > 1 && <Typography variant="body2">As a set, on the simulated slates: at least one lineup beat the assumed cash line on {pc(res.set.anyCash)} of them, and at least one reached the top {pc(res.set.tail)} on {pc(res.set.anyTop)}. Unvalidated, like the single-lineup rates.</Typography>}
+        {res.diversity && L.length > 1 && res.diversity.corr !== null && <Typography variant="body2" data-testid="dfs-diversity">How alike the lineups are: any two share {f1(res.diversity.shared)} players on average and their simulated scores correlate {res.diversity.corr.toFixed(2)} ({res.diversity.rule === "corr" ? `rule: at most ${res.diversity.maxCorr}, in place of the two fixed limits` : `limits: two lineups share at most ${res.diversity.maxShared}, one player is in at most ${res.diversity.maxExposure}`}{res.diversity.loosened ? "; loosened for at least one lineup" : ""}).</Typography>}
         <Typography variant="body2" sx={{ mt: 0.5 }}><b>Player exposure:</b> {expo.filter((e) => e.count > 1).map((e) => `${e.name} ${e.count}/${L.length}`).join(", ") || "no player appears twice"}. {expo.filter((e) => e.count === 1).length} players appear once.</Typography>
         {res.script && <Typography variant="body2" data-testid="dfs-script-set"><b>Scripts:</b> {L.map((l, i) => `L${i + 1}: ${scriptText(l) || "no script"}`).join(" | ")}. A script lineup is the highest-projected lineup if that script happens; its floor, ceiling and finish rates above are measured with no script, like every other lineup.</Typography>}
         <Typography variant="body2"><b>Stacks:</b> {L.map((l, i) => `L${i + 1}: ${rl.single ? `${l.slots[0].player.name} ${rl.slots[0][0]}` : l.stack.label}`).join(" | ")}</Typography>

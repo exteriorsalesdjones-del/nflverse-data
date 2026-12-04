@@ -324,6 +324,44 @@ def site_starters(dk_doc: dict | None, max_age_h: float = 96, now: datetime | No
     return best
 
 
+MISS_MIN_AVG = 8.0      # the group that was measured: averaged 8+ DraftKings points over his last four games
+
+
+def missed_games(weekly: pd.DataFrame, snaps: pd.DataFrame, games: pd.DataFrame, teams: dict, season: int, week: int) -> dict:
+    """Players coming back from missed games (research log, run 10). `teams` is {player id: the team he is on this week}.
+    For each running back, receiver or tight end whose last four games (two at least) averaged MISS_MIN_AVG or more
+    DraftKings points: how many of that team's finished games this season he has sat out since he last played.
+    Returns {player id: {"n": games missed, "last": the last week he played, "avg": that average}} for those who missed
+    at least one. A player with no game this season is left out (nothing was measured for him). "Played" means a stat
+    line or an offensive snap that week. The page shows this as a flag only: no number is applied."""
+    if not len(weekly) or not teams:
+        return {}
+    w = weekly[weekly.position.isin(["RB", "WR", "TE"]) & weekly.player_id.isin(list(teams))]
+    if not len(w):
+        return {}
+    st = stat_lines(w); st["pts"] = [points(r, "dk") for r in st.to_dict("records")]
+    st = st.sort_values(["pid", "season", "week"])
+    done = games[(games.game_type == "REG") & (games.season == season) & (games.week < week) & games.home_score.notna() & games.away_score.notna()]
+    team_weeks = {}
+    for g in done.itertuples():
+        team_weeks.setdefault(g.home_team, []).append(int(g.week)); team_weeks.setdefault(g.away_team, []).append(int(g.week))
+    sn = snaps[(snaps.season == season) & (snaps.week < week)] if len(snaps) else snaps
+    snap_last = sn.groupby("pid").week.max().to_dict() if len(sn) else {}
+    out = {}
+    for pid, x in st.groupby("pid"):
+        last4 = x.pts.tail(4)
+        if len(last4) < 2 or float(last4.mean()) < MISS_MIN_AVG:
+            continue
+        this = x[x.season == season]
+        last = max(int(this.week.max()) if len(this) else 0, int(snap_last.get(pid, 0) or 0))
+        if not last:
+            continue
+        n = sum(1 for wk in team_weeks.get(teams[pid], []) if wk > last)
+        if n >= 1:
+            out[pid] = {"n": int(n), "last": int(last), "avg": round(float(last4.mean()), 1)}
+    return out
+
+
 def project(cache: Path = CACHE, outdir: Path = OUT, model_file: Path = MODEL_FILE) -> dict:
     model = json.loads(model_file.read_text()); slate = json.loads((outdir / "slate.json").read_text()); week = int(slate["week"])
     games = pd.read_csv(cache / "games.csv"); season = int(games[games.game_type == "REG"].season.max()) if "SEASON" not in os.environ else int(os.environ["SEASON"])
@@ -416,6 +454,12 @@ def project(cache: Path = CACHE, outdir: Path = OUT, model_file: Path = MODEL_FI
                                     "role": (c.get("role_change") or {}).get("dir"), "new_team": bool(row.team_changed),
                                     "thin": bool((row.pos == "QB" and (row.ew4_att if row.ew4_att == row.ew4_att else 0) < 15) or row.n_prev < 3)}
     no_proj = [{"n": r["name"], "t": r.team, "p": r.pos, "id": r.pid, "why": "backup quarterback" if r.pos == "QB" else "no recent role"} for _, r in cur.iterrows() if r.pid not in out_players]
+    # back from missed games: a flag on the page, no number applied (a failure here must never stop the projections)
+    try:
+        for pid, m in missed_games(weekly, snaps, games, {pid: p["t"] for pid, p in out_players.items()}, season, week).items():
+            out_players[pid]["miss"] = m
+    except Exception as e:       # pragma: no cover - defensive
+        print(f"missed-games flag skipped: {e}")
     # Where each team's projected quarterback really came from. DraftKings' starter is only the source when he is the
     # one projected: a starter the injury report on hand lists out is passed over, and the label has to say so.
     site_pid = {t: pid for pid, t in by_site.items()}; depth_set = set(depth); names = {u["pid"]: u["name"] for u in up}; qb_source = {}
@@ -644,10 +688,13 @@ def archive(outdir: Path = OUT, now: datetime | None = None) -> dict | None:
                     continue
                 if r[6] not in games:
                     games.append(r[6])
-                rows.append([r[1], r[2], DK_TEAM.get(r[5], r[5]), r[4], games.index(r[6])] + ([r[7]] if r[7] else []))
+                row = [r[1], r[2], DK_TEAM.get(r[5], r[5]), r[4], games.index(r[6])]
+                # DraftKings' own season average rides along (a plain yardstick for the projections later on). Rows kept
+                # before this was added, and files without the average, stay in the shorter form: status only when set.
+                rows.append(row + [r[7] or "", round(float(r[8]), 1)] if len(r) > 8 and r[8] is not None else row + ([r[7]] if r[7] else []))
             top = sorted(cs.get(sl.get("id"), []), key=lambda c: -(c.get("prizes") or 0))[:5]
             arc["slates"][key] = {"site": "dk", "format": sl.get("format"), "label": sl.get("label"), "start_et": sl.get("start_et"), "seen_at": dk.get("fetched_at"), "late": bool(locked), "games": games,
-                                  "cols": ["name", "pos", "team", "salary", "game", "status"], "players": rows,
+                                  "cols": ["name", "pos", "team", "salary", "game", "status", "dk_avg"], "players": rows,
                                   "contests": [[c.get("name"), c.get("fee"), c.get("field"), c.get("entered"), c.get("max_per_user"), c.get("prizes"), c.get("kind")] for c in top]}
             did["slates_saved"] += 1
     arc["version"] = 1; arc["updated_at"] = now.isoformat(timespec="seconds")

@@ -48,3 +48,13 @@ Run 13 (Dec 3, build day, part 2):
   `dfs1/data`; `dfs2`/`dfs3` are copies whose `dfs.json` has `inj_week` set to this week / last week) and replace the
   database with an in-memory stand-in.
 
+Run 14 (Dec 3, build day, part 3):
+- `corr_rule_port_check.js` + `.log`: the score rule as built into `artifact/dfs.js` against the fixed limits, on the
+  two Week 13 multi-game slates (12 seeds, 4,000 report slates). Level on Main, ahead on Thu-Mon: the reason the rule
+  is a choice and not the default. Inputs: a copy of the live `data/dfs.json` and `data/dfs_dk.json` (env `PROJ`,
+  `DK`, or the scratch paths under `S`).
+- `missed_games_week13.log`: who the missed-games flag marks on the real Week 13 files, and that nothing else in the
+  projections changed.
+- `browser_run14_check.js`: the phone-width browser check for the stack numbers, the score-rule switch and the
+  "back from missed games" line (same folder layout as the run 13 checks; `dfs2/data/dfs.json` carries `miss` on two
+  playable players and one who is out, named in `run14/back_names.json` under `S`).

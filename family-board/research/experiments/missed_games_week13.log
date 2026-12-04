@@ -1,0 +1,15 @@
+Run 14 (Dec 3 2026): the missed-games flag as built (refresh/dfs.py missed_games), on the real Week 13 files.
+Week 13, injury report on hand: Week 13. Players projected: 292 (before the change: 292); records identical apart from the new field: 292.
+Flagged (running backs, receivers and tight ends who averaged 8+ DraftKings points over their last four games and have sat out their team's games since): 9
+
+  Kenneth Walker III (RB, KC): last played Week 9, missed 3, average 23.1; this week's report: Out
+  Tee Higgins (WR, CIN): last played Week 11, missed 1, average 21.2; this week's report: Questionable
+  Bhayshul Tuten (RB, JAX): last played Week 11, missed 1, average 17.6; this week's report: Out
+  Parker Washington (WR, JAX): last played Week 11, missed 1, average 17.6; this week's report: Out
+  Emanuel Wilson (RB, SEA): last played Week 7, missed 4, average 17.0; this week's report: Inactive
+  Kayshon Boutte (WR, HOU): last played Week 11, missed 1, average 11.8; this week's report: Out
+  Josh Jacobs (RB, GB): last played Week 9, missed 2, average 11.3; this week's report: Questionable
+  Jordan Watkins (WR, SF): last played Week 11, missed 1, average 9.2; this week's report: Out
+  Denzel Boston (WR, CLE): last played Week 10, missed 1, average 8.4; this week's report: Questionable
+
+Of the flagged, 6 are Out, Doubtful or inactive this week (left out of the pool anyway) and 3 are Questionable (flagged and, for the app's own projections, counted at 70%).

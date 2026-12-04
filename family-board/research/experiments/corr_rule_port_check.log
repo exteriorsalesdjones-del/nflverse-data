@@ -1,0 +1,18 @@
+Main, 5 aggressive, 12 seeds
+  old: top slice 13.71%, cash 83.6%, projection 134.2, two lineups share 3.5 and correlate 0.45, players in all five 0.0, loosened in 0 of 12, 3.1 s (rule: limits)
+  new: top slice 13.64%, cash 83.6%, projection 134.2, two lineups share 3.6 and correlate 0.46, players in all five 0.4, loosened in 0 of 12, 3.1 s (rule: corr)
+  change: top slice -0.07 ± 0.19 points (ahead in 3 of 12 seeds), cash +0.0 ± 0.6
+Main, 3 aggressive + 2 balanced, 12 seeds
+  old: top slice 13.78%, cash 82.4%, projection 134.4, two lineups share 3.5 and correlate 0.48, players in all five 0.0, loosened in 0 of 12, 2.9 s (rule: limits)
+  new: top slice 13.64%, cash 82.8%, projection 134.4, two lineups share 3.7 and correlate 0.47, players in all five 0.3, loosened in 0 of 12, 3.1 s (rule: corr)
+  change: top slice -0.15 ± 0.22 points (ahead in 5 of 12 seeds), cash +0.3 ± 0.5
+Thu-Mon, 5 aggressive, 12 seeds
+  old: top slice 15.66%, cash 84.7%, projection 136.3, two lineups share 3.4 and correlate 0.41, players in all five 0.0, loosened in 0 of 12, 3.9 s (rule: limits)
+  new: top slice 16.40%, cash 85.6%, projection 136.9, two lineups share 3.8 and correlate 0.42, players in all five 1.4, loosened in 0 of 12, 3.9 s (rule: corr)
+  change: top slice +0.74 ± 0.18 points (ahead in 12 of 12 seeds), cash +0.9 ± 0.6
+Thu-Mon, 3 aggressive + 2 balanced, 12 seeds
+  old: top slice 15.83%, cash 84.7%, projection 136.8, two lineups share 3.5 and correlate 0.43, players in all five 0.0, loosened in 0 of 12, 3.8 s (rule: limits)
+  new: top slice 16.28%, cash 84.6%, projection 137.1, two lineups share 3.8 and correlate 0.45, players in all five 0.9, loosened in 0 of 12, 3.8 s (rule: corr)
+  change: top slice +0.45 ± 0.25 points (ahead in 8 of 12 seeds), cash -0.2 ± 0.5
+
+Cells: 4; top slice ahead in 2, clearly (more than two standard errors) in 1, clearly behind in 0; mean change 0.24 points; cash mean change 0.3 (from -0.2 to 0.9)

@@ -89,6 +89,26 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
   the other team's quarterback* is off unless you switch it on (it cost 1.4 real points in 431 past lineups).
   Players you lock are never dropped for either rule.
 
+## Stack numbers, players back from missed games, the score rule (added Dec 3 2026, run 14)
+
+- **Stack numbers.** The text under "Stack rule" shows what stacks did on real results (`STACK_MEASURED` in
+  `artifact/dfs.js`): the share of matched lineups reaching the top 1% with no stack, quarterback + 1, + 2, and each
+  with an opponent, plus what a forced rule cost in projection on four test slates. The builder does not use these
+  numbers; the default still lets it decide.
+- **Back from missed games.** The refresh marks a running back, receiver or tight end who averaged 8+ DraftKings
+  points over his last four games and has sat out his team's finished games since (`missed_games()` in
+  `refresh/dfs.py`; field `miss: {n, last, avg}` on the player in `data/dfs.json`). The page flags him ("has not
+  played since Week N") and lists such players on the slate step with the measured numbers (`BACK`). It is a flag
+  only: no projection is reduced.
+- **The score rule** (`DIVERSITY`, `scoreRuleFits`, `scoreRuleOn`, `settings.scoreRule`). A choice, off by default,
+  in "I'll set goal and risk": for five tournament lineups on a multi-game slate with at least three aggressive, the
+  simulated scores of any two lineups may correlate at most 0.65, in place of the two fixed limits. It was ahead of
+  the limits on simulated Week 12 slates and level on the Week 13 main slate, so it is not the default. Every built
+  set now reports how alike its lineups are (`result.diversity`: average shared players, average score correlation,
+  which rule applied).
+- **The archive** keeps DraftKings' season average with each salary row written from now on (`dk_avg`, the seventh
+  column of a slate's `players`).
+
 ## Learning from results, injuries and quarterbacks (added Dec 3 2026)
 
 **Learning from results** (bottom of the DFS tab; `LEARN`, `weeklyCheck`, `learnVerdict`, `winnerCompare` in
