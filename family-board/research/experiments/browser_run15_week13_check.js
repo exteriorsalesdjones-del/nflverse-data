@@ -16,6 +16,7 @@ const open = async (ctx, dir, slateRe) => { const p = await ctx.newPage(); const
   const sum = await p.textContent("[data-testid=dfs-slate-summary]"); check("the Main slate loads with its players and games", /\d+ players/.test(sum), sum.slice(0, 200));
   const inj = await p.$("[data-testid=dfs-inj-line]"), injT = inj ? await inj.textContent() : "";
   check("the injury line is for Week 13", /Week 13/.test(injT), injT.slice(0, 220));
+  check("with no game status on the report yet, the line says statuses come on Friday afternoon and counts the site's own marks", /Teams give game statuses on Friday afternoon \(Saturday for a Monday game\), and a report without them names nobody/.test(injT) && /By the site's own marks in the salary list, \d+ players on this slate are left out and \d+ are marked questionable \(flagged, not discounted\)\./.test(injT), injT.slice(-260));
   check("no 'back from missed games' line (the published data has no such field yet)", (await p.$("[data-testid=dfs-back-line]")) === null);
   check("the other writer's two features are on the page", !!(await p.$("[data-testid=dfs-around]")) && !!(await p.$("[data-testid=dfs-mine-text]")));
   await p.click("[data-testid=dfs-go]"); await p.waitForSelector("[data-testid=dfs-set]", { timeout: 300000 });

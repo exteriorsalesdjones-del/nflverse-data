@@ -65,3 +65,8 @@ Run 15 (Dec 4, re-test and freeze):
 - `browser_run15_week13_check.js`: the merged page on a copy of the live Week 13 files of Dec 4 (folder `dfs13`
   under the same test root): slates load, the injury line names the week, default builds work on the Main slate and
   on a single game.
+
+Run 16 (Dec 4, Friday's data):
+- `friday_slates_check.js` + `.log`: the frozen engine on each of the 19 DraftKings slates of the weekend with
+  Friday's live files: who is left out and by which source, and one default set of five per slate, checked for
+  legality. Inputs: copies of the live `data/dfs.json` and `data/dfs_dk.json` (env `PROJ`, `DK`).

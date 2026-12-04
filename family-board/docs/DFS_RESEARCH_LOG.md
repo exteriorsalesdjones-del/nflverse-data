@@ -54,7 +54,7 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | 14 | Contest selection: rake, field size, payout shape, bankroll for a small player | built Dec 2 by the owner's other chat (contest finder on the DFS tab: fee bands, house cut, payout shape); not researched or tested in these runs |
 | 15 | Outcome curves: are our floors/ceilings right for stacks (lineup level), not just players | done Dec 2 (run 11): the simulated ceiling of a stack's combined score holds on real games (15.2-15.5% above it, target 15%). The highest-projected players' curves are about 9% too wide, so a lineup's total swings 26.6 points in the simulation against 24.7 in real weeks |
 | 16 | Thursday: implement the queued changes that passed their tests | in progress. Run 12: items A and B. Run 13: item C, the injury-report rules, the stricter quarterback rule and the truthful source label. Run 14: the measured stack numbers, the missed-games flag, the score rule for sets of five (as a choice, not the default: see run 14) and DraftKings' season average in the archive. **Not built before the freeze:** the two simulation accuracy fixes, the exact single-game search for builds, the standings reader (reasons in run 14) |
-| 17 | Friday: re-test everything, freeze, prepare the publish list | done Dec 4 (run 15): the live page had been replaced by another session's build, so the frozen build is the merge of both; every suite re-run on it; the publish list is in run 15. Later Friday runs only re-check that the live page has not changed again |
+| 17 | Friday: re-test everything, freeze, prepare the publish list | done Dec 4 (run 15): the live page had been replaced by another session's build, so the frozen build is the merge of both; every suite re-run on it; the publish list is in run 15. Run 16 (1:42 PM): the live page is unchanged, all 19 weekend slates build on Friday's data, and one sentence on the injury line was added (statuses for Sunday's teams are not published until Friday afternoon) |
 | 18 | Saturday: final summary: what improved, what did not, what awaits "push and publish" | |
 
 ## Changes queue
@@ -1392,3 +1392,59 @@ features stay.
 
 **Decision.** Frozen as today's local commit; waits for "push and publish". The 1:42 PM run checks that Friday's
 refresh brought the game statuses and that the live page is unchanged.
+
+## Run 16 — Fri Dec 4 2026, 1:45 PM ET — Friday's data: the live page is unchanged, game statuses are not in yet, one sentence corrected
+
+**Nothing new was researched.** No feed requests, nothing pushed or published. The only download was the public
+injury-report file the refresh itself reads (nflverse).
+
+**Is the live page still the one merged this morning?** Yes. The app is on a newer version because Friday's 8:40 AM
+refresh ran (16 data files changed), but the page and all 170 published source files are byte-identical to this
+morning's. No second merge was needed.
+
+**Did Friday's refresh bring the game statuses?** No, and it could not have.
+
+- The projections file written at 8:44 AM ET has the right report week (`inj_week` 13), and none of its 281 players
+  carries a status.
+- The public report itself, downloaded at 1:45 PM ET: Week 13 rows for 27 teams (319 rows), almost all practice
+  notes. A game status (Out, Doubtful, Questionable) exists only for the two teams that played on Thursday (5 Out, 2
+  Questionable). None of the 26 teams on this weekend's slates has one yet; Seattle, which plays on Monday, has no
+  rows at all.
+- That is the league's timetable: teams give game statuses on Friday afternoon (Saturday for a Monday game). The
+  first refresh that can carry them is **Saturday's at 8:40 AM ET**. Until then the app's own rules (leave out Out
+  and Doubtful, count Questionable backs, receivers and tight ends at 70%) have nothing to act on.
+- **What protects a Friday build meanwhile:** DraftKings' own marks in the salary list, which the app has always
+  used to leave players out. On the Main slate they leave out 79 players (5 of them projected for 5 or more points,
+  among them Dallas Goedert, Colston Loveland, Kimani Vidal and Antonio Williams) and mark 51 as questionable, who
+  are flagged in the player list but **not** discounted.
+
+**One sentence corrected.** On Friday's data the slate step read: "Injury report: Week 13 (this week's). Nobody on
+this slate is listed Out or Doubtful on it so far. Nobody with a projection is listed Questionable." True, but it
+reads as an all-clear when the statuses are simply not published. The line now adds, when the report names nobody:
+"Teams give game statuses on Friday afternoon (Saturday for a Monday game), and a report without them names nobody,
+so this can change at the app's next full refresh." And in every case, when the salary list carries marks: "By the
+site's own marks in the salary list, 79 players on this slate are left out and 51 are marked questionable (flagged,
+not discounted)." Text only; no rule, projection or build changes.
+
+**The frozen engine on every slate of the weekend** (`research/experiments/friday_slates_check.js` and `.log`):
+Friday's live projections and salaries, one default set of five on each of the 19 DraftKings slates (6 multi-game,
+13 single games). 19 sets built, 0 with a problem (five lineups, every spot filled, within the cap, nobody who is
+listed out, the limits kept); 16 seconds for all of them.
+
+**Re-tests on the build with the new sentence** (page 1,108,873 bytes).
+
+| Suite | Result |
+|---|---|
+| Engine and page unit tests | 99 of 99 |
+| Refresh tests 43; bets 23, blend switch 13, grading, live feed 19, live touchdowns 24, odds feed 64 | all pass |
+| Browser, phone width: Friday's live Week 13 files (one check added for the new sentence) | 11 of 11 |
+| Browser: run 14's check 16, injuries 12, learning 25, game scripts 16, DFS regressions 25, the merge check 8 | all pass |
+
+**The publish list, as it stands now.** Same actions as in run 15. The page is the one built in this run. The same
+8 source files differ from the live ones (`ui/src/dfs.jsx` now with the sentence). New files under
+`research/experiments/`: 8 (the 6 listed in run 15 plus `friday_slates_check.js` and its log). Everything named as
+untouched in run 15 stays untouched.
+
+**Decision.** Frozen as today's second local commit; waits for "push and publish". Saturday's 1:42 PM run checks
+that the 8:40 AM refresh brought the game statuses and that Out, Doubtful and Questionable players are handled on
+the live data.

@@ -141,7 +141,10 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
 when that is the slate's own week does the page act: Out and Doubtful players leave the pool (`outBy: "report"`),
 Questionable running backs, receivers and tight ends count at 70% (`INJ.questionable`; switch on the slate step;
 never applied to numbers from an uploaded file or to quarterbacks). A status from last week's report is shown with
-its week and changes nothing. A file without `inj_week` behaves as before.
+its week and changes nothing. A file without `inj_week` behaves as before. Teams give game statuses on Friday
+afternoon (Saturday for a Monday game), so a report for the slate's week can still name nobody: the line on the
+slate step says so, and always counts the players the site's own salary-list marks leave out or mark
+questionable (those are flagged, not discounted).
 
 **Quarterbacks.** The page withdraws an app projection from any quarterback with a dearer teammate on the salary
 file (equal prices name no starter). `qb_starter_source` in `data/dfs.json` says "DraftKings salaries" only when
