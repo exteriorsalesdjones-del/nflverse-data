@@ -55,7 +55,7 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | 15 | Outcome curves: are our floors/ceilings right for stacks (lineup level), not just players | done Dec 2 (run 11): the simulated ceiling of a stack's combined score holds on real games (15.2-15.5% above it, target 15%). The highest-projected players' curves are about 9% too wide, so a lineup's total swings 26.6 points in the simulation against 24.7 in real weeks |
 | 16 | Thursday: implement the queued changes that passed their tests | in progress. Run 12: items A and B. Run 13: item C, the injury-report rules, the stricter quarterback rule and the truthful source label. Run 14: the measured stack numbers, the missed-games flag, the score rule for sets of five (as a choice, not the default: see run 14) and DraftKings' season average in the archive. **Not built before the freeze:** the two simulation accuracy fixes, the exact single-game search for builds, the standings reader (reasons in run 14) |
 | 17 | Friday: re-test everything, freeze, prepare the publish list | done Dec 4 (run 15): the live page had been replaced by another session's build, so the frozen build is the merge of both; every suite re-run on it; the publish list is in run 15. Run 16 (1:42 PM): the live page is unchanged, all 19 weekend slates build on Friday's data, and one sentence on the injury line was added (statuses for Sunday's teams are not published until Friday afternoon). Run 17 (7:42 PM): the other session had published again (build styles, one kicker per team); merged a second time, every suite re-run, the publish list is in run 17 |
-| 18 | Saturday: final summary: what improved, what did not, what awaits "push and publish" | |
+| 18 | Saturday: final summary: what improved, what did not, what awaits "push and publish" | Run 18 (7:42 AM): the injury rules checked on Friday afternoon's real statuses, before the refresh. Final summary: the 7:42 PM run |
 
 ## Changes queue
 | Change | Evidence so far | Status |
@@ -1536,3 +1536,58 @@ session's work is pushed before it is published, would end that.
 
 **Decision.** Frozen as tonight's local commit. Saturday: check the live page and the 8:40 AM refresh, then the
 final summary.
+
+## Run 18 — Sat Dec 5 2026, 7:45 AM ET — the injury rules on real game statuses, an hour before the refresh
+
+**Nothing new was researched or built.** No feed requests, nothing pushed or published. Downloads: the public
+nflverse files the refresh itself reads.
+
+**State of things.** The live page is the one merged last night (unchanged). GitHub is unchanged. The live data is
+still Friday morning's; the next full refresh is today at 8:40 AM ET.
+
+**The statuses are in.** The public report at 7:42 AM ET has Friday afternoon's game statuses: for Week 13, 60
+Out, 3 Doubtful and 88 Questionable, for 24 of the 26 teams on this weekend's slates (Dallas and Seattle play on
+Monday; theirs come today).
+
+**Test: the frozen code on those statuses, before the app has them.** A copy of Friday's live slate file was given
+each candidate's status by the refresh's own rule (`research/experiments/week13_statuses_patch.py`), then the merged
+refresh code and the frozen page ran on it.
+
+- **Refresh** (`project()`, 9 seconds): of the 224 candidates 15 are Out and 20 Questionable. Among the 281
+  projected players 12 are Out and 20 Questionable. Three quarterbacks are Out (Drake Maye, Tyler Shough, Carson
+  Beck); the quarterbacks projected for those teams are their replacements (Tommy DeVito, Spencer Rattler, Kedon
+  Slovis), the same ones DraftKings prices as starters. The work of players who are out moves to teammates, as
+  built before this week (113 players' inputs change). Kickers 28, one per team.
+- **Main slate, engine:** 12 players are left out by the report. **Seven of them are marked only "Q" in
+  DraftKings' Friday list** (Bhayshul Tuten, Parker Washington, Cam Skattebo, Deebo Samuel Sr., Brenton Strange,
+  Chimere Dike, Jahan Dotson): without the report rule (built in run 13, live since Version 193) they would still
+  be offered at full projection. 13 Questionable backs, receivers and tight ends are counted at 70% (for example
+  Malik Nabers 14.8 to 10.4, DeVonta Smith 16.2 to 11.3, Josh Jacobs 11.3 to 7.9). Three Questionable quarterbacks
+  are flagged with no number applied (Joe Burrow, Justin Herbert, Michael Penix Jr.).
+- **The other direction:** at least 13 players DraftKings marked "Q" on Friday morning carry no status on the
+  official report (James Cook, Brock Purdy, Saquon Barkley among them). They stay at full projection, which is what
+  the report says.
+- **All 19 slates:** 19 default sets of five built, 0 with a problem, nobody listed Out in any of them
+  (`week13_statuses_slates.log`).
+- **Browser, phone width** (`browser_run18_statuses_check.js`): 11 of 11. The slate step names the players left
+  out, lists who is counted at 70%, no longer says that statuses are still to come, and names only playable
+  players as back from missed games (four on the Main slate now: two of last night's six are Out).
+
+**What this does and does not show.** The rules do what they were built to do on a real Friday report. It does not
+show that 70% is the right number for these 13 players: that was measured on 2021-2026 as a group (69% of an
+unflagged player's points) and each week is a small sample. Monday's results will say how this week went.
+
+**For the owner before the refresh runs.** Until 8:40 AM ET the live data still has no report statuses, so those
+seven players are still in the pool at full projection. Lineups built on Friday should be rebuilt after the
+refresh.
+
+**A correction to run 17's emphasis.** Run 17 said the kicker fix is not in force until the branch is pushed. That
+is true, but checked today it changes nothing this weekend: on all 13 single-game slates the same two kickers are
+projected with and without it (the six extra kickers are not in DraftKings' lists for these games). There is no
+weekend reason to hurry a push for it.
+
+**The publish list.** As in run 17, same page (built last night, 1,122,039 bytes), same 8 source files. New files
+under `research/experiments/`: 12 (the 9 of run 17 plus this run's three).
+
+**Decision.** Nothing to change; the freeze stands. The 1:42 PM run checks that the 8:40 AM refresh brought the
+statuses to the live app and compares them with the lists above.

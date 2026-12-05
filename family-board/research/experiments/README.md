@@ -75,3 +75,9 @@ Run 17 (Dec 4, evening, second merge):
 - `browser_run17_styles_check.js`: after merging the other session's "build styles" and "why each player" with
   runs 14 to 16: a style build on a single game and on the Main slate of the Week 12 test data, and the run 14 to 16
   additions beside it.
+
+Run 18 (Dec 5, morning, real game statuses):
+- `week13_statuses_patch.py`: gives a copy of the live slate file each candidate's game status from the public
+  injury report, by the rule the full refresh uses; nothing else changes. The projection step is then run on it.
+- `week13_statuses_slates.log`: `friday_slates_check.js` on the resulting projections (19 slates).
+- `browser_run18_statuses_check.js`: the frozen page on those projections (folder `dfs13s` under the test root).
