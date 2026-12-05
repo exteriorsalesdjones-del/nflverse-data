@@ -81,3 +81,7 @@ Run 18 (Dec 5, morning, real game statuses):
   injury report, by the rule the full refresh uses; nothing else changes. The projection step is then run on it.
 - `week13_statuses_slates.log`: `friday_slates_check.js` on the resulting projections (19 slates).
 - `browser_run18_statuses_check.js`: the frozen page on those projections (folder `dfs13s` under the test root).
+
+Run 19 (Dec 5, afternoon): `browser_run18_statuses_check.js` now takes `DIR` (another data folder under the test
+root) and `LIVEPAGE=1` (skip the two checks on sentences that only the unpublished build has), so the page that is
+live can be checked on the live data after Saturday's refresh.

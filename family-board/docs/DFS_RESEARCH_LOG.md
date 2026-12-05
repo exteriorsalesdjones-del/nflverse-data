@@ -55,7 +55,7 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | 15 | Outcome curves: are our floors/ceilings right for stacks (lineup level), not just players | done Dec 2 (run 11): the simulated ceiling of a stack's combined score holds on real games (15.2-15.5% above it, target 15%). The highest-projected players' curves are about 9% too wide, so a lineup's total swings 26.6 points in the simulation against 24.7 in real weeks |
 | 16 | Thursday: implement the queued changes that passed their tests | in progress. Run 12: items A and B. Run 13: item C, the injury-report rules, the stricter quarterback rule and the truthful source label. Run 14: the measured stack numbers, the missed-games flag, the score rule for sets of five (as a choice, not the default: see run 14) and DraftKings' season average in the archive. **Not built before the freeze:** the two simulation accuracy fixes, the exact single-game search for builds, the standings reader (reasons in run 14) |
 | 17 | Friday: re-test everything, freeze, prepare the publish list | done Dec 4 (run 15): the live page had been replaced by another session's build, so the frozen build is the merge of both; every suite re-run on it; the publish list is in run 15. Run 16 (1:42 PM): the live page is unchanged, all 19 weekend slates build on Friday's data, and one sentence on the injury line was added (statuses for Sunday's teams are not published until Friday afternoon). Run 17 (7:42 PM): the other session had published again (build styles, one kicker per team); merged a second time, every suite re-run, the publish list is in run 17 |
-| 18 | Saturday: final summary: what improved, what did not, what awaits "push and publish" | Run 18 (7:42 AM): the injury rules checked on Friday afternoon's real statuses, before the refresh. Final summary: the 7:42 PM run |
+| 18 | Saturday: final summary: what improved, what did not, what awaits "push and publish" | Run 18 (7:42 AM): the injury rules checked on Friday afternoon's real statuses, before the refresh. Run 19 (1:42 PM): the 8:40 AM refresh brought the statuses to the live app; the live page and the frozen page both handle them. Final summary: the 7:42 PM run |
 
 ## Changes queue
 | Change | Evidence so far | Status |
@@ -1295,7 +1295,7 @@ of 25, game scripts 16 of 16, DFS regressions 25 of 25. No page errors, no sidew
 
 **What the owner will see after a publish.** The stack numbers at once. The score-rule switch at once (set it
 yourself, five lineups, multi-game tournament). The "back from missed games" flag and the archive column only after
-the refresh code is pushed and a full refresh has run; until then the page shows no such line (tested with a data
+the refresh code is pushed and a full refresh has run (corrected in run 19: published, not pushed); until then the page shows no such line (tested with a data
 file that lacks the field).
 
 **Decision.** Committed locally; waits for "push and publish". Friday: re-test on Friday's data and freeze; list
@@ -1468,7 +1468,7 @@ since Friday's 8:44 AM refresh. Its guide describes two additions:
   week's roster, then whoever kicked last); the others are listed as "not the kicker this week". Its reason: in
   Thursday's single game an inactive kicker was projected and the builder put him in all five lineups.
 
-**The kicker fix is not in force.** It lives in `refresh/dfs.py`, and the scheduled refresh runs the code that is
+**The kicker fix is not in force.** (**Corrected in run 19:** the scheduled refresh takes its code from the files published with the app, not from GitHub.) It lives in `refresh/dfs.py`, and the scheduled refresh runs the code that is
 on GitHub. Until someone pushes, Saturday's 8:40 AM refresh still projects every kicker the old way. This
 morning's live file projects 33 kickers, 3 teams with more than one.
 
@@ -1520,7 +1520,7 @@ so on the page. This run only checked that they still build, show and explain th
 **The publish list tonight** (nothing below happens without "push and publish").
 
 1. **Push** the branch `claude/nfl-nerd-repo-j74hx3`: four local commits. This puts both sessions' work on GitHub,
-   and from the next refresh on the scheduled refresh uses the kicker fix and writes the missed-games flag and the
+   and from the next refresh on (corrected in run 19: that follows from the publish, not the push) the scheduled refresh uses the kicker fix and writes the missed-games flag and the
    season-average column.
 2. **Publish:** the merged page; the same 8 source files as before (`artifact/dfs.js`, `ui/src/dfs.jsx`,
    `tests/dfs.test.js`, `tests/test_dfs.py`, `refresh/dfs.py`, `docs/DFS.md`, `docs/DFS_RESEARCH_LOG.md`,
@@ -1581,7 +1581,7 @@ unflagged player's points) and each week is a small sample. Monday's results wil
 seven players are still in the pool at full projection. Lineups built on Friday should be rebuilt after the
 refresh.
 
-**A correction to run 17's emphasis.** Run 17 said the kicker fix is not in force until the branch is pushed. That
+**A correction to run 17's emphasis.** (Run 19 corrects the premise too: the fix was already in the published files the refresh uses.) Run 17 said the kicker fix is not in force until the branch is pushed. That
 is true, but checked today it changes nothing this weekend: on all 13 single-game slates the same two kickers are
 projected with and without it (the six extra kickers are not in DraftKings' lists for these games). There is no
 weekend reason to hurry a push for it.
@@ -1591,3 +1591,46 @@ under `research/experiments/`: 12 (the 9 of run 17 plus this run's three).
 
 **Decision.** Nothing to change; the freeze stands. The 1:42 PM run checks that the 8:40 AM refresh brought the
 statuses to the live app and compares them with the lists above.
+
+## Run 19 — Sat Dec 5 2026, 1:45 PM ET — the refresh brought the statuses; and a correction about where the refresh gets its code
+
+**Nothing new was researched or built.** No feed requests, nothing pushed or published.
+
+**Did the 8:40 AM refresh bring the game statuses to the live app?** Yes. It ran at 8:40 and finished at 8:44 AM
+ET. The live projections now carry 14 Out and 22 Questionable players (every one of the 32 expected from this
+morning's test, plus four more: David Njoku and Zachariah Branch Questionable, Kayshon Boutte and Brenen Thompson
+Out). The salary list was re-read too: DraftKings now marks 26 players on the Main slate OUT and 22 Q (Friday: 9
+OUT, 4 D, 51 Q), and none of the players the report lists Out is still marked only Q.
+
+**Checks on the live data.**
+
+| Check | Result |
+|---|---|
+| A default set of five on each of the 19 weekend slates, live projections and salaries | 19 built, 0 with a problem, nobody listed Out in any |
+| **The page that is live now**, in a browser at phone width, on the live data | 9 of 9: 13 players left out by the report on the Main slate and named, 15 Questionable players counted at 70% and listed, a default build uses none of the 13, no page errors |
+| The frozen (unpublished) page on the same data | 11 of 11 |
+| The archive of slates | same 39 slates and 2 weeks as Friday; the 19 current slates were re-read with today's marks; nothing lost |
+
+**A correction: where the scheduled refresh gets its code.** Runs 14, 15 and 17 said the refresh runs the code on
+GitHub. That was wrong. The stored task reads the refresh code from the source files **published with the app**
+(`src/refresh/*.txt`) each time it runs. Checked two ways: the task's own instructions, and this morning's data,
+which has one kicker per team and the "not the kicker this week" rows although GitHub does not have that code.
+What follows:
+
+- **The other session's kicker fix has been in force since this morning's refresh** (28 kickers, one per team).
+  Run 17's statement that it was not in force was wrong.
+- **This session's refresh changes (the missed-games flag, the season average in the archive) take effect when the
+  merged `refresh/dfs.py` is published,** at the next full refresh after that (Tuesday 8:40 AM ET, unless the
+  refresh is run by hand). A push alone changes nothing in the app.
+- **A publish therefore also replaces the refresh code the app runs** with the merged file. That file was tested
+  with 46 unit tests and two runs on real Week 13 files (runs 17 and 18): every projection identical to the live
+  code's apart from the new flag, same kickers.
+- **A push is the copy on GitHub and nothing more,** but it is the only copy of both sessions' work outside the app
+  and the two sessions' own machines.
+
+**The publish list.** Unchanged from run 18: the page built on Friday evening (1,122,039 bytes), the same 8 source
+files, 12 new files under `research/experiments/`. The live page and its published sources have not changed since
+Friday evening's merge (page checked by its fingerprint; data files changed, as they should).
+
+**Decision.** Nothing to change; the freeze stands. The 7:42 PM run writes the final summary and ends the scheduled
+research runs.
