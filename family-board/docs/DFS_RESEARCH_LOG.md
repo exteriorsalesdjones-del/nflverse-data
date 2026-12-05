@@ -54,7 +54,7 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 | 14 | Contest selection: rake, field size, payout shape, bankroll for a small player | built Dec 2 by the owner's other chat (contest finder on the DFS tab: fee bands, house cut, payout shape); not researched or tested in these runs |
 | 15 | Outcome curves: are our floors/ceilings right for stacks (lineup level), not just players | done Dec 2 (run 11): the simulated ceiling of a stack's combined score holds on real games (15.2-15.5% above it, target 15%). The highest-projected players' curves are about 9% too wide, so a lineup's total swings 26.6 points in the simulation against 24.7 in real weeks |
 | 16 | Thursday: implement the queued changes that passed their tests | in progress. Run 12: items A and B. Run 13: item C, the injury-report rules, the stricter quarterback rule and the truthful source label. Run 14: the measured stack numbers, the missed-games flag, the score rule for sets of five (as a choice, not the default: see run 14) and DraftKings' season average in the archive. **Not built before the freeze:** the two simulation accuracy fixes, the exact single-game search for builds, the standings reader (reasons in run 14) |
-| 17 | Friday: re-test everything, freeze, prepare the publish list | done Dec 4 (run 15): the live page had been replaced by another session's build, so the frozen build is the merge of both; every suite re-run on it; the publish list is in run 15. Run 16 (1:42 PM): the live page is unchanged, all 19 weekend slates build on Friday's data, and one sentence on the injury line was added (statuses for Sunday's teams are not published until Friday afternoon) |
+| 17 | Friday: re-test everything, freeze, prepare the publish list | done Dec 4 (run 15): the live page had been replaced by another session's build, so the frozen build is the merge of both; every suite re-run on it; the publish list is in run 15. Run 16 (1:42 PM): the live page is unchanged, all 19 weekend slates build on Friday's data, and one sentence on the injury line was added (statuses for Sunday's teams are not published until Friday afternoon). Run 17 (7:42 PM): the other session had published again (build styles, one kicker per team); merged a second time, every suite re-run, the publish list is in run 17 |
 | 18 | Saturday: final summary: what improved, what did not, what awaits "push and publish" | |
 
 ## Changes queue
@@ -1448,3 +1448,91 @@ untouched in run 15 stays untouched.
 **Decision.** Frozen as today's second local commit; waits for "push and publish". Saturday's 1:42 PM run checks
 that the 8:40 AM refresh brought the game statuses and that Out, Doubtful and Questionable players are handled on
 the live data.
+
+## Run 17 — Fri Dec 4 2026, 7:45 PM ET — the live page changed again; second merge; the freeze as it stands tonight
+
+**Nothing new was researched.** No feed requests, nothing pushed or published. Downloads: the public nflverse files
+the refresh itself reads.
+
+**What the live check found.** Between 1:45 PM and 7:45 PM ET the other session published a new page (1,117,321
+bytes) and six changed source files: `artifact/dfs.js`, `ui/src/dfs.jsx`, `tests/dfs.test.js`, `tests/test_dfs.py`,
+`refresh/dfs.py`, `docs/DFS.md`. GitHub is unchanged (still the commit of Version 193). Data files are unchanged
+since Friday's 8:44 AM refresh. Its guide describes two additions:
+
+- **Build styles** (a fourth way to build in step 3): Safe, Upside and All in, the same style for every lineup or
+  one per lineup, each with three switches (rank by ceiling, a different captain or quarterback in each lineup, a
+  receiver captain with his own quarterback or a quarterback with two pass catchers), and a list under every lineup
+  of why each player is in it. Its own note: "Not tested against real contest results: styles shape the build, they
+  are not chances of winning."
+- **One kicker per team** in the refresh: only the kicker expected to kick is projected (depth chart, then the
+  week's roster, then whoever kicked last); the others are listed as "not the kicker this week". Its reason: in
+  Thursday's single game an inactive kicker was projected and the builder put him in all five lineups.
+
+**The kicker fix is not in force.** It lives in `refresh/dfs.py`, and the scheduled refresh runs the code that is
+on GitHub. Until someone pushes, Saturday's 8:40 AM refresh still projects every kicker the old way. This
+morning's live file projects 33 kickers, 3 teams with more than one.
+
+**The second merge.** Base = the other session's files as merged this morning (for the two refresh files, the last
+pushed commit), theirs = tonight's published files, mine = run 16's commit. `tests/test_dfs.py` merged without
+conflict. Seven conflicts in the other five files, each a case of both sides adding at the same place:
+
+| File | Conflict | Kept |
+|---|---|---|
+| `refresh/dfs.py` | `missed_games()` and `kicker_starters()` added at the same spot | both |
+| `artifact/dfs.js` | the set-up line of the choosing loop | their plan source, with the score rule's limits |
+| `artifact/dfs.js` | the head of the choosing loop | the two score helpers, then their loop head |
+| `artifact/dfs.js` | the checks on each candidate | their two limits, then the score check |
+| `artifact/dfs.js` | the export list | both sides' names |
+| `ui/src/dfs.jsx` | the page-state line | one line with both sides' fields |
+| `tests/dfs.test.js` | tests appended by both | both |
+| `docs/DFS.md` | the tests row | one row with the new counts |
+
+- **One rule at the seam, as this morning:** the score rule (a choice, tested only on plain builds of five) is never
+  applied to a style build. The page does not offer it there either.
+
+**Does the merged refresh code work on real data?** Run on tonight's public files and Friday's live salary and
+slate files (`project()`, 7 seconds):
+
+- All 281 projected players are identical to this morning's live file apart from the new flag; defenses and the
+  model are identical.
+- Kickers: 33 before, 28 now, one per team (27 from the depth chart, 1 from the most recent game); six are now
+  listed as "not the kicker this week" (Harrison Butker, Joshua Karty, Blake Grupe, Harrison Mevis, Nick Folk, Zane
+  Gonzalez) and one new kicker is added and flagged as new to his team (Justin Tucker).
+- Back from missed games: 9 players flagged, 6 of them playable on the Main slate (Tee Higgins, Josh Jacobs,
+  Bhayshul Tuten, Parker Washington, Denzel Boston, Jordan Watkins). A flag only, as built.
+- A default set of five on each of the 19 weekend slates with these projections: 19 built, 0 with a problem.
+- Game statuses: the public report is unchanged since 1:45 PM (still only the two Thursday teams), so Friday
+  afternoon's statuses had not reached it by 7:45 PM ET.
+
+**Re-tests on the merged build** (page 1,122,039 bytes).
+
+| Suite | Result |
+|---|---|
+| Engine and page unit tests (`tests/dfs.test.js` 49, `tests/lib.test.js` 52) | 101 of 101 (two more: the other session's) |
+| Refresh tests (`tests/test_dfs.py`) | 46 of 46 (three more: the other session's kicker tests) |
+| Bets 23, blend switch 13, grading, live feed 19, live touchdowns 24, odds feed 64 | all pass |
+| Browser, phone width: build styles after the merge (`browser_run17_styles_check.js`) | 12 of 12 |
+| Browser: run 14's check 16, injuries 12, learning 25, game scripts 16, DFS regressions 25, the first merge check 8, Friday's live Week 13 files 11 | all pass |
+
+**Not tested here:** whether style builds do better in contests. Nobody has tested that, and the other session says
+so on the page. This run only checked that they still build, show and explain themselves after the merge.
+
+**The publish list tonight** (nothing below happens without "push and publish").
+
+1. **Push** the branch `claude/nfl-nerd-repo-j74hx3`: four local commits. This puts both sessions' work on GitHub,
+   and from the next refresh on the scheduled refresh uses the kicker fix and writes the missed-games flag and the
+   season-average column.
+2. **Publish:** the merged page; the same 8 source files as before (`artifact/dfs.js`, `ui/src/dfs.jsx`,
+   `tests/dfs.test.js`, `tests/test_dfs.py`, `refresh/dfs.py`, `docs/DFS.md`, `docs/DFS_RESEARCH_LOG.md`,
+   `research/experiments/README.md`); 9 new files under `research/experiments/` (the 8 of run 16 plus
+   `browser_run17_styles_check.js`). Data files, the database and its 11 rules, the page's permissions and the
+   scheduled tasks stay as they are.
+3. **Check the live page again first.** This is the second time in a day the page changed under the freeze.
+
+**What stays open.** The same question, now urgent: the two sessions are building the same page at the same time
+and only one of them reaches GitHub. Each publish by the other session costs a merge here, and its refresh fixes
+do not run until this branch is pushed. The owner's choice of who owns the DFS page, or a rule that the other
+session's work is pushed before it is published, would end that.
+
+**Decision.** Frozen as tonight's local commit. Saturday: check the live page and the 8:40 AM refresh, then the
+final summary.

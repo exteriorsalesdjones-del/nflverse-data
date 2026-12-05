@@ -78,6 +78,16 @@ test("player identity: matched by name and team, suffixes ignored, shared names 
   assert.ok(P(pool, "Josh Allen").floor < P(pool, "Josh Allen").proj && P(pool, "Josh Allen").ceil > P(pool, "Josh Allen").proj, "floor and ceiling bracket the projection");
 });
 
+test("kickers: only the team's kicker this week is projected; a backup or inactive kicker shows why and is never picked", async () => {
+  const k = (id, name, team, sal) => ({ id, name, pos: "K", team, opp: team === "KC" ? "LAR" : "KC", game: "KC@LAR", salary: sal, status: "" });
+  const sl = { site: "dk", players: [k("1", "Justin Tucker", "KC", 4000), k("2", "Harrison Butker", "KC", 3000), k("3", "Brandon McManus", "LAR", 4000), k("4", "Joshua Karty", "LAR", 3000)] };
+  const proj = { model: M, players: {}, dst: {}, k: { a: { n: "Justin Tucker", t: "KC", mean: 8.0, new: true }, b: { n: "Brandon McManus", t: "LA", mean: 9.0 } },
+    no_projection: [{ n: "Harrison Butker", t: "KC", p: "K", why: "not the kicker this week (depth chart)" }, { n: "Joshua Karty", t: "LA", p: "K", why: "not the kicker this week (depth chart)" }] };
+  const pool = D.buildPool(sl, proj, {});
+  assert.strictEqual(P(pool, "Justin Tucker").proj, 8); assert.ok(P(pool, "Justin Tucker").flags.some((f) => /new to the team/.test(f)));
+  assert.strictEqual(P(pool, "Harrison Butker").proj, null); assert.match(P(pool, "Harrison Butker").why, /not the kicker this week/);
+  assert.strictEqual(P(pool, "Joshua Karty").proj, null); assert.match(P(pool, "Joshua Karty").why, /not the kicker this week/);
+});
 test("uploaded projections: replace or sit beside the app's; ownership read as a share; unmatched rows counted", () => {
   const sl = { site: "dk", players: [{ id: "2", name: "Josh Allen", pos: "QB", team: "BUF", opp: "MIA", game: "BUF@MIA", salary: 8000, status: "" }] };
   const proj = { model: M, players: { "00-2": { n: "Josh Allen", t: "BUF", p: "QB", c: { pass_yds: 250, pass_td: 2 }, u: {}, opp: {} } }, dst: {}, k: {} };
@@ -732,4 +742,40 @@ test("back from missed games: the player is flagged with the week he last played
   assert.strictEqual(a.proj, P(plain, "Back Runner").proj, "a flag only"); assert.strictEqual(a.out, undefined); assert.strictEqual(b.miss, undefined); assert.ok(!b.flags.some((f) => /has not played/.test(f))); assert.strictEqual(plain.stats.back, 0);
   assert.ok(P(mk({ n: 1, last: 11, avg: 9 }), "Back Runner").flags.includes("has not played since Week 11 (missed his team's last game); no number applied"));
   assert.deepStrictEqual(D.BACK, { lo: 0.72, hi: 0.78, rest: 0.9, n: 354, minAvg: 8 });
+});
+
+test("build styles: Safe, Upside and All in set the switches; a mix gives each lineup its own; switches can be adjusted", async () => {
+  assert.deepStrictEqual(D.styleMix(5), ["safe", "safe", "upside", "upside", "allin"]); assert.deepStrictEqual(D.styleMix(1), ["upside"]); assert.deepStrictEqual(D.styleMix(3), ["safe", "upside", "allin"]);
+  const s = D.styleSpecs("safe", 2).specs[0], u = D.styleSpecs("upside", 1).specs[0], a = D.styleSpecs("allin", 1).specs[0];
+  assert.deepStrictEqual([s.type, s.ceiling, s.spread, s.cstack], ["balanced", false, false, false]);
+  assert.deepStrictEqual([u.type, u.ceiling, u.spread, u.cstack], ["ceiling", true, true, false]);
+  assert.deepStrictEqual([a.type, a.ceiling, a.spread, a.cstack], ["ceiling", true, true, true]);
+  const adj = D.styleSpecs(["upside", "allin"], 2, { allin: { ceiling: false } });
+  assert.deepStrictEqual(adj.specs.map((x) => [x.label, x.type]), [["Upside", "ceiling"], ["All in (adjusted)", "aggressive"]]); assert.strictEqual(adj.risk, 0.9);
+
+  const fast = { sims: 300, genSims: 300, reportSims: 300, candidates: 120, extra: 12 };
+  // Showdown, All in: a different captain in each lineup, a receiver or tight end with his own quarterback in the flex
+  const pool = poolOf(sd), rl = D.rules("dk:showdown"), all = D.styleSpecs("allin", 3);
+  const r1 = await D.generate(pool, M, Object.assign({ rules: rl, specs: all.specs, risk: all.risk }, fast));
+  assert.ok(!r1.error, r1.error); assert.strictEqual(r1.lineups.length, 3);
+  const caps = r1.lineups.map((l) => l.slots[0].player);
+  assert.strictEqual(new Set(caps.map((p) => p.id)).size, 3, "a different captain in each lineup");
+  r1.lineups.forEach((l) => { const c = l.slots[0].player; assert.ok(c.pos === "WR" || c.pos === "TE", c.pos);
+    assert.ok(l.slots.slice(1).some((x) => x.player.pos === "QB" && x.player.team === c.team), "his own quarterback is in the lineup"); assert.strictEqual(l.style, "allin"); });
+  // Showdown, Upside: different captains, never a kicker or defense as captain
+  const up = D.styleSpecs("upside", 4), r2 = await D.generate(pool, M, Object.assign({ rules: rl, specs: up.specs, risk: up.risk }, fast));
+  assert.strictEqual(new Set(r2.lineups.map((l) => l.slots[0].player.id)).size, r2.lineups.length); r2.lineups.forEach((l) => assert.ok(["K", "DST"].indexOf(l.slots[0].player.pos) < 0));
+  // Classic, All in: a different quarterback in each lineup, each with 2 of his pass catchers
+  const mp = poolOf(main), rc = D.rules("dk:classic"), r3 = await D.generate(mp, M, Object.assign({ rules: rc, specs: all.specs, risk: all.risk }, fast));
+  assert.ok(!r3.error, r3.error); assert.strictEqual(new Set(r3.lineups.map((l) => l.stack.qb.id)).size, 3);
+  r3.lineups.forEach((l) => assert.ok(l.stack.pass.length >= 2, l.stack.label));
+
+  // Why each player is in the lineup: projection and ceiling (captain at 1.5x) and a role; no ownership without a file
+  const w = D.lineupWhy(r1.lineups[0], rl, pool), c0 = r1.lineups[0].slots[0].player;
+  assert.strictEqual(w.players.length, 6); assert.ok(/^All in: /.test(w.head) && /own quarterback/.test(w.head));
+  assert.ok(Math.abs(w.players[0].proj - 1.5 * c0.proj) < 1e-9 && w.players[0].captain); assert.ok(/^Captain: scores 1\.5x/.test(w.players[0].role) && /Stacked with his quarterback/.test(w.players[0].role));
+  w.players.forEach((p) => { assert.ok(p.role.length > 5); assert.ok(!/% of lineups/.test(p.role), "no ownership without a file"); });
+  const wc = D.lineupWhy(r3.lineups[0], rc, mp); assert.strictEqual(wc.players.length, 9); assert.ok(wc.players.some((p) => /^Catches passes from /.test(p.role)));
+  // a lineup built without styles has no style line
+  assert.strictEqual(D.lineupWhy(Object.assign({}, r3.lineups[0], { spec: undefined }), rc, mp).head, null);
 });

@@ -48,7 +48,7 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
 | Fitting and testing the projection model | `research/dfs_model.py` → `research/dfs_model_results.json` |
 | Lineup engine (rules, file readers, optimizer, simulation, late swap, export) | `artifact/dfs.js` |
 | Screen | `ui/src/dfs.jsx`; storage helpers in `ui/src/store.js` |
-| Tests | `tests/dfs.test.js` (47), `tests/test_dfs.py` (43); browser checks in `research/experiments/browser_run1*_check.js` |
+| Tests | `tests/dfs.test.js` (49), `tests/test_dfs.py` (46); browser checks in `research/experiments/browser_run1*_check.js` |
 | Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests), `data/dfs_results.json` (graded results, recent weeks) |
 | The weekly archive (the page never loads it) | `data/dfs_archive.json`: written by `archive()` and `grade()` in `refresh/dfs.py` |
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
@@ -114,8 +114,8 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
   in "I'll set goal and risk": for five tournament lineups on a multi-game slate with at least three aggressive, the
   simulated scores of any two lineups may correlate at most 0.65, in place of the two fixed limits. It was ahead of
   the limits on simulated Week 12 slates and level on the Week 13 main slate, so it is not the default. It is not
-  offered, and not applied, when a player is locked into every lineup ("build around"): it was never tested with
-  locks. Every built
+  offered, and not applied, when a player is locked into every lineup ("build around") or in a style build: it
+  was never tested with either. Every built
   set now reports how alike its lineups are (`result.diversity`: average shared players, average score correlation,
   which rule applied).
 - **The archive** keeps DraftKings' season average with each salary row written from now on (`dk_avg`, the seventh
@@ -202,6 +202,15 @@ Walk-forward: each season projected by models fitted on earlier seasons. 2026 (W
 
 Kicker estimates are weak (correlation 0.19, then 0.00 in 2026) and are flagged in the app. Defense estimates are
 modest (0.31-0.33).
+**One kicker per team (Dec 4 2026).** The refresh used to project every kicker whose latest game was for a team, so in
+the Week 13 Chiefs at Rams Showdown an inactive Harrison Butker and the Rams' backup Joshua Karty were projected beside
+Justin Tucker and Brandon McManus, and the builder put Butker (0 points) in all five lineups. Now `kicker_starters` in
+`refresh/dfs.py` picks one kicker per team: the newest nflverse depth chart's top place kicker who is not inactive or on
+reserve on the week's roster, else the only active kicker on the roster, else whoever kicked for the team most
+recently. A kicker new to the team gets the team's recent kicking as the estimate (flagged). The others are listed in
+`no_projection` as "not the kicker this week", so the page shows why and the builder never picks them. Rerun on Week
+13 with the public data: Tucker and McManus projected, Butker and Karty not; the builder's five scored 52.6 to 75.0
+instead of 42.2 to 65.0 (one game, hindsight).
 **Not tested:** anything against real DFS contests. No historical salaries, ownership or contest results were available,
 so no claim is made that these lineups win or cash. From Week 12 2026 the app keeps its own salaries, projections and
 results each week (above), which makes a test on real slates possible as weeks accumulate; contest results and
@@ -250,3 +259,19 @@ FanDuel roster slots are also read from your uploaded template header, and the e
   game statuses (Out, Doubtful, Questionable) reach the app before Sunday morning. It uses no extra price-feed
   requests: the price step only contacts the feed when a kickoff slot is due.
 The cloud environment allows `www.draftkings.com` and `api.draftkings.com` (approved Nov 29).
+
+**Build styles (Dec 4 2026, test copy).** A fourth way to build in step 3, at the owner's request: named styles with
+three switches each, the same style for every lineup or one per lineup (`DFS.STYLES`, `DFS.styleSpecs`, default mix
+`DFS.styleMix`: 5 lineups = 2 Safe, 2 Upside, 1 All in). Switches: **ceiling** (players ranked by their 85th
+percentile, i.e. lineup goal "ceiling"; off = "balanced" for Safe, "aggressive" otherwise), **spread** (a different
+captain in each lineup on Showdown, never a kicker or defense; a different quarterback on Classic), **cstack** (Showdown:
+a receiver or tight end captain with his own quarterback in the flex; Classic: quarterback + 2 of his pass catchers).
+Safe = none on, risk 0.3; Upside = ceiling + spread, risk 0.6; All in = all three, risk 0.9. `generate()` takes
+`settings.specs` (one per lineup): Showdown builds extra candidates for the top 12 captains by ceiling and for receiver
+captains paired with their quarterback, and builds new ones for each spot as the set is chosen; a rule that no
+lineup can meet is loosened and named in the warnings. No style uses ownership (the app has none without an uploaded
+file). Each lineup card now lists why each player is in it (`DFS.lineupWhy`: projection and ceiling, captain at 1.5x,
+and his role: captain rank, stack, quarterback's receivers, bring-back, carries and targets, value). Tried on KC @ LAR
+(Dec 3) and the Dec 6 main slate: All in gave 5 different receiver captains each with his quarterback; on Classic 5
+different quarterbacks, each with 2 pass catchers. Not tested against real contest results: styles shape the build,
+they are not chances of winning.

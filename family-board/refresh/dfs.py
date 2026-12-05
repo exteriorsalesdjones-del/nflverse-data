@@ -246,6 +246,13 @@ def build(weekly: pd.DataFrame, games: pd.DataFrame, snaps: pd.DataFrame, upcomi
     k = k.drop_duplicates(["pid", "season", "week"]).merge(tg, on=["season", "week", "team"], how="inner").sort_values(["pid", "season", "week"])
     k.loc[k.played == 0, "kpts"] = np.nan
     k["k_ew"] = _ewm(k, "pid", "kpts", 8); k["k_n"] = k.groupby("pid").cumcount().clip(upper=16) / 16
+    # a kicker new to his team this week (signed or promoted, no kicks on file) gets the team's recent kicking as the estimate
+    new_k = (k.played == 0) & k.k_ew.isna()
+    if new_k.any():
+        kd = k[k.played == 1].sort_values(["season", "week"])
+        team_ew = kd.groupby("team").kpts.agg(lambda v: v.ewm(halflife=8, min_periods=1).mean().iloc[-1]) if len(kd) else pd.Series(dtype=float)
+        k.loc[new_k, "k_ew"] = k.loc[new_k, "team"].map(team_ew); k.loc[new_k, "k_n"] = 0.0
+    k["k_new"] = new_k & k.k_ew.notna()
     return st, d, k
 
 
@@ -362,6 +369,36 @@ def missed_games(weekly: pd.DataFrame, snaps: pd.DataFrame, games: pd.DataFrame,
     return out
 
 
+def kicker_starters(cache: Path, season: int, week: int, teams) -> dict:
+    """{team: (gsis_id, name, source)}: the one kicker expected to kick for each team this week. Every kicker whose
+    latest game was for the team used to be projected, so an inactive or replaced kicker (Week 13 2026: Harrison
+    Butker inactive, Justin Tucker kicking; Joshua Karty on the Rams' roster behind Brandon McManus) looked as good as
+    the real one and the builder played him. Best source first: the newest depth chart's top place kicker who is not
+    listed inactive or on reserve on this week's roster; then the only active kicker on this week's roster."""
+    teams = set(teams); out = {}
+    try:
+        rw = pd.read_parquet(cache / f"roster_weekly_{season}.parquet", columns=["week", "team", "position", "gsis_id", "full_name", "status"])
+        rw = rw[(rw.week == week) & (rw.position == "K")]
+    except Exception:
+        rw = None
+    off = set(rw[rw.status.astype(str).str.upper() != "ACT"].gsis_id) if rw is not None else set()
+    try:
+        dc = pd.read_parquet(cache / f"depth_charts_{season}.parquet", columns=["dt", "team", "player_name", "gsis_id", "pos_abb", "pos_rank"])
+        dc = dc[dc.pos_abb.isin(["PK", "K"]) & dc.team.isin(teams) & dc.gsis_id.notna()]
+        dc = dc[dc.dt.astype(str) == dc.groupby("team").dt.transform("max").astype(str)].sort_values(["team", "pos_rank"])
+        for t, g in dc.groupby("team"):
+            for r in g.itertuples():
+                if r.gsis_id not in off:
+                    out[t] = (r.gsis_id, r.player_name, "depth chart"); break
+    except Exception:
+        pass
+    if rw is not None:
+        for t, g in rw[rw.status.astype(str).str.upper() == "ACT"].groupby("team"):
+            if t in teams and t not in out and len(g) == 1:
+                out[t] = (g.gsis_id.iloc[0], g.full_name.iloc[0], "roster")
+    return out
+
+
 def project(cache: Path = CACHE, outdir: Path = OUT, model_file: Path = MODEL_FILE) -> dict:
     model = json.loads(model_file.read_text()); slate = json.loads((outdir / "slate.json").read_text()); week = int(slate["week"])
     games = pd.read_csv(cache / "games.csv"); season = int(games[games.game_type == "REG"].season.max()) if "SEASON" not in os.environ else int(os.environ["SEASON"])
@@ -405,7 +442,23 @@ def project(cache: Path = CACHE, outdir: Path = OUT, model_file: Path = MODEL_FI
         if team not in team_game or (team, r.player_id) in removed or (r.season < season and r.player_id not in cand):
             continue
         row = {"pid": r.player_id, "name": r.player_display_name, "pos": r.position, "team": team, "season": season, "week": week}
+        if r.position == "K":
+            row["_last"] = (int(r.season), int(r.week))
         (kup if r.position == "K" else up).append(row)
+    # one kicker per team: the starter (depth chart, then roster), else whoever kicked for the team most recently
+    k_start = kicker_starters(cache, season, week, team_game); kup_all, kup, k_src = kup, [], {}
+    for t in sorted({u["team"] for u in kup_all} | set(k_start)):
+        if t in k_start:
+            pid, kname, src = k_start[t]
+            row = next((dict(u) for u in kup_all if u["pid"] == pid), None) or {"pid": pid, "name": kname, "pos": "K", "season": season, "week": week}
+            row["team"] = t
+        else:
+            row, src = dict(max((u for u in kup_all if u["team"] == t), key=lambda u: u["_last"])), "most recent kicker"
+        kup.append(row); k_src[t] = src
+    k_kept = {u["pid"] for u in kup}
+    k_backup = [{"n": u["name"], "t": u["team"], "p": "K", "id": u["pid"], "why": "not the kicker this week (" + k_src.get(u["team"], "most recent kicker") + ")"} for u in kup_all if u["pid"] not in k_kept]
+    for u in kup:
+        u.pop("_last", None)
     for pid, c in cand.items():      # a slate player with no stat line yet still gets a row (and no projection)
         if not any(u["pid"] == pid for u in up) and c.get("pos") in SKILL:
             up.append({"pid": pid, "name": c.get("full_name") or c.get("player"), "pos": c["pos"], "team": c["team"], "season": season, "week": week})
@@ -484,7 +537,10 @@ def project(cache: Path = CACHE, outdir: Path = OUT, model_file: Path = MODEL_FI
     kc = k[(k.season == season) & (k.week == week) & (k.played == 0) & k.k_ew.notna()]; ks = {}
     if len(kc):
         for (i, row), v in zip(kc.iterrows(), apply(model, "K", kc)["kpts"]):
-            ks[row.pid] = {"n": row["name"], "t": row.team, "mean": r2(v), "g": row.game_id}
+            ks[row.pid] = {"n": row["name"], "t": row.team, "mean": r2(v), "g": row.game_id, "src": k_src.get(row.team)}
+            if bool(row.k_new):
+                ks[row.pid]["new"] = True
+    no_proj = k_backup + no_proj
     games_out = [{"g": g["game_id"], "away": g["away"], "home": g["home"], "kickoff_et": g.get("kickoff_et"), "spread": g.get("spread_line"), "total": g.get("total_line"),
                   "roof": g.get("roof"), "weather": g.get("weather"), "implied": {t["team"]: t.get("implied_points") for t in g["teams"]}} for g in slate["games"]]
     doc = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "season": season, "week": week, "stats_through_week": through,

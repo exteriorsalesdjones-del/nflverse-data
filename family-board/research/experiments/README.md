@@ -70,3 +70,8 @@ Run 16 (Dec 4, Friday's data):
 - `friday_slates_check.js` + `.log`: the frozen engine on each of the 19 DraftKings slates of the weekend with
   Friday's live files: who is left out and by which source, and one default set of five per slate, checked for
   legality. Inputs: copies of the live `data/dfs.json` and `data/dfs_dk.json` (env `PROJ`, `DK`).
+
+Run 17 (Dec 4, evening, second merge):
+- `browser_run17_styles_check.js`: after merging the other session's "build styles" and "why each player" with
+  runs 14 to 16: a style build on a single game and on the Main slate of the Week 12 test data, and the run 14 to 16
+  additions beside it.

@@ -178,7 +178,8 @@
     slate.players.forEach(function (sp) { var e = { id: sp.id, name: sp.name, pos: sp.pos, team: sp.team, opp: sp.opp, game: sp.game, startMs: sp.startMs, salary: sp.salary, cptId: sp.cptId || null, cptSalary: sp.cptSalary || null,
         status: sp.status || "", avg: sp.avg, gsis: null, app: null, proj: null, floor: null, ceil: null, curve: null, own: null, src: null, why: null, usage: null, flags: [], comp: null }, a = null, ids, u, ui;
       if (sp.pos === "DST") { var teamKey = sp.team || TEAM_NAMES[normName(sp.name)] || TEAM_NAMES[String(sp.name).trim().toLowerCase().split(" ").pop()]; a = dstBy[teamKey]; if (a) { e.app = a.mean; e.gsis = "DST:" + teamKey; e.usage = { opp_implied: a.opp_implied, sacks: a.sacks, tk: a.tk }; } else e.why = "no defense estimate for " + (teamKey || sp.name); }
-      else if (sp.pos === "K") { a = kBy[normName(sp.name)]; if (a) { e.app = a.mean; e.gsis = "K:" + normName(sp.name); e.flags.push("kicker estimates are team-level and weak"); } else e.why = "no kicker estimate"; }
+      else if (sp.pos === "K") { a = kBy[normName(sp.name)]; if (a) { e.app = a.mean; e.gsis = "K:" + normName(sp.name); e.flags.push("kicker estimates are team-level and weak"); if (a.new) e.flags.push("new to the team: the team's recent kicking is used"); }
+        else { var npk = ((proj && proj.no_projection) || []).filter(function (x) { return x.p === "K" && normName(x.n) === normName(sp.name); })[0]; e.why = npk ? npk.why : "no kicker estimate"; } }
       else { var id = byKey[normName(sp.name) + "|" + sp.team]; ids = byName[normName(sp.name)] || [];
         if (!id && ids.length === 1 && (proj.players[ids[0]].p === sp.pos)) id = ids[0];
         if (id === null && ids.length > 1) { e.why = "two players share this name"; stats.ambiguous++; }
@@ -411,7 +412,7 @@
     var a = 0; for (var i = 0; i < plan.length; i++) { if (plan[i] === "aggressive") a++; else if (plan[i] !== "balanced") return false; } return a >= DIVERSITY.minAggressive; }
   // in force for this build? Only where it fits, when asked for (settings.scoreRule), with no fixed limit or other cap given, and with
   // no player locked into every lineup (locked players were not part of the tests, and they push every pair's correlation up)
-  function scoreRuleOn(rl, plan, contest, settings) { settings = settings || {}; if (settings.maxShared || settings.maxExposure || settings.maxCorr !== undefined || (settings.locks && settings.locks.length) || settings.cptLock) return false;
+  function scoreRuleOn(rl, plan, contest, settings) { settings = settings || {}; if (settings.maxShared || settings.maxExposure || settings.maxCorr !== undefined || (settings.locks && settings.locks.length) || settings.cptLock || (settings.specs && settings.specs.length)) return false;
     return (settings.scoreRule === undefined ? DIVERSITY.auto : !!settings.scoreRule) && scoreRuleFits(rl, plan, contest); }
   /* What stacks did on real results (research log, run 11): 101 weeks of Sunday-afternoon games, 3,000 lineups a week, each built in
      versions that differ only in the stack (all project 125.3 on average). top1 = share that reached the top 1% of the week's matched
@@ -452,6 +453,9 @@
     if (sgl && sgl.oneRb) { var rbT = {}; locks.concat(cptLock && locks.indexOf(cptLock) < 0 ? [cptLock] : []).forEach(function (p) { if (p.pos === "RB") rbT[p.team] = (rbT[p.team] || 0) + 1; });
       Object.keys(rbT).forEach(function (t) { if (rbT[t] > 1) warn.push("You locked " + rbT[t] + " running backs from " + t + ", so the one-back-per-team rule is not applied to them."); }); }
     var st = { locked: locks.filter(function (p) { return p !== cptLock; }), lockedCpt: cptLock, exclude: exclude, sg: sgl }, n = P.length, mean = new Float64Array(n), val = new Float64Array(n), r = rng((settings.seed || 7) + 99), cands = {}, order = [], i, s;
+    // Build styles (Safe / Upside / All in, see styleSpecs): one spec per lineup, each with its own goal and switches.
+    var specs = settings.specs && settings.specs.length ? settings.specs : null, planIn = specs ? specs.map(function (x) { return x.type; }) : (settings.plan || ["aggressive"]);
+    var csRule = specs && !rl.single && specs.some(function (x) { return x.cstack; }) ? { min: 2, bringBack: false } : null;
     var risk = settings.risk === undefined ? 0.6 : settings.risk, ve = settings.valueEmphasis === undefined ? 0.5 : settings.valueEmphasis, useOwn = settings.useOwnership && poolObj.hasOwnership;
     P.forEach(function (p, i) { mean[i] = p.proj + (p.value ? ve * 0.35 * Math.max((p.ceil || p.proj) - p.proj, 0) : 0); });
     var first = solve(P, mean, rl, st); if (first.error) return { error: first.error, warnings: warn };
@@ -462,22 +466,33 @@
     // With a stack rule, most candidates are built around a stack: for these player values, the quarterback whose
     // stack (himself, his best pass catchers, the best opposing skill player if a bring-back is wanted) is worth the
     // most after its salary is locked in, and the rest of the roster is optimised around it.
-    var stackLocks = function (ex) { var best = null, bv = -Infinity, userQb = st.locked.filter(function (q) { return q.pos === "QB"; })[0];
+    var stackLocks = function (ex, rule) { rule = rule || stackRule; var best = null, bv = -Infinity, userQb = st.locked.filter(function (q) { return q.pos === "QB"; })[0];
       P.forEach(function (q) { if (q.pos !== "QB" || (userQb && q !== userQb) || exclude[q.id] || (ex && ex[q.id])) return;
         var ok3 = function (x) { return !exclude[x.id] && !(ex && ex[x.id]); }, net = function (x) { return val[x._v] - 2.6 * x.salary / 1000; };
-        var m = P.filter(function (x) { return x.team === q.team && (x.pos === "WR" || x.pos === "TE") && ok3(x); }).sort(function (a, b) { return net(b) - net(a); }).slice(0, stackRule.min); if (m.length < stackRule.min) return;
-        var bb = stackRule.bringBack ? P.filter(function (x) { return x.team === q.opp && (x.pos === "WR" || x.pos === "TE" || x.pos === "RB") && ok3(x); }).sort(function (a, b) { return net(b) - net(a); })[0] : null; if (stackRule.bringBack && !bb) return;
+        var m = P.filter(function (x) { return x.team === q.team && (x.pos === "WR" || x.pos === "TE") && ok3(x); }).sort(function (a, b) { return net(b) - net(a); }).slice(0, rule.min); if (m.length < rule.min) return;
+        var bb = rule.bringBack ? P.filter(function (x) { return x.team === q.opp && (x.pos === "WR" || x.pos === "TE" || x.pos === "RB") && ok3(x); }).sort(function (a, b) { return net(b) - net(a); })[0] : null; if (rule.bringBack && !bb) return;
         var v = net(q) + m.reduce(function (t, x) { return t + net(x); }, 0) + (bb ? net(bb) : 0); if (v > bv) { bv = v; best = [q].concat(m, bb ? [bb] : []); } });
       if (!best) return null; var seen = {}; st.locked.forEach(function (x) { seen[x.id] = 1; }); return st.locked.concat(best.filter(function (x) { return !seen[x.id]; })); };
-    var solveStacked = function (ex) { if (stackRule) { var lk = stackLocks(ex); if (lk) { var rs = solve(P, val, rl, { locked: lk, lockedCpt: st.lockedCpt, exclude: ex || exclude }); if (!rs.error) return rs; } } return solve(P, val, rl, ex ? { locked: st.locked, lockedCpt: st.lockedCpt, exclude: ex, sg: sgl } : st); };
-    var wantCeil = (settings.plan || []).indexOf("ceiling") >= 0, cl = function (p) { return p.ceil === null || p.ceil === undefined ? p.proj : p.ceil; };
+    var solveStacked = function (ex, rule) { rule = rule || stackRule; if (rule) { var lk = stackLocks(ex, rule); if (lk) { var rs = solve(P, val, rl, { locked: lk, lockedCpt: st.lockedCpt, exclude: ex || exclude }); if (!rs.error) return rs; } } return solve(P, val, rl, ex ? { locked: st.locked, lockedCpt: st.lockedCpt, exclude: ex, sg: sgl } : st); };
+    var wantCeil = planIn.indexOf("ceiling") >= 0, cl = function (p) { return p.ceil === null || p.ceil === undefined ? p.proj : p.ceil; };
     if (wantCeil) { for (i = 0; i < n; i++) val[i] = cl(P[i]); add(solve(P, val, rl, st), "sim"); }
+    // Showdown styles. Captain options by ceiling (kickers and defenses are never forced in as captain); a captain
+    // receiver or tight end with his own team's quarterback (the best-projected one not left out) in the flex.
+    var capOrder = function (ex) { return P.filter(function (p) { return !exclude[p.id] && !(ex && ex[p.id]) && p.pos !== "K" && p.pos !== "DST"; }).sort(function (a, b) { return cl(b) - cl(a); }); };
+    var qbOf = function (team, ex) { return P.filter(function (q) { return q.pos === "QB" && q.team === team && !exclude[q.id] && !(ex && ex[q.id]); }).sort(function (a, b) { return b.proj - a.proj; })[0] || null; };
+    var csPairs = function (ex) { var out = []; capOrder(ex).forEach(function (c) { if (c.pos !== "WR" && c.pos !== "TE") return; var q = qbOf(c.team, ex); if (q) out.push([c, q]); }); return out; };
+    var csOk = function (l) { var c = l.slots[0].player; return (c.pos === "WR" || c.pos === "TE") && l.slots.slice(1).some(function (x) { return x.player.pos === "QB" && x.player.team === c.team; }); };
+    var solveCpt = function (c, extra, ex) { var lk = st.locked.filter(function (x) { return x !== c; }); (extra || []).forEach(function (x) { if (lk.indexOf(x) < 0 && x !== c) lk.push(x); });
+      return solve(P, val, rl, { locked: lk, lockedCpt: c, exclude: ex || exclude, sg: sgl }); };
+    if (specs && rl.single && !st.lockedCpt) { for (i = 0; i < n; i++) val[i] = wantCeil ? cl(P[i]) : mean[i];
+      if (specs.some(function (x) { return x.spread; })) capOrder(null).slice(0, 12).forEach(function (c) { add(solveCpt(c, null, null), "cpt"); });
+      if (specs.some(function (x) { return x.cstack; })) csPairs(null).slice(0, 10).forEach(function (pr) { add(solveCpt(pr[0], [pr[1]], null), "cstack"); }); }
     while (order.length < want && tries < maxTries) { s = Math.floor(r() * nG); var a = Math.min(0.95, Math.max(0.1, blends[tries % 4] * (0.5 + risk))), fieldLike = tries % 5 === 4;
       for (i = 0; i < n; i++) { var x = (1 - a) * mean[i] + a * simG.sims[i * nG + s]; if (useOwn && !fieldLike && P[i].own !== null) x -= risk * 4 * P[i].own * (P[i].proj > 0 ? 1 : 0); val[i] = x; }
       if (fieldLike) for (i = 0; i < n; i++) val[i] = P[i].proj * (0.9 + 0.2 * r());
       else if (wantCeil && tries % 5 === 2) for (i = 0; i < n; i++) val[i] = cl(P[i]) * (0.8 + 0.4 * r());
       else if (wantCeil && tries % 5 === 0) for (i = 0; i < n; i++) val[i] = 0.5 * cl(P[i]) + 0.5 * simG.sims[i * nG + s];
-      add(fieldLike || tries % 3 === 1 ? solve(P, val, rl, st) : solveStacked(null), fieldLike ? "proj" : "sim"); tries++;
+      add(fieldLike || tries % 3 === 1 ? solve(P, val, rl, st) : solveStacked(null, csRule && tries % 3 === 2 ? csRule : null), fieldLike ? "proj" : "sim"); tries++;
       if (Date.now() - lastTick > 40) { progress(0.1 + 0.6 * Math.min(1, order.length / want), "Building candidate lineups (" + order.length + ")"); await tick(); lastTick = Date.now(); } }
     // ---- score every candidate on slates it was not built from
     progress(0.72, "Simulating " + (nS + nR) + " more slates"); await tick();
@@ -492,7 +507,7 @@
     for (i = 0; i < C; i++) { order[i]._k = i; order[i].sim = evS.metrics[i]; order[i].floor = order[i].sim.p15; order[i].ceil = order[i].sim.p85; order[i].stack = stackOf(order[i]); }
     progress(0.9, "Choosing the set"); await tick();
     // ---- choose the set jointly: best lineup for its job that still differs enough from the ones already chosen
-    var plan = settings.plan || ["aggressive"], nL = plan.length, corrAuto = scoreRuleOn(rl, plan, settings.contest, settings), maxCorr = corrAuto ? DIVERSITY.corr : settings.maxCorr || null,
+    var plan = planIn, nL = plan.length, corrAuto = scoreRuleOn(rl, plan, settings.contest, settings), maxCorr = corrAuto ? DIVERSITY.corr : settings.maxCorr || null,
       maxShared = settings.maxShared || (corrAuto ? rl.slots.length - 1 : rl.single ? 4 : 6), maxExp = settings.maxExposure || (corrAuto ? nL : Math.max(1, Math.ceil(nL * (rl.single ? 1 : 0.8)))), chosen = [], expo = {}, stackUse = {}, existing = {};
     (settings.existing || []).forEach(function (k) { existing[k] = 1; });
     var lockIds = {}; locks.forEach(function (p) { lockIds[p.id] = 1; }); if (cptLock) lockIds[cptLock.id] = 1;
@@ -522,26 +537,35 @@
     // After the first pick, more candidates are built FOR the next spot: the best lineups that respect your overlap
     // and exposure limits against what is already chosen (players at their exposure limit are left out, and a random
     // part of each chosen lineup is left out). The limits are then met by strong lineups, not by whatever is left over.
-    var grow = function (type) { var ex0 = Object.assign({}, exclude), made = [], t2 = 0, wantN = settings.extra === undefined ? 36 : settings.extra, pDrop = Math.min(0.9, 1 - maxShared / rl.slots.length + 0.12);
+    var grow = function (type, spec) { var ex0 = Object.assign({}, exclude), made = [], t2 = 0, wantN = settings.extra === undefined ? 36 : settings.extra, pDrop = Math.min(0.9, 1 - maxShared / rl.slots.length + 0.12);
       Object.keys(expo).forEach(function (id) { if (expo[id] >= maxExp && !lockIds[id]) ex0[id] = 1; });
       while (made.length < wantN && t2++ < wantN * 3) { var ex = Object.assign({}, ex0), sG = Math.floor(r() * nG), q3;
         chosen.forEach(function (c) { c.slots.forEach(function (x) { if (!lockIds[x.player.id] && r() < pDrop) ex[x.player.id] = 1; }); });
+        // a different quarterback stack in each lineup (Classic): the quarterbacks already used are left out
+        if (spec && spec.spread && !rl.single) Object.keys(stackUse).forEach(function (id) { if (id.charAt(0) !== "C" && !lockIds[id]) ex[id] = 1; });
         for (q3 = 0; q3 < n; q3++) val[q3] = type === "ceiling" ? cl(P[q3]) * (0.85 + 0.3 * r()) : type === "balanced" ? mean[q3] * (0.93 + 0.14 * r()) : 0.5 * mean[q3] + 0.5 * simG.sims[q3 * nG + sG];
-        var r2 = type === "balanced" ? solve(P, val, rl, { locked: st.locked, lockedCpt: st.lockedCpt, exclude: ex, sg: sgl }) : solveStacked(ex); if (r2.error) continue; var l2 = mkLineup(r2, rl); if (validateLineup(l2, rl).length || cands[l2.key]) continue; l2.tag = "sim"; cands[l2.key] = l2; made.push(l2); }
+        var r2 = null;
+        // Showdown: build FOR a captain no chosen lineup has (spread) and/or a receiver captain with his quarterback (stack)
+        if (spec && rl.single && (spec.spread || spec.cstack) && !st.lockedCpt) { var opts2 = (spec.cstack ? csPairs(ex) : capOrder(ex).map(function (c) { return [c, null]; })).filter(function (pr) { return !(spec.spread && stackUse["C" + pr[0].id]); }).slice(0, 8);
+          if (opts2.length) { var pr2 = opts2[t2 % opts2.length]; r2 = solveCpt(pr2[0], pr2[1] ? [pr2[1]] : null, ex); } }
+        if (!r2) r2 = type === "balanced" && !(spec && spec.cstack && csRule) ? solve(P, val, rl, { locked: st.locked, lockedCpt: st.lockedCpt, exclude: ex, sg: sgl }) : solveStacked(ex, spec && spec.cstack ? csRule : null); if (r2.error) continue; var l2 = mkLineup(r2, rl); if (validateLineup(l2, rl).length || cands[l2.key]) continue; l2.tag = "sim"; cands[l2.key] = l2; made.push(l2); }
       if (!made.length) return; var e2 = evaluate(made, field, simS, paid, tail, fcS);
       made.forEach(function (l, j) { l._k = order.length; order.push(l); evS.metrics.push(e2.metrics[j]); evS.hits.push(e2.hits[j]); evS.cashes.push(e2.cashes[j]); l.sim = e2.metrics[j]; l.floor = l.sim.p15; l.ceil = l.sim.p85; l.stack = stackOf(l); }); renorm(); };
     // how alike two lineups are, as the correlation of their scores over the choosing slates (centred once per lineup, kept only while picking)
     var svOf = function (l) { if (l._sv) return l._sv; var v = scoreVec(l, simS), m = 0, q, sd = 0; for (q = 0; q < nS; q++) m += v[q]; m /= nS; for (q = 0; q < nS; q++) { v[q] -= m; sd += v[q] * v[q]; } return (l._sv = { c: v, sd: Math.sqrt(sd) || 1 }); };
     var corrOf = function (a, b) { var x = svOf(a), y = svOf(b), t = 0; for (var q = 0; q < nS; q++) t += x.c[q] * y.c[q]; return t / (x.sd * y.sd); };
-    for (var k = 0; k < nL; k++) { var type = plan[turn[k]], relax = 0, pick = null;
-      if (chosen.length && settings.extra !== 0) { grow(type); if (Date.now() - lastTick > 40) { await tick(); lastTick = Date.now(); } }
+    for (var k = 0; k < nL; k++) { var type = plan[turn[k]], spec = specs ? specs[turn[k]] : null, relax = 0, pick = null, lim = spec && spec.spread ? 1 : Math.max(1, Math.ceil(nL / 2));
+      var needSt = spec ? (spec.cstack && !rl.single ? csRule : null) : (stackRule && type !== "balanced" ? stackRule : null);
+      if (chosen.length && settings.extra !== 0) { grow(type, spec); if (Date.now() - lastTick > 40) { await tick(); lastTick = Date.now(); } }
       while (relax <= rl.slots.length) { var bestS = -Infinity; pick = null;
         order.forEach(function (l) { if (l.picked || existing[l.key]) return; var ok = true, j;
-          if (stackRule && type !== "balanced" && relax < 2 && (l.stack.pass.length < stackRule.min || (stackRule.bringBack && !l.stack.back.length))) ok = false;
+          if (needSt && relax < 2 && (l.stack.pass.length < needSt.min || (needSt.bringBack && !l.stack.back.length))) ok = false;
+          if (ok && spec && spec.cstack && rl.single && relax < 2 && !csOk(l)) ok = false;
+          if (ok && spec && spec.spread && rl.single && relax < 2 && !cptLock && (l.slots[0].player.pos === "K" || l.slots[0].player.pos === "DST")) ok = false;   // spread captains: skill players, not a kicker or defense
           for (j = 0; j < chosen.length && ok; j++) if (shared(l, chosen[j]) > maxShared + relax) ok = false;
           if (ok) l.slots.forEach(function (x) { if (!lockIds[x.player.id] && (expo[x.player.id] || 0) >= maxExp + relax) ok = false; });
-          if (ok && !rl.single && l.stack.qb && (stackUse[l.stack.qb.id] || 0) >= Math.max(1, Math.ceil(nL / 2)) + relax && !lockIds[l.stack.qb.id]) ok = false;
-          if (ok && rl.single && (stackUse["C" + l.slots[0].player.id] || 0) >= Math.max(1, Math.ceil(nL / 2)) + relax && !(cptLock)) ok = false;
+          if (ok && !rl.single && l.stack.qb && (stackUse[l.stack.qb.id] || 0) >= lim + relax && !lockIds[l.stack.qb.id]) ok = false;
+          if (ok && rl.single && (stackUse["C" + l.slots[0].player.id] || 0) >= lim + relax && !(cptLock)) ok = false;
           if (ok && maxCorr) for (j = 0; j < chosen.length && ok; j++) if (corrOf(l, chosen[j]) > maxCorr + DIVERSITY.step * relax) ok = false;
           if (!ok) return; var sc2 = scoreIn(l, type);
           if (chosen.length && type !== "ceiling" && !(coverage && type === "aggressive")) { var avg = 0; for (j = 0; j < chosen.length; j++) avg += shared(l, chosen[j]); sc2 -= 0.07 * Math.abs(avg / chosen.length - tgtShared); }   // share the strong plays, vary the rest
@@ -550,7 +574,10 @@
         relax++; }   // only when nothing at all fits the limits are they loosened, one step at a time
       if (!pick) { warn.push("Only " + chosen.length + " different lineup" + (chosen.length === 1 ? "" : "s") + " could be built from this slate with these locks and exclusions."); break; }
       if (relax > 0) loosened = true;
-      pick.picked = true; pick.type = type; chosen.push(pick); slotOf.push(turn[k]); var hk = evS.hits[pick._k]; for (var q2 = 0; q2 < nS; q2++) if (hk[q2]) covered[q2] = 1; nCov++; pick.slots.forEach(function (x) { expo[x.player.id] = (expo[x.player.id] || 0) + 1; });
+      pick.picked = true; pick.type = type; if (spec) { pick.spec = spec; pick.style = spec.style;
+        if (spec.cstack && !(rl.single ? csOk(pick) : pick.stack.pass.length >= 2)) warn.push("Lineup " + (turn[k] + 1) + " (" + spec.label + "): no lineup with " + (rl.single ? "a receiver or tight end captain and his own quarterback" : "a quarterback and 2 of his pass catchers") + " fit your locks and other limits, so it was built without that stack.");
+        if (spec.spread && !(rl.single ? cptLock : pick.stack.qb && lockIds[pick.stack.qb.id]) && (rl.single ? (stackUse["C" + pick.slots[0].player.id] || 0) : pick.stack.qb ? (stackUse[pick.stack.qb.id] || 0) : 0) >= 1) warn.push("Lineup " + (turn[k] + 1) + " (" + spec.label + ") repeats " + (rl.single ? "the captain " + pick.slots[0].player.name : "the quarterback " + pick.stack.qb.name) + ": no lineup with a new one fit your locks and other limits."); }
+      chosen.push(pick); slotOf.push(turn[k]); var hk = evS.hits[pick._k]; for (var q2 = 0; q2 < nS; q2++) if (hk[q2]) covered[q2] = 1; nCov++; pick.slots.forEach(function (x) { expo[x.player.id] = (expo[x.player.id] || 0) + 1; });
       if (pick.stack.qb) stackUse[pick.stack.qb.id] = (stackUse[pick.stack.qb.id] || 0) + 1; if (rl.single) stackUse["C" + pick.slots[0].player.id] = (stackUse["C" + pick.slots[0].player.id] || 0) + 1; }
     var pc0 = 0, ps0 = 0, np0 = 0; for (var a1 = 0; a1 < chosen.length; a1++) for (var b1 = a1 + 1; b1 < chosen.length; b1++) { pc0 += corrOf(chosen[a1], chosen[b1]); ps0 += shared(chosen[a1], chosen[b1]); np0++; }
     var diversity = { rule: maxCorr ? "corr" : "limits", auto: corrAuto, maxCorr: maxCorr, maxShared: maxShared, maxExposure: maxExp, corr: np0 ? Math.round(1000 * pc0 / np0) / 1000 : null, shared: np0 ? Math.round(100 * ps0 / np0) / 100 : null, loosened: loosened };
@@ -1031,6 +1058,60 @@
   function ownLineup(players, cpt, rl) { var slots = toSlots(players, rl, cpt), lu = { slots: slots, capPtsMult: rl.single ? rl.slots[0][2] || 1.5 : 1, capSalMult: rl.single ? rl.slots[0][3] || 1 : 1, own: true };
     if (slots.some(function (x) { return !x.player; })) return lu;
     lu.salary = lineupSalary(lu); lu.key = lineupKey(lu); lu.proj = 0; slots.forEach(function (x) { lu.proj += (x.captain ? lu.capPtsMult : 1) * (x.player.proj || 0); }); return lu; }
+  /* ------------------------------------------------------------------------------------------------ build styles
+     Named starting points, each a set of three switches (the owner's choice, Dec 4 2026):
+       ceiling: rank players by their best realistic game (85th percentile), not their average;
+       spread:  a different captain (Showdown) or quarterback (Classic) in each lineup of the set;
+       cstack:  Showdown: a receiver or tight end captain with his own quarterback in the flex; Classic: a quarterback
+                with 2 of his pass catchers.
+     With ceiling off, Safe aims at the cash line ("balanced"), the others at first place ("aggressive"). Nothing here
+     uses ownership: the app has none unless a file with it is uploaded. */
+  var STYLES = {
+    safe: { label: "Safe", ceiling: false, spread: false, cstack: false, risk: 0.3, off: "balanced" },
+    upside: { label: "Upside", ceiling: true, spread: true, cstack: false, risk: 0.6, off: "aggressive" },
+    allin: { label: "All in", ceiling: true, spread: true, cstack: true, risk: 0.9, off: "aggressive" } };
+  var STYLE_IDS = ["safe", "upside", "allin"], SWITCHES = ["ceiling", "spread", "cstack"];
+  /* One spec per lineup. styles: a style id, or an array with one per lineup. adjust: { styleId: { ceiling, spread, cstack } }
+     overrides a style's switches (only the ones given). Returns { specs, risk } for generate(). */
+  function styleSpecs(styles, n, adjust) { adjust = adjust || {}; var list = [], i;
+    for (i = 0; i < n; i++) list.push(Array.isArray(styles) ? styles[i] || styles[styles.length - 1] : styles);
+    var specs = list.map(function (id) { var d = STYLES[id] ? id : "upside", base = STYLES[d], a = adjust[d] || {}, o = { style: d }, changed = false;
+      SWITCHES.forEach(function (k) { o[k] = a[k] === undefined || a[k] === null ? base[k] : !!a[k]; if (o[k] !== base[k]) changed = true; });
+      o.type = o.ceiling ? "ceiling" : base.off; o.label = base.label + (changed ? " (adjusted)" : ""); o.changed = changed; return o; });
+    return { specs: specs, risk: Math.max.apply(null, specs.map(function (x) { return STYLES[x.style].risk; })) }; }
+  /* The default mix for n lineups: about 2 in 5 Safe, 2 in 5 Upside, the rest All in (5 lineups: 2, 2, 1). */
+  function styleMix(n) { var a = Math.round(n * 0.4), b = Math.round(n * 0.4), out = [], i; if (n === 1) return ["upside"]; if (n === 2) return ["safe", "upside"]; if (a + b >= n) b = Math.max(0, n - a - 1);
+    for (i = 0; i < n; i++) out.push(i < a ? "safe" : i < a + b ? "upside" : "allin"); return out; }
+  /* Why each player is in a lineup: his projection and ceiling (captain's at 1.5x) and his role in it. Plain facts from
+     the lineup and the app's data; ownership only when it came from your file. */
+  function lineupWhy(lu, rl, poolObj) { var spec = lu.spec || null, single = !!rl.single, ps = lu.slots.map(function (x) { return x.player; }), st = lu.stack || stackOf(lu), mult = lu.capPtsMult || 1.5;
+    var elig = ((poolObj && poolObj.players) || ps).filter(function (p) { return p.proj !== null && p.proj !== undefined && !p.out; }), cl = function (p) { return p.ceil === null || p.ceil === undefined ? p.proj : p.ceil; };
+    var rankOf = function (p, f) { var v = f(p), k = 1; elig.forEach(function (q) { if (q !== p && f(q) > v) k++; }); return k; }, ord = function (k) { return k + (k % 100 >= 11 && k % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][k % 10] || "th"); };
+    var qbs = {}; ps.forEach(function (p) { if (p.pos === "QB") qbs[p.team] = p; });
+    var rows = lu.slots.map(function (x, k) { var p = x.player, m = x.captain ? mult : 1, role = [], u = p.usage || {}, q = qbs[p.team], mates = ps.filter(function (y) { return y !== p && y.team === p.team && (y.pos === "WR" || y.pos === "TE"); });
+      if (x.captain) { var by = spec && spec.ceiling ? "ceiling" : "projection", rk = rankOf(p, by === "ceiling" ? cl : function (z) { return z.proj; });
+        role.push((rl.slots[0][0] === "MVP" ? "MVP" : "Captain") + ": scores 1.5x. " + (rk === 1 ? "Highest " : ord(rk) + "-highest ") + by + " of the " + elig.length + " players in this game" + (spec && spec.spread ? ", and no other lineup in this set has him as captain" : "") + ".");
+        var cs = function (z) { return z.cptSalary || Math.round(z.salary * (lu.capSalMult || 1.5)); }, csal = elig.map(cs).sort(function (a, b) { return a - b; });
+        if (rk > 5 && cs(p) <= csal[Math.floor(csal.length / 2)]) role.push("Cheap for a captain at $" + cs(p).toLocaleString() + ", which leaves room for the expensive players.");
+        if ((p.pos === "WR" || p.pos === "TE") && q) role.push("Stacked with his quarterback " + q.name + ": a touchdown between them counts for both."); }
+      else if (p.pos === "QB") { if (mates.length) role.push("Quarterback throwing to " + mates.map(function (y) { return y.name; }).join(" and ") + " in this lineup: their points rise and fall together.");
+        else role.push("Quarterback with none of his own receivers in this lineup."); }
+      else if ((p.pos === "WR" || p.pos === "TE") && q) role.push("Catches passes from " + q.name + ", who is also in this lineup.");
+      else if (!single && st.qb && st.back.indexOf(p) >= 0) role.push("From the team facing " + st.qb.name + ": if that game turns into a shootout, both sides of this lineup score.");
+      if (p.pos === "RB" && (u.proj_car !== undefined || u.proj_tgt !== undefined)) role.push("Running back: " + fmt1(u.proj_car) + " carries and " + fmt1(u.proj_tgt) + " targets projected.");
+      else if ((p.pos === "WR" || p.pos === "TE") && u.proj_tgt !== undefined && !x.captain) role.push(fmt1(u.proj_tgt) + " targets projected.");
+      if (p.pos === "DST") role.push("Defense" + (u.opp_implied !== undefined ? ": the other team is implied for " + u.opp_implied + " points." : "."));
+      if (p.pos === "K") role.push("Kicker for " + p.team + ".");
+      if (p.value) role.push("Value: ceiling " + fmt1(p.ceil) + " for $" + p.salary.toLocaleString() + ", which leaves salary for the rest.");
+      if (!role.length) role.push("Fills the spot: " + fmt1((p.proj || 0) / (p.salary || 1) * 1000) + " projected points per $1,000.");
+      if (p.own !== null && p.own !== undefined) role.push("In about " + Math.round(p.own * 100) + "% of lineups (your file).");
+      if (p.status && /^q/i.test(p.status)) role.push("Questionable.");
+      return { id: p.id, name: p.name, pos: p.pos, team: p.team, captain: !!x.captain, salary: x.captain ? p.cptSalary || Math.round(p.salary * (lu.capSalMult || 1.5)) : p.salary,
+        proj: p.proj === null || p.proj === undefined ? null : p.proj * m, ceil: cl(p) === null || cl(p) === undefined ? null : cl(p) * m, role: role.join(" ") }; });
+    var head = !spec ? null : spec.label + ": " + [spec.ceiling ? "players ranked by their best realistic game (ceiling), not their average" : spec.type === "balanced" ? "players ranked by their average, aiming to beat the cash line" : "players ranked by their average, aiming at first place",
+      spec.spread ? (single ? "a captain no other lineup here uses" : "a quarterback no other lineup here uses") : null,
+      spec.cstack ? (single ? "a receiver or tight end captain with his own quarterback" : "a quarterback with 2 of his pass catchers") : null].filter(Boolean).join("; ") + ".";
+    return { head: head, players: rows }; }
   /* Plain notes on a lineup of yours: captain, running backs, stacks, players who are out or have no projection. */
   function lineupNotes(lu, rl, poolObj) { var notes = [], ps = lu.slots.map(function (x) { return x.player; }), teams = {}, sal = lu.salary || lineupSalary(lu);
     ps.forEach(function (p) { teams[p.team] = (teams[p.team] || 0) + 1; });
@@ -1075,6 +1156,6 @@
   var api = { RULES: RULES, SCORING: SCORING, PROBS: PROBS, rules: rules, normName: normName, normTeam: normTeam, points: points, pOver: pOver, outcomeCurve: outcomeCurve, atProb: atProb, parseCsv: parseCsv, parseGame: parseGame,
     readSalaryFile: readSalaryFile, readEntriesFile: readEntriesFile, readProjectionFile: readProjectionFile, cellId: cellId, buildPool: buildPool, simulate: simulate, solve: solve, toSlots: toSlots, validateLineup: validateLineup,
     payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, autoSetups: autoSetups, autoBuild: autoBuild, BACK: BACK, DIVERSITY: DIVERSITY, scoreRuleOn: scoreRuleOn, scoreRuleFits: scoreRuleFits, STACK_MEASURED: STACK_MEASURED, SCRIPT_LIFT: SCRIPT_LIFT, SCRIPT_LINE: SCRIPT_LINE, SCRIPT_IDS: SCRIPT_IDS, scriptRoles: scriptRoles, scriptSide: scriptSide, scriptLabel: scriptLabel, scriptOdds: scriptOdds, applyScripts: applyScripts, scriptBuild: scriptBuild, topSlice: topSlice, INJ: INJ, LEARN: LEARN, archiveGames: archiveGames, archiveSlate: archiveSlate, archiveList: archiveList, learnWeeks: learnWeeks, realScore: realScore, realizedScript: realizedScript, bestShowdown: bestShowdown, replaySlate: replaySlate, weeklyCheck: weeklyCheck, learnVerdict: learnVerdict, learnSummary: learnSummary, winnerCompare: winnerCompare, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
-    lateSwap: lateSwap, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, findPlayer: findPlayer, readLineups: readLineups, ownLineup: ownLineup, lineupNotes: lineupNotes, checkLineups: checkLineups, gradeLineup: gradeLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
+    lateSwap: lateSwap, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, findPlayer: findPlayer, readLineups: readLineups, ownLineup: ownLineup, lineupNotes: lineupNotes, lineupWhy: lineupWhy, STYLES: STYLES, STYLE_IDS: STYLE_IDS, styleSpecs: styleSpecs, styleMix: styleMix, checkLineups: checkLineups, gradeLineup: gradeLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
   if (typeof module !== "undefined") module.exports = api; else root.DFS = api;
 })(this);

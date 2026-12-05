@@ -98,6 +98,34 @@ check("when DraftKings prices another quarterback as the starter, that is the on
 check("with no DraftKings file the source says so, and with no injury file the report week is unknown", d1["qb_starter_source"].get("XXX") == "most passes in the team's last game" and d1["inj_week"] is None and d2["inj_week"] is None, str(d1["qb_starter_source"]))
 d3 = season(True, alpha_out=True, inj_weeks=[2, 3]); q3 = {v["t"]: v["n"] for v in d3["players"].values() if v["p"] == "QB"}
 check("a DraftKings starter the injury report lists out is passed over, and the source label says exactly that, with the report's week", q3.get("XXX") == "Qb Bravo" and d3["qb_starter_source"].get("XXX") == "DraftKings prices Qb Alpha as the starter, but the injury report on hand (Week 3) lists him out" and d3["qb_starter_source"].get("YYY") == "DraftKings salaries", str(q3) + " " + str(d3["qb_starter_source"]))
+# ---- one kicker per team (the Week 13 2026 bug: an inactive kicker and a backup were projected beside the real one)
+def kickers(depth=True, roster=True):
+    tmpc = Path(tempfile.mkdtemp()); outd = Path(tempfile.mkdtemp())
+    kk = lambda pid, name, week, team, fg: {"player_id": pid, "player_display_name": name, "position": "K", "season": 2026, "week": week, "season_type": "REG", "team": team, "fg_made_30_39": fg, "pat_made": 2}
+    rws = [kk("K1", "Kick One", w, "XXX", 2) for w in (1, 2, 3)] + [kk("K3", "Kick Three", w, "YYY", 1) for w in (2, 3)] + [kk("K4", "Kick Four", 1, "YYY", 3)]
+    pd.DataFrame(rws).fillna(0).to_parquet(tmpc / "stats_player_week_2026.parquet")
+    pd.DataFrame({"pfr_id": ["x"], "gsis_id": ["x"]}).to_parquet(tmpc / "players.parquet")
+    g = lambda w, sc: {"game_id": f"2026_{w:02d}_YYY_XXX", "season": 2026, "game_type": "REG", "week": w, "home_team": "XXX", "away_team": "YYY", "home_score": sc, "away_score": sc, "result": 0 if sc == sc else None, "spread_line": 1.0, "total_line": 44.0, "roof": "dome"}
+    pd.DataFrame([g(1, 20), g(2, 20), g(3, 20), g(4, float("nan"))]).to_csv(tmpc / "games.csv", index=False)
+    if depth:   # newest chart: K2 (just signed, no kicks on file) ahead of K1 for XXX; an older chart had K1 first
+        dc = [("2026-09-20T07:00:00Z", "XXX", "Kick One", "K1", 1), ("2026-10-01T07:00:00Z", "XXX", "Kick Two", "K2", 1), ("2026-10-01T07:00:00Z", "XXX", "Kick One", "K1", 2),
+              ("2026-10-01T07:00:00Z", "YYY", "Kick Three", "K3", 1), ("2026-10-01T07:00:00Z", "YYY", "Kick Four", "K4", 2)]
+        pd.DataFrame(dc, columns=["dt", "team", "player_name", "gsis_id", "pos_rank"]).assign(pos_abb="PK").to_parquet(tmpc / "depth_charts_2026.parquet")
+    if roster:
+        rr = [(4, "XXX", "K", "K1", "Kick One", "INA"), (4, "XXX", "K", "K2", "Kick Two", "ACT"), (4, "YYY", "K", "K3", "Kick Three", "ACT"), (4, "YYY", "K", "K4", "Kick Four", "ACT")]
+        pd.DataFrame(rr, columns=["week", "team", "position", "gsis_id", "full_name", "status"]).to_parquet(tmpc / "roster_weekly_2026.parquet")
+    slate_ = {"week": 4, "games": [{"game_id": "2026_04_YYY_XXX", "away": "YYY", "home": "XXX", "kickoff_et": "2026-10-04T13:00", "spread_line": 1.0, "total_line": 44.0, "roof": "dome",
+              "teams": [{"team": "XXX", "implied_points": 22.5, "candidates": [], "removed": []}, {"team": "YYY", "implied_points": 21.5, "candidates": [], "removed": []}]}]}
+    (outd / "slate.json").write_text(json.dumps(slate_)); (outd / "meta.json").write_text(json.dumps({"season": 2026}))
+    return D.project(tmpc, outd)
+k1 = kickers(); kp = {v["t"]: v for v in k1["k"].values()}; kb = {x["n"]: x["why"] for x in k1["no_projection"] if x["p"] == "K"}
+check("one kicker per team: the depth chart's starter (a kicker new to the team gets the team's recent kicking), the others listed with the reason",
+      len(k1["k"]) == 2 and kp["XXX"]["n"] == "Kick Two" and kp["XXX"].get("new") is True and kp["XXX"]["mean"] > 0 and kp["XXX"]["src"] == "depth chart" and kp["YYY"]["n"] == "Kick Three"
+      and kb == {"Kick One": "not the kicker this week (depth chart)", "Kick Four": "not the kicker this week (depth chart)"}, str(kp) + " " + str(kb))
+k2 = kickers(depth=False); kp2 = {v["t"]: v["n"] for v in k2["k"].values()}
+check("no depth chart: the only active kicker on the week's roster, else whoever kicked for the team most recently", kp2 == {"XXX": "Kick Two", "YYY": "Kick Three"}, str(kp2))
+k3 = kickers(depth=False, roster=False); kp3 = {v["t"]: v["n"] for v in k3["k"].values()}
+check("no depth chart and no roster: one kicker per team, whoever kicked for it most recently", kp3 == {"XXX": "Kick One", "YYY": "Kick Three"} and all(v["src"] == "most recent kicker" for v in k3["k"].values()), str(kp3))
 check("the report week is the newest one up to the slate's week: last week's until this week's is published", d3["inj_week"] == 3 and season(True, inj_weeks=[3, 4])["inj_week"] == 4 and season(True, inj_weeks=[3, 4, 5])["inj_week"] == 4, str(d3["inj_week"]))
 
 # ---- the weekly archive (salaries and the projection each player carried into his game) and grading against results

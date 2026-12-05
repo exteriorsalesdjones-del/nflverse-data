@@ -19,7 +19,7 @@ const TYPE = { aggressive: ["Aggressive", "secondary"], balanced: ["Balanced", "
 // what stacks did on real results (research log, run 11), from the numbers kept in the engine
 export const stackMeasured = () => { const m = DFS.STACK_MEASURED, p = (k) => (100 * m.top1[k]).toFixed(2) + "%";
   return `Measured on real results (${m.weeks} weeks, ${m.seasons}): lineups with the same projection that differ only in the stack reached the top 1% of comparable lineups this often: no stack ${p("none")}, quarterback + 1 ${p("1")}, quarterback + 2 ${p("2")}, + 1 and an opponent ${p("1b")}, + 2 and an opponent ${p("2b")}. That is a place among matched lineups, not in a real contest. Forcing a stack also costs projection (on four test slates ${m.cost["1"][0]} to ${m.cost["1"][1]} points for + 1 and ${m.cost["2"][0]} to ${m.cost["2"][1]} for + 2, about what the stack is worth), so the default lets the builder decide; it already pairs a quarterback with a teammate in most lineups.`; };
-export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, mode: "auto", goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, scoreRule: false, oneRb: true, noDstQb: false, qCut: true, applied: {}, scriptGame: null, script: "spread", result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, mineText: "", mine: null, ctype: "all", csort: "fit", roomOnly: false };   // kept while you move between tabs
+export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, mode: "auto", goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, scoreRule: false, oneRb: true, noDstQb: false, qCut: true, applied: {}, scriptGame: null, script: "spread", result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, mineText: "", mine: null, ctype: "all", csort: "fit", roomOnly: false, styleSet: "same", style: "upside", styleList: null, styleAdj: {} };   // kept while you move between tabs
 const tick = () => new Promise((r) => setTimeout(r, 0));
 // entry fee ranges for the contest finder: [label, lowest fee, highest fee] (null = no limit)
 const FEES = [["Any fee", null, null], ["$5 or less", null, 5], ["$6 to $25", 5.01, 25], ["$26 to $100", 25.01, 100], ["$101 to $500", 100.01, 500], ["Over $500", 500.01, null]];
@@ -94,8 +94,9 @@ export function DfsView() {
       const locks = Object.keys(U.marks).filter((id) => U.marks[id] === "lock"), cpt = Object.keys(U.marks).find((id) => U.marks[id] === "cpt"), exclude = Object.fromEntries(Object.keys(U.marks).filter((id) => U.marks[id] === "x").map((id) => [id, 1]));
       const stack = rl.single || U.stack === "none" ? null : { min: +U.stack[0], bringBack: U.stack.length > 1 };
       const auto = U.mode === "auto", base = { rules: rl, contest, locks, cptLock: cpt, exclude, existing: myForContest.map((l) => l.saved.key), sims: 1500, useOwnership: pool.hasOwnership, single: rl.single ? { oneRb: U.oneRb, noDstVsQb: U.noDstQb } : undefined };
-      const sp = U.mode === "script" ? scriptPick(pool, proj) : null;
-      const res = sp ? await DFS.scriptBuild(pool, model, base, U.n, U.script === "spread" ? { spread: sp.game, odds: sp.odds ? { [sp.game]: sp.odds } : null } : { scripts: { [sp.game]: U.script } }, (f, t) => setBusy([f, t]), tick)
+      const sp = U.mode === "script" ? scriptPick(pool, proj) : null, sty = U.mode === "style" ? DFS.styleSpecs(U.styleSet === "mix" ? styleList() : U.style, U.n, U.styleAdj) : null;
+      const res = sty ? await DFS.generate(pool, model, { ...base, specs: sty.specs, risk: sty.risk, valueEmphasis: 0.5 }, (f, t) => setBusy([f, t]), tick)
+        : sp ? await DFS.scriptBuild(pool, model, base, U.n, U.script === "spread" ? { spread: sp.game, odds: sp.odds ? { [sp.game]: sp.odds } : null } : { scripts: { [sp.game]: U.script } }, (f, t) => setBusy([f, t]), tick)
         : auto ? await DFS.autoBuild(pool, model, base, U.n, (f, t) => setBusy([f, t]), tick)
         : await DFS.generate(pool, model, { ...base, plan, stack, risk: U.risk, valueEmphasis: U.value, ...(ruleOn ? { scoreRule: true } : { maxShared: U.maxShared || undefined, maxExposure: U.maxExp || undefined }) }, (f, t) => setBusy([f, t]), tick);
       // what the builder picked becomes the starting point if you switch to setting it yourself
@@ -125,17 +126,17 @@ export function DfsView() {
       {slate && contest && rl && <ContestStep slate={slate} contest={contest} rl={rl} list={dkList} fits={fits} pick={pickContest} re={re} mine={myForContest.length} />}
 
       {slate && contest && rl && (
-        <Sec id="build" title="3. Build lineups" sub={U.mode === "auto" ? "The builder picks how to build for the contest you chose in step 2. Switch to setting it yourself any time." : U.mode === "script" ? "You say how a game goes; the lineups are built from projections adjusted for that. Nobody knows the script beforehand: these are lineups for IF it happens." : "Aggressive lineups chase a first-place score; balanced lineups aim to finish in the paid places more often; highest-ceiling lineups are simply the ones with the best 85th-percentile total on simulated slates. These are goals for the optimizer, not chances."}>
+        <Sec id="build" title="3. Build lineups" sub={U.mode === "auto" ? "The builder picks how to build for the contest you chose in step 2. Switch to setting it yourself any time." : U.mode === "style" ? "Pick a style for every lineup or one per lineup, then adjust its switches. Each lineup shows why every player is in it. Styles shape how lineups are built; they are not chances of winning." : U.mode === "script" ? "You say how a game goes; the lineups are built from projections adjusted for that. Nobody knows the script beforehand: these are lineups for IF it happens." : "Aggressive lineups chase a first-place score; balanced lineups aim to finish in the paid places more often; highest-ceiling lineups are simply the ones with the best 85th-percentile total on simulated slates. These are goals for the optimizer, not chances."}>
           <Stack direction="row" sx={{ gap: 2, flexWrap: "wrap", alignItems: "center" }}>
             <TextField select label="How to build" value={U.mode} onChange={(e) => { U.mode = e.target.value; U.result = null; re(); }} sx={{ minWidth: 260 }} slotProps={{ htmlInput: { "data-testid": "dfs-mode" } }}>
-              <MenuItem value="auto">Builder decides for this contest</MenuItem><MenuItem value="manual">I'll set goal and risk</MenuItem><MenuItem value="script">Game scripts: build for how a game goes</MenuItem></TextField>
+              <MenuItem value="auto">Builder decides for this contest</MenuItem><MenuItem value="manual">I'll set goal and risk</MenuItem><MenuItem value="style">Build styles: Safe, Upside, All in</MenuItem><MenuItem value="script">Game scripts: build for how a game goes</MenuItem></TextField>
             <TextField select label="Lineups" value={U.n} onChange={(e) => { U.n = +e.target.value; U.aggr = U.n === 5 ? 3 : Math.min(U.aggr, U.n); if (U.n < 5 && U.aggr === 0) U.aggr = Math.ceil(U.n * 0.6); re(); }} sx={{ width: 110 }} slotProps={{ htmlInput: { "data-testid": "dfs-n" } }}>
               {[1, 2, 3, 4, 5].map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}</TextField>
             {U.mode === "manual" && <TextField select label="Goal" value={U.goal === "ceiling" ? "ceiling" : Math.min(U.aggr, U.n)} onChange={(e) => { if (e.target.value === "ceiling") U.goal = "ceiling"; else { U.goal = "mix"; U.aggr = +e.target.value; } U.result = null; re(); }} sx={{ minWidth: 230 }} slotProps={{ htmlInput: { "data-testid": "dfs-goal" } }}>
               <MenuItem value="ceiling">Highest ceilings (all {U.n})</MenuItem>
               {Array.from({ length: U.n + 1 }, (_, a) => <MenuItem key={a} value={a}>{a} aggressive, {U.n - a} balanced</MenuItem>)}</TextField>}
           </Stack>
-          {U.mode === "auto" ? <AutoNote contest={contest} n={U.n} rl={rl} /> : U.mode === "script" ? <ScriptBox pool={pool} rl={rl} proj={proj} re={re} /> : <>
+          {U.mode === "auto" ? <AutoNote contest={contest} n={U.n} rl={rl} /> : U.mode === "style" ? <StyleBox rl={rl} pool={pool} re={re} /> : U.mode === "script" ? <ScriptBox pool={pool} rl={rl} proj={proj} re={re} /> : <>
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
             <Box><Typography id="dfs-value-l" variant="body2">Value emphasis: {U.value < 0.34 ? "low" : U.value < 0.67 ? "medium" : "high"}</Typography>
               <Slider aria-labelledby="dfs-value-l" value={U.value} min={0} max={1} step={0.1} onChange={(e, v) => { U.value = v; re(); }} /><Est>How hard to lean on cheaper players who have a real role and a high ceiling for their price.</Est></Box>
@@ -272,6 +273,40 @@ export function aroundRoom(pool, rl) { const by = {}; pool.players.forEach((p) =
   const ids = Object.keys(U.marks).filter((id) => lockOf(U.marks[id]) && by[id]), mult = (rl.slots[0] && rl.slots[0][3]) || 1;
   const used = ids.reduce((t, id) => t + (U.marks[id] === "cpt" && rl.single ? (by[id].cptSalary || Math.round(by[id].salary * mult)) : by[id].salary), 0), open = rl.slots.length - ids.length;
   return { n: ids.length, used, left: rl.cap - used, open, each: open > 0 ? (rl.cap - used) / open : 0 }; }
+/* Build styles (the owner's choice, Dec 4 2026): named starting points with three switches each, the same style for
+   every lineup or one per lineup. DFS.styleSpecs turns them into the builder's per-lineup goals. */
+const STYLE_ABOUT = { safe: "Built on average projections to beat the cash line more often.", upside: "Built for ceiling, with a different captain in each lineup.", allin: "Built for ceiling, a different captain in each lineup, and a receiver or tight end captain stacked with his quarterback." };
+const STYLE_ABOUT_CLASSIC = { safe: "Built on average projections to beat the cash line more often.", upside: "Built for ceiling, with a different quarterback in each lineup.", allin: "Built for ceiling, a different quarterback in each lineup, each with 2 of his pass catchers." };
+export function styleList() { return U.styleList && U.styleList.length === U.n ? U.styleList : DFS.styleMix(U.n); }
+export function StyleBox({ rl, pool, re }) {
+  const single = !!rl.single, about = single ? STYLE_ABOUT : STYLE_ABOUT_CLASSIC, list = U.styleSet === "mix" ? styleList() : Array.from({ length: U.n }, () => U.style);
+  const used = DFS.STYLE_IDS.filter((id) => list.includes(id)), cpt = rl.slots[0][0] === "MVP" ? "MVP" : "captain";
+  const SW = [["ceiling", "Build for ceiling, not average", "Ranks players by their best realistic game (the 85th percentile of what similar players scored), not their average."],
+    ["spread", single ? `A different ${cpt} in each lineup` : "A different quarterback in each lineup", single ? `No two lineups in the set share a ${cpt}, so cheaper receivers and tight ends get a turn. Kickers and defenses are not used as ${cpt}.` : "No two lineups in the set are built around the same quarterback."],
+    ["cstack", single ? `${cpt[0].toUpperCase() + cpt.slice(1)} receiver stacked with his quarterback` : "Quarterback with 2 of his pass catchers", single ? `The ${cpt} is a wide receiver or tight end, and his own quarterback is in the lineup.` : "Each lineup has its quarterback and 2 of his own wide receivers or tight ends."]];
+  const on = (id, k) => { const a = (U.styleAdj[id] || {})[k]; return a === undefined || a === null ? DFS.STYLES[id][k] : a; };
+  const flip = (id, k, v) => { U.styleAdj = { ...U.styleAdj, [id]: { ...(U.styleAdj[id] || {}), [k]: v } }; U.result = null; re(); };
+  return (<Box sx={{ display: "grid", gap: 1.25 }} data-testid="dfs-style-box">
+    <Stack direction="row" sx={{ gap: 2, flexWrap: "wrap" }}>
+      <TextField select label="Styles" value={U.styleSet} onChange={(e) => { U.styleSet = e.target.value; U.result = null; re(); }} sx={{ minWidth: 240 }} slotProps={{ htmlInput: { "data-testid": "dfs-style-set" } }}>
+        <MenuItem value="same">Same style for every lineup</MenuItem><MenuItem value="mix">A style for each lineup</MenuItem></TextField>
+      {U.styleSet === "same" && <TextField select label="Style" value={U.style} onChange={(e) => { U.style = e.target.value; U.result = null; re(); }} sx={{ minWidth: 180 }} slotProps={{ htmlInput: { "data-testid": "dfs-style" } }}>
+        {DFS.STYLE_IDS.map((id) => <MenuItem key={id} value={id}>{DFS.STYLES[id].label}</MenuItem>)}</TextField>}
+    </Stack>
+    {U.styleSet === "mix" && <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }} data-testid="dfs-style-list">
+      {list.map((id, i) => <TextField key={i} select size="small" label={`Lineup ${i + 1}`} value={id} onChange={(e) => { const a = list.slice(); a[i] = e.target.value; U.styleList = a; U.result = null; re(); }} sx={{ width: 120 }}>
+        {DFS.STYLE_IDS.map((x) => <MenuItem key={x} value={x}>{DFS.STYLES[x].label}</MenuItem>)}</TextField>)}</Stack>}
+    {used.map((id, ui) => { const changed = DFS.styleSpecs(id, 1, U.styleAdj).specs[0].changed;
+      return (<Box key={id} sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25 }} data-testid={`dfs-style-${id}`}>
+        <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}><Typography sx={{ fontWeight: 700 }}>{DFS.STYLES[id].label}{changed ? " (adjusted)" : ""}</Typography>
+          {changed && <Button size="small" onClick={() => { const a = { ...U.styleAdj }; delete a[id]; U.styleAdj = a; U.result = null; re(); }}>Back to the style's settings</Button>}</Stack>
+        <Typography variant="body2" color="text.secondary">{about[id]}</Typography>
+        {SW.map(([k, label, help]) => <Box key={k}><FormControlLabel control={<Switch checked={!!on(id, k)} onChange={(e) => flip(id, k, e.target.checked)} slotProps={{ input: { "data-testid": `dfs-sw-${id}-${k}` } }} />} label={label} />{ui === 0 && <Est>{help}</Est>}</Box>)}
+      </Box>); })}
+    <Est>{pool && pool.hasOwnership ? "Ownership from your file is used the same way in every style." : "No style uses how often players are picked: the app has no ownership data unless you upload a projections file with an ownership column."} Safe aims at the cash line; with ceiling switched off, Upside and All in aim at first place on the average projections.</Est>
+  </Box>);
+}
+
 export function BuildAround({ pool, rl, re }) {
   const opts = useMemo(() => pool.players.filter((p) => p.proj !== null || U.marks[p.id]).slice().sort((a, b) => (b.proj || 0) - (a.proj || 0)), [pool]);
   const label = (p) => `${p.name} · ${p.pos} ${p.team} · ${money(p.salary)}${p.proj !== null ? ` · proj ${f1(p.proj)}` : ""}${p.out ? ` · ${p.status}` : ""}`;
@@ -449,18 +484,20 @@ function LineupTable({ lu }) {
       </Box>
   );
 }
-function LineupCard({ lu, i, rl, children }) {
-  const ex = DFS.explain(lu, rl), unused = rl.cap - lu.salary;
+export function LineupCard({ lu, i, rl, pool, children }) {
+  const ex = DFS.explain(lu, rl), unused = rl.cap - lu.salary, why = DFS.lineupWhy(lu, rl, pool);
   return (
     <Box sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25, display: "grid", gap: 0.75 }} data-testid="dfs-lineup">
       <Stack direction="row" sx={{ gap: 1, alignItems: "center", flexWrap: "wrap" }}>
-        <Typography sx={{ fontWeight: 700 }}>Lineup {i + 1}</Typography>{lu.type && TYPE[lu.type] && <Chip size="small" color={TYPE[lu.type][1]} label={TYPE[lu.type][0]} />}
+        <Typography sx={{ fontWeight: 700 }}>Lineup {i + 1}</Typography>{lu.spec ? <Chip size="small" color={lu.style === "safe" ? "primary" : lu.style === "allin" ? "secondary" : "warning"} label={lu.spec.label} data-testid="dfs-style-chip" /> : lu.type && TYPE[lu.type] && <Chip size="small" color={TYPE[lu.type][1]} label={TYPE[lu.type][0]} />}
         {scriptText(lu) && <Chip size="small" variant="outlined" color="info" label={`Script: ${scriptText(lu)}`} data-testid="dfs-script-chip" />}
         <Typography variant="body2" color="text.secondary">{money(lu.salary)} used · {money(unused)} left · projected {f1(lu.proj)}{lu.sim ? ` · floor ${f1(lu.sim.p15)} · ceiling ${f1(lu.sim.p85)}` : ""}</Typography>
       </Stack>
       <LineupTable lu={lu} />
       {scriptText(lu) && lu.scriptProj != null && <Typography variant="body2" data-testid="dfs-script-line">Built for: <b>{scriptText(lu)}</b>. If that happens this lineup projects {f1(lu.scriptProj)}; with no script it projects {f1(lu.proj)}.</Typography>}
-      {ex.notes.map((n, k) => <Typography key={k} variant="body2">{n}</Typography>)}
+      {why.head ? <Typography variant="body2">{why.head}</Typography> : ex.notes.map((n, k) => <Typography key={k} variant="body2">{n}</Typography>)}
+      <Box data-testid="dfs-why"><Typography variant="body2" sx={{ fontWeight: 700 }}>Why each player</Typography>
+        {why.players.map((p) => <Typography key={(p.captain ? "c" : "") + p.id} variant="body2"><b>{p.name}</b>{p.captain ? ` (${rl.slots[0][0]})` : ""}: projects {f1(p.proj)}, ceiling {f1(p.ceil)}. {p.role}</Typography>)}</Box>
       {lu.sim && <Est>On simulated slates against an assumed field: beat its cash line {pc(lu.sim.cash)} of the time, finished in its top {pc(lu.sim.tail)} {pc(lu.sim.top1)} of the time. Unvalidated: use these to compare lineups, not as odds.</Est>}
       {ex.value.length > 0 && <Box><Typography variant="body2" sx={{ fontWeight: 700 }}>Value plays (★)</Typography>
         {ex.value.map((v) => <Typography key={v.id} variant="body2"><b>{v.name}</b> ({v.pos}, {money(v.salary)}): {v.upside}. Risk: {v.risk}.</Typography>)}</Box>}
@@ -535,7 +572,7 @@ function Results({ res, rl, pool, contest, slate, onSave, download, re, saved, f
       {res.contest && (res.contest.siteId || res.contest.name) && (String(res.contest.siteId || "") !== String(contest.siteId || "") || res.contest.name !== contest.name) &&
         <Alert severity="info" sx={{ borderRadius: 2 }} data-testid="dfs-built-for">These lineups were built for {res.contest.name || "the contest you had before"}. Rebuild to tune them for {contest.name || "this contest"}: its paid places and top slice are different.</Alert>}
       <BestContests fits={fits} contest={contest} pick={pick} n={L.length} />
-      {L.map((l, i) => <LineupCard key={l.key} lu={l} i={i} rl={rl} />)}
+      {L.map((l, i) => <LineupCard key={l.key} lu={l} i={i} rl={rl} pool={pool} />)}
       <Box data-testid="dfs-set"><Typography variant="subtitle1" sx={{ fontWeight: 700 }}>The set as a whole</Typography>
         <Typography variant="body2">Entry cost: {money((+contest.fee || 0) * L.length)} ({L.length} × {money(contest.fee)}){contest.name ? ` in ${contest.name}` : ""}.</Typography>
         {L.some((l) => l.type === "ceiling") && <Typography variant="body2">Ceilings (85th-percentile total on simulated slates): {L.map((l, i) => `L${i + 1} ${f1(l.sim.p85)}`).join(", ")}. For comparison, the highest-projection lineup's ceiling is {f1(res.reference.sim.p85)} (projection {f1(res.reference.proj)}).</Typography>}
