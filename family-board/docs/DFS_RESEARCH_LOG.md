@@ -1772,7 +1772,7 @@ instructions for this run said. They are disabled, not deleted (deleting a task 
 started), so they will not run next year; they can be deleted from the app's list of scheduled tasks at any time.
 The hourly task and the Tuesday, Friday and Saturday refresh were not touched.
 
-## Published — Sun Dec 6 2026, 9:40 AM ET
+## Published — Sun Dec 6 2026, about 9:30 AM ET
 
 **The owner said "push and publish"** on Sunday morning.
 
