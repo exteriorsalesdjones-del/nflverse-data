@@ -60,7 +60,8 @@ lineup had Chuba at captain, Bryce Young, Coker, the Panthers DST, Bucky and Mik
 ## Changes queue
 Status at the end of the research week (Dec 5): rows marked "built Dec 3 (run 12)" or "(run 13)", and everything
 built before Dec 3, are in the app (Version 193 or earlier). Rows marked "(run 14)" are local and wait for "push and
-publish". The final summary at the end of this log lists both.
+publish". The final summary at the end of this log lists both. **Published Sun Dec 6 (last entry of this log):**
+from then on the rows marked "(run 14)" are in the app too.
 | Change | Evidence so far | Status |
 |---|---|---|
 | Quarterback starter fix (traded players dropped; starters from DraftKings salaries) | Bug reproduced and fixed; regression tests | live since Version 160 |
@@ -1739,7 +1740,8 @@ projections (the kicker model has no skill); late swap and the FLEX spot.
      `research/experiments/README.md`;
    - 12 new files under `research/experiments/`.
    - **This also replaces the refresh code the app runs** (`refresh/dfs.py`): the missed-games flag and the
-     season-average column start at the next full refresh after the publish (Tuesday 8:40 AM ET). Checked on real
+     season-average column start at the next full refresh after the publish (Tuesday 8:40 AM ET; **corrected Dec 6:**
+     the hourly game-day refresh is a full refresh too, see the last entry). Checked on real
      Week 13 files in runs 17 and 18: every projection identical to the live code's apart from the new flag.
    - Untouched: the 21 data files, every other source file, the database and its 11 rules, the page's permissions,
      the two refresh tasks.
@@ -1769,3 +1771,37 @@ Both "DFS lineup research" tasks ("Nov 29-30" and "Dec 1-5") were switched off a
 instructions for this run said. They are disabled, not deleted (deleting a task also deletes the sessions it
 started), so they will not run next year; they can be deleted from the app's list of scheduled tasks at any time.
 The hourly task and the Tuesday, Friday and Saturday refresh were not touched.
+
+## Published — Sun Dec 6 2026, 9:40 AM ET
+
+**The owner said "push and publish"** on Sunday morning.
+
+- **Pushed:** the branch `claude/nfl-nerd-repo-j74hx3`, seven commits (`ae4df23..f20967b`), then this record.
+- **Published:** the merged page (1,122,047 bytes), the 8 changed source files and the 12 new research files
+  listed in the final summary. The data files, the database and its 11 rules, the page's permissions and the
+  scheduled tasks were not touched.
+
+**Checks before sending.**
+
+- Live sources against the repository: 162 identical, exactly the 8 expected differ. Six of the 8 are the other
+  session's Friday-evening files, the same versions merged in run 17; two are this session's own notes from
+  Version 193. Since that merge only 11 data files changed (Saturday's refresh).
+- **The service refused the first attempt:** Saturday's refresh had republished the app after this session's last
+  publish, and a publish has to be built on the live version. So the live page was rebuilt from the live source
+  files and compared with the live page, with the minifier's names neutralised. **The app's own code is identical**
+  (no difference in `lib.js`, `dfs.js` or the app's pages). The 29 differences all sit inside the UI library: the
+  other session's machine had installed a different, apparently newer, build of the MUI packages than the one
+  pinned in this repository's lockfile (a style nonce, a shadow-root check and the like).
+- **Decision:** publish the tested build. It uses the pinned versions (`@mui/material` 9.5.0): the ones every unit
+  test and all 125 browser checks ran on, and the ones the app used through Version 193. No app content is lost;
+  the UI library goes back to the pinned version.
+
+**A correction to "Tuesday".** Run 19 and the final summary said this session's refresh changes start with
+Tuesday's 8:40 AM refresh. That overlooked the hourly game-day task, which runs the full refresh, DFS step
+included, whenever a game kicks off within three hours. The merged `refresh/dfs.py` therefore runs first at
+10:05 AM ET today, and the missed-games flag and the season-average column start then. The new step cannot stop a
+refresh: it is wrapped so that a failure leaves the projections as they were.
+
+**New on the DFS tab with this publish:** the measured stack numbers beside the stack option; the two limits as
+choices; the score-rule switch (off); a line saying how alike a set's lineups are; two more sentences on the
+injury line; and, once a refresh has run with the new code, the line naming players back from missed games.
