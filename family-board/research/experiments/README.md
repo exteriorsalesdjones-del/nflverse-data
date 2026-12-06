@@ -85,3 +85,6 @@ Run 18 (Dec 5, morning, real game statuses):
 Run 19 (Dec 5, afternoon): `browser_run18_statuses_check.js` now takes `DIR` (another data folder under the test
 root) and `LIVEPAGE=1` (skip the two checks on sentences that only the unpublished build has), so the page that is
 live can be checked on the live data after Saturday's refresh.
+
+Run 20 (Dec 5, evening): the last scheduled run. No new experiment; the final summary is the last entry of
+`docs/DFS_RESEARCH_LOG.md`.
