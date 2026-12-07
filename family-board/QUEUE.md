@@ -157,11 +157,55 @@ Version 234, published Dec 7 2026, about 2:57 PM ET, built from commit `ab534b7`
 - **Published:** Version 234 on Dec 7 2026, on the owner's "Push and publish". The live page is byte for byte the
   tested build; the 21 data files, the database's 11 rules and the page's permissions were not touched.
 
-### 4. `queue/late-swap` (notes: `NOTES.md`) — Queued
+### 4. `queue/late-swap` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
 
-- **Seen in:** test copy version `1796671520-d885`. Not read yet, not started.
-- **By the test copy's own list:** late swap for all lineups at once on classic slates (fix players who are out, or
-  re-pick open spots; a changed DraftKings entries file). Base: live Version 232. New files and a 71-line patch.
+- **Read from:** test copy version `1796671520-d885`, folder `queue/late-swap` (notes, a 125-line patch file, 8 files).
+- **What it holds:** late swap for every lineup at once, on Classic slates. A "Late swap for all your lineups" box on
+  DFS > My lineups takes the lineups from the DraftKings entries file or from the ones saved in the app, and either
+  replaces only players who are out (the default) or re-picks every spot whose game has not started. Started players
+  stay, a player coming in has not started and fits the spot and the salary, and no two lineups end up the same. It
+  gives a changed entries file to upload on DraftKings by hand. Nothing is sent to DraftKings.
+- **Built on:** live Version 232 (commit `0884b44`). The patch applied on top of entries 2 and 3; nothing to merge by
+  hand.
+- **Merge:** commit `da9d791`.
+- **Taken as written:** the patch to `artifact/dfs.js` and `ui/src/dfs.jsx`, `ui/src/lateswap.jsx`,
+  `tests/late_swap_set.test.js` with its two fixture files, and `research/late_swap/` (replay, summary script,
+  results file, notes). No number, rule or default changed.
+- **Changed on the way:** the reason shown for a player the app leaves out by its own rules (on this week's injury
+  report, or back from missed games and not on the report) read "Emanuel Wilson is listed" with nothing after it,
+  because such a player has no site status. It now uses the words the saved-lineup alerts already use. Wording only.
+- **Left out:** the entry's headless browser check (`files/tests/browser_lateswap_check.js`): written for the building
+  session's sandbox paths. Replaced by `research/experiments/browser_lateswap_check.js`.
+- **Added at the merge:** that browser check, `research/experiments/late_swap_engine_check.js`, and a section in
+  `docs/DFS.md`.
+- **Tests on the merged build:** unit tests 5 new (`late_swap_set.test.js`) + 128 JavaScript, 48 refresh, 23 + 13 + 64
+  Python, grading; browser: the new late-swap check 57, the limits check 35, the line-moves check 24, the Dec 7 merge
+  check 38, 147 older checks, layout 39 + 39, whole-app run 14, every main tab opens with no page errors.
+- **The entry's numbers, checked:** the past-slates replay re-run on the repository's archive with the same seeds and
+  the merged builder gave all twelve summary rows exactly as in the entry's results file.
+- **Checked beyond the entry's tests:**
+  - Every lineup in every file the page gave was checked against the real salary file by the check script itself:
+    spots, salary, started players kept, nobody in after kickoff, no two the same, entry IDs kept.
+  - Checking swaps writes nothing. "Apply to the saved lineups" makes one write, to the person's own lineups, and
+    changes only the lineup and its "changed here" time.
+  - The entry changed `lateSwap` itself, which the two buttons on every saved lineup use. On 60 test lineups (three
+    finished Classic slates) the changed one was never lower than the live app's by the number each lineup aims at.
+    The live app's "Re-optimize open spots" suggested a swap that lowered a healthy lineup's own number in 20 of the
+    60; the changed one in none.
+- **To tell the owner before publishing:**
+  1. By the building session's own replay, fixing players who are out helped (average lineup +1.3 points, best
+     lineup +0.5, on three slates) and re-picking open spots did not raise the best lineup (average +1.8, best
+     -0.1). The "news" in that replay is a stand-in made from who turned out not to play. Three slates is a small
+     test, and the box says so.
+  2. The entries file used in every test is made up (on the real salary file). No real DraftKings entries file has
+     been swapped and uploaded.
+  3. The two swap buttons on each saved lineup behave differently from Version 234 (see above).
+- **Still open for the building session** (not changed): an out player whose game has started cannot be swapped and
+  the box says nothing about him; the box reads the late swap setting from the contest picked on the Build page while
+  the single-lineup buttons read each saved lineup's own contest; a result stays on the page with its "Checked at"
+  time and is not re-checked as games start; `scoresSoFar` is computed on every check and only the unoffered "chase"
+  way uses it.
+- **Not tested in the real app:** the page inside claude.ai; an upload of the changed file to DraftKings.
 
 ### 5. `queue/results-tracker` (notes: `NOTES.md`) — Queued
 
