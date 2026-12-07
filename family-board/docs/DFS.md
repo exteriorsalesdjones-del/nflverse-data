@@ -528,7 +528,7 @@ The building session's notes are kept as written in `research/line_moves/NOTES.m
   control names and sizes, clearing, and the feed path on the real file shapes with one line changed on the way).
   The entry's own headless check was written for its sandbox's paths and is not in the repository.
 
-## Player limits for a set of lineups (Dec 7 2026, queue entry 3 from the building session; merged, not published)
+## Player limits for a set of lineups (Dec 7 2026, queue entry 3 from the building session; live as Version 234)
 The building session's notes are kept as written in `research/exposure/NOTES.md`. In short:
 - **What it does.** A "Player limits" box in the Build lineups step (`ui/src/limits.jsx`), shown when building two or
   more lineups or one lineup for each contest. Three kinds of limit: the most lineups any one player is in, as a
