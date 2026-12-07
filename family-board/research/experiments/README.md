@@ -88,3 +88,13 @@ live can be checked on the live data after Saturday's refresh.
 
 Run 20 (Dec 5, evening): the last scheduled run. No new experiment; the final summary is the last entry of
 `docs/DFS_RESEARCH_LOG.md`.
+
+Merge of Dec 7 (the four-page layout with the other session's "Your contests tonight", one lineup per contest, the
+stack rule in the automatic build and the narrowed missed-games rule):
+- `browser_merge_dec7_check.js`: each merged piece in its place in the layout and still doing its job. Needs a test
+  root (`ROOT`) with the built page over the live data of Dec 7 (`DIR`, a Showdown and a Classic slate with
+  DraftKings tournaments) and over the Week 12 test data (`DIR2`, one player who missed two games and one who
+  missed one). It does not judge a lineup's quality.
+- `browser_ux_dec7_check.js`: the Build page order now allows "Your contests tonight" after the slate.
+- `browser_run14_check.js`: its missed-games check now expects the narrowed rule (missed two or more games and not
+  on the injury report: left out; missed one: flag only, no number applied).

@@ -1,0 +1,28 @@
+2026-12 NYG @ IND best 137.8 | alone 105.8/105.8/102.8 cpt Taylor/Taylor/Taylor | multi 89.3/87.0/92.9 cpt McCarthy/Nabers/Likely
+2026-12 NYJ @ MIA best 99.7 | alone 81.8/81.8/82.8 cpt Allen/Allen/II | multi 66.8/61.2/81.8 cpt Douglas/II/Allen
+2026-12 ATL @ MIN best 118.1 | alone 92.2/92.2/99.4 cpt Robinson/Robinson/Robinson | multi 79.1/77.1/71.3 cpt Robinson/Hockenson/Jefferson
+2026-12 NO @ CIN best 98.8 | alone 46.0/46.0/71.6 cpt Chase/Chase/Shough | multi 60.2/94.8/72.4 cpt Vele/Olave/Brown
+2026-12 BAL @ HOU best 126.7 | alone 94.8/94.8/94.8 cpt Henry/Henry/Henry | multi 77.9/101.9/88.0 cpt Marks/Flowers/Collins
+2026-12 TEN @ JAX best 126.1 | alone 80.6/80.6/91.5 cpt Lawrence/Lawrence/Lawrence | multi 96.8/79.5/109.0 cpt Lawrence/Pollard/Tate
+2026-12 LV @ CLE best 101.6 | alone 73.0/73.0/73.0 cpt Jeanty/Jeanty/Jeanty | multi 74.7/73.0/82.1 cpt Tucker/Jeanty/Jr.
+2026-12 CAR @ TB best 179.5 | alone 120.4/120.4/120.4 cpt Irving/Irving/Irving | multi 154.3/113.6/120.4 cpt Hubbard/Young/Irving
+2026-13 KC @ LAR best 96.7 | alone 45.4/45.4/45.4 cpt Williams/Williams/Williams | multi 48.7/63.7/55.7 cpt Rice/III/Johnson
+2026-13 JAX @ CHI best 127.3 | alone 72.2/72.2/72.2 cpt Lawrence/Lawrence/Lawrence | multi 72.2/86.5/67.8 cpt Lawrence/Swift/III
+2026-13 DET @ ATL best 100.8 | alone 71.7/71.7/71.9 cpt Gibbs/Gibbs/Gibbs | multi 64.0/44.8/74.6 cpt Gibbs/Williams/Brown
+2026-13 LAC @ TB best 106.8 | alone 88.3/88.3/88.3 cpt Irving/Irving/Irving | multi 91.2/66.3/73.3 cpt Mayfield/Herbert/Egbuka
+2026-13 SF @ NYG best 142.7 | alone 102.1/102.1/102.1 cpt Purdy/Purdy/Purdy | multi 100.3/101.7/72.1 cpt Kittle/Purdy/Evans
+2026-13 CIN @ CLE best 122.8 | alone 59.2/59.2/77.7 cpt Brown/Brown/Brown | multi 67.9/79.9/97.1 cpt Jr./Sampson/Chase
+2026-13 WAS @ TEN best 135.7 | alone 88.3/88.3/88.3 cpt Pollard/Pollard/Pollard | multi 88.3/45.4/39.9 cpt Pollard/White/Croskey-Merritt
+2026-13 PHI @ ARI best 161.0 | alone 108.8/108.8/108.8 cpt Allgeier/Allgeier/Allgeier | multi 80.8/108.8/91.0 cpt Lemon/Allgeier/Barkley
+2026-13 MIA @ DEN best 132.0 | alone 86.0/86.0/86.0 cpt Coleman/Coleman/Coleman | multi 103.5/74.5/107.7 cpt Bryant/Nix/Douglas
+2026-13 BUF @ NE best 120.9 | alone 90.2/90.2/90.2 cpt III/III/III | multi 88.2/81.5/69.9 cpt Shakir/Stevenson/III
+2026-13 CAR @ MIN best 148.5 | alone 130.7/130.7/84.1 cpt Jefferson/Jefferson/Sr. | multi 90.1/122.6/130.7 cpt Hubbard/Young/Jefferson
+2026-13 HOU @ PIT best 81.5 | alone 49.9/49.9/49.9 cpt Texans/Texans/Texans | multi 46.3/66.9/45.2 cpt Collins/Warren/Schultz
+2026-12 NE @ LAC best 142.0 | alone 135.3/135.3/135.3 cpt Stevenson/Stevenson/Stevenson | multi 105.8/116.5/88.1 cpt Henry/Raridon/Harris
+2026-12 WAS @ ARI best 99.9 | alone 49.2/49.2/76.1 cpt Daniels/Daniels/Daniels | multi 47.3/71.9/64.1 cpt Johnson/McBride/Croskey-Merritt
+2026-12 SEA @ SF best 118.4 | alone 70.0/70.0/70.0 cpt McCaffrey/McCaffrey/McCaffrey | multi 77.8/67.0/88.7 cpt Smith-Njigba/Wilson/Kupp
+2026-13 GB @ NO best 142.0 | alone 139.4/139.4/139.4 cpt Golden/Golden/Golden | multi 98.9/101.1/112.3 cpt Olave/Jr./Golden
+slates 24 alone gave all 3 the same lineup on 15
+alone avg %best 69.9 best-of-3 %best 72.7 slates with one >=85% best 3 biggest-field lineup %best 71.3 distinct lineups avg 1.38
+multi avg %best 66.8 best-of-3 %best 77.3 slates with one >=85% best 5 biggest-field lineup %best 67.5 distinct lineups avg 3.00
+EXIT 0

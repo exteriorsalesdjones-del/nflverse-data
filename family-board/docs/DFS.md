@@ -18,7 +18,7 @@ Since Dec 7 2026 the tab has four pages: **Build**, **Players**, **My lineups**,
    FanDuel's entries template) counts your existing entries and lets the app fill new lineups into it.
 4. **Build.** "Build around players you pick" (step 3, Dec 3) takes the players you want in every lineup and the
    ones to leave out, by typing a name or team; they are the same locks and exclusions as the Lock and Out buttons
-   under Players and projections, and the builder fills the other spots within the cap in every build mode. Choose one to five lineups and the goal: an aggressive / balanced split (five defaults to 3 and 2) or
+   under Players and projections, and the builder fills the other spots within the cap in every build mode. Choose up to 20 lineups and the goal: an aggressive / balanced split (five defaults to 3 and 2) or
    **Highest ceilings**, which picks the lineups whose own ceiling (the 85th percentile of the lineup's total on the
    simulated slates, so players who score together count) is highest. Then the value emphasis, the risk, and the
    overlap and exposure limits. The limits still apply to a highest-ceiling set, so it is five different lineups;
@@ -49,9 +49,10 @@ The research and measurements are unchanged; only the arrangement is. Full audit
 next steps: `docs/UX_AUDIT_DEC7.md`.
 - **Four pages** under the DFS tab, each a link (#dfs, #dfs-players, #dfs-mine, #dfs-results). Locks, outs, settings
   and built lineups carry between them.
-- **Build:** Slate, Contest (type and field size up front; fee, entries and payouts, and the DraftKings contest finder,
-  fold open), Players to know, Build lineups (rarely changed switches under "More settings", which says how many are
-  changed and opens by itself then), Lineups. Two columns from 1200 px wide.
+- **Build:** Slate, Your contests tonight (only when the slate has DraftKings contests; a heading, three buttons and
+  a hint until contests are loaded), Contest (type and field size up front; fee, entries and payouts, and the
+  DraftKings contest finder, fold open), Players to know, Build lineups (rarely changed switches under "More
+  settings", which says how many are changed and opens by itself then), Lineups. Two columns from 1200 px wide.
 - **Research notes fold** behind "Why?" or "Details" links; the result stays on screen and the text stays in the page.
 - **Build bar** at the bottom while the Build button is out of sight (always on Players); builds from anywhere.
 - **Remembered on this device:** lineup count, how to build, the switches, the slate, list and sort choices (browser
@@ -64,7 +65,7 @@ next steps: `docs/UX_AUDIT_DEC7.md`.
 | Fitting and testing the projection model | `research/dfs_model.py` → `research/dfs_model_results.json` |
 | Lineup engine (rules, file readers, optimizer, simulation, late swap, export) | `artifact/dfs.js` |
 | Screen | `ui/src/dfs.jsx`; layout pieces (folds, remembered settings, slate pick, Players to know, Build bar) in `ui/src/dfs_ux.jsx`; the four pages in `ui/src/main.jsx`; storage helpers in `ui/src/store.js` |
-| Tests | `tests/dfs.test.js` (60), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` (run on the four-page layout through `research/experiments/dfs_subpages.js`) and `research/experiments/browser_ux_dec7_check.js` (layout) |
+| Tests | `tests/dfs.test.js` (67), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` (run on the four-page layout through `research/experiments/dfs_subpages.js`), `research/experiments/browser_ux_dec7_check.js` (layout) and `research/experiments/browser_merge_dec7_check.js` (the Dec 7 merge) |
 | Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests), `data/dfs_results.json` (graded results, recent weeks) |
 | The weekly archive (the page never loads it) | `data/dfs_archive.json`: written by `archive()` and `grade()` in `refresh/dfs.py` |
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
@@ -91,7 +92,8 @@ next steps: `docs/UX_AUDIT_DEC7.md`.
   a multi-game slate and clearly on a single game. The rates rank lineups against each other; they are not real odds.
 - **Stack rule (optional, multi-game slates).** Aggressive and highest-ceiling lineups can be required to pair the
   quarterback with one or two of his pass catchers, with or without a player from the other team. Off by default: in
-  our simulated tests one teammate changed nothing and two cost projection without a clear gain.
+  our simulated tests one teammate changed nothing and two cost projection without a clear gain. Since Dec 7 it is also a
+  choice in the automatic build (see "Stack rule in the automatic build" below).
 - **Overlap and exposure limits** are kept by building strong lineups for each later spot (defaults: two lineups
   share at most 6 of 9 players and a player is in at most 4 of 5; single game 4 of 6 with no exposure cap).
 - **Value play** = cheaper than most at the position AND a real projected role AND a ceiling that is high for the
@@ -402,10 +404,90 @@ Confidence rating: tried a High/Medium/Low rating from injury, thin history (<6 
 returning-from-absence flags on Week 13 (pregame dfs.json Dec 6, 205 players). High missed the 10th-90th range 19%,
 Medium 16%, Low 0% of 4, with typical miss 4.76 / 5.66 / 2.66: no signal, so not added. Flags still show as chips.
 
+## Stack rule in the automatic build (Dec 7 2026, his "Build stacking rules"; test copy)
+Before, the stack rule was only in the manual build and an automatic pick reset it to none. Now "Stack rule (Classic):
+quarterback with his pass catchers" sits under the ownership field in both the automatic and manual builds: Let the
+builder decide (default), QB + 1, QB + 2, QB + 1 and an opponent, QB + 2 and an opponent. It applies to the aggressive
+and highest-ceiling lineups on Classic, not to balanced lineups, not when build styles are chosen, and never on Showdown.
+Replay (`research/stack_replay.js`, numbers kept as `STACK_REPLAY` in artifact/dfs.js): 7 past Classic slates (Week 12
+Main, Early, Sun-Mon, Afternoon; Week 13 Main = Flea Flicker, Early, Afternoon), the app's pregame projections from the
+archive, automatic tournament build, 20 lineups x 3 seeds = 420 lineups per rule, scored with real DraftKings points.
+Average lineup / best of 20 as share of the best possible lineup / share of lineups at 65%+ of the best possible:
+none 120.9 / 66.8% / 9.3%; QB + 1 119.7 / 65.5% / 9.8%; QB + 2 118.0 / 66.2% / 11.0%; QB + 1 and opponent 118.9 /
+65.1% / 9.3%; QB + 2 and opponent 118.7 / 66.0% / 9.8%. Flea Flicker alone: best possible 261.6, builder 109.9 average
+and 135.6 best, every rule lower. Without a rule the builder already stacks: QB + 1 or more in 67% of lineups, + 2 in
+15%, an opponent in 60%. No rule clearly ahead (QB + 2 puts a few more lineups near the top but lowers the average), so
+the default stays Let the builder decide, as on Dec 3.
+Showdown (`research/stack_replay_showdown.js`, 24 past Showdowns): forcing the captain's quarterback in gave an average
+of 66.0% of the best possible vs 67.3%, and 12.9% of lineups within 80% vs 14.6%. Nothing new for Showdown; the All in
+style keeps its captain-stack option.
+
+
 ## Contest step crash with prop lines on (Dec 7 2026, found after his "The app isn't working")
 With the prop lines switch on, choosing a slate or contest crashed the DFS tab: the slate step read a `bets` value it
-was never given (`ReferenceError: bets is not defined`). It stayed hidden while the switch was off by default and showed
-the moment the default flipped on (live V227). Live went back to the switch off (V228), then the fix went live with the
-switch on by default on his "Yes, put it live": the slate step reads the loaded prop lines from the store (`S.bets`).
-Checked by rendering the whole DFS tab with the live data for both of Monday's slates and three contests each, switch on
-and off, and with prop lines not yet loaded: no error.
+was never given (`ReferenceError: bets is not defined`), so the page broke as soon as prop lines were on. It stayed
+hidden while the switch was off by default and showed the moment the default flipped on (live V227). Live was put
+back to V226 (switch off by default) at 8:52 AM ET. Fix on the test copy: the slate step reads the loaded prop lines
+from the store (`S.bets`). Checked by rendering the whole DFS tab with the live data for both of Monday's slates and
+three contests each, switch on and off: no error.
+
+## Missed games and one lineup per contest (Dec 7 2026, his "Fix both"; test copy only)
+
+Found when we compared the builder with his three DAL @ SEA lineups: it built one lineup for all three single-entry contests and used Emanuel Wilson, who had not played since Week 7.
+
+**Missed recent games (buildPool, switch "dfs-missout", on by default).** A player whose refresh record says he missed his team's recent games (`miss`, set only for players with a last-4 average of 8+) and who is not on this week's injury report is left out (`outBy: "missed"`), when the report is this week's and DraftKings has no Questionable tag on him. The switch keeps him in with a note. Evidence (research/miss*.py, `MISSED`): 93 such player-weeks in Weeks 1 to 13 of 2026 played 27% of the time and scored 3.2 on average against a usual 10.0; leaving them out cut the projection miss from 9.1 to 3.2 per player. Replay on the 4 past Showdowns with such a player: a wash (one, a traded player, played and scored 19). Cheaper players who missed games are not flagged by the refresh; changing that is a refresh change, not made.
+
+**One lineup for each of my contests (mode "multi", `buildForContests`).** Pick 2 to 6 tournaments on the slate (single-entry ones of 500+ entries at $25 or less are picked at first). The builder makes 3 candidates per contest with spread captains, judges every candidate in every picked contest on 2,000 simulated slates with that contest's field and prizes, and gives each contest the one that pays back most there, with at most 3 shared players (5 in Classic) and a different captain (QB) in each. Lineups he already saved on the game's other contests (`keepApart`) are kept apart: none of their captains, at most the same shared-player limit (loosened one player at a time if too few candidates are left, with a warning). Each lineup carries `forContest` and is saved under its contest; the entries file puts each in an entry of its own contest.
+Test (24 past Showdowns, three contest sizes, real points): best of the three lineups 72.7% of the best possible (each contest built alone) vs 77.3%; slates with a lineup at 85%+ of best possible 3 vs 5; the average lineup fell 69.9% to 66.8%. Built alone, the three contests got the same lineup on 15 of 24 slates.
+
+## Your contests tonight (Dec 7)
+
+One place to build for every contest on a slate. In the four-page layout it is on the Build page, between the Slate and Contest steps (`ui/src/tonight.jsx`).
+
+- **Adding contests:** upload the DraftKings entries file (matched to the lobby list by contest id, else by fee, name words and field size), read a screenshot of the Upcoming list, or tick contests from the lobby list.
+- **Risk per contest (`contestRisk`):** reads the first-place share from a read or typed payout table, else "$X to 1st" in the name, else field size. Safer when first place is 11% of the prizes or less; bold when the field is 20,000+, or first place is 15%+ (20%+ with 1,000+ entries). The card says why, and says when the payout was not read.
+- **Single-entry contests:** `buildForContests` with `allowOne`, kept apart from lineups saved on the slate's other contests. Bolder / Safer (`shiftPick`) swaps in another candidate with a higher 85th (or 15th) percentile, always with a different captain; the shared-player limit loosens one player at a time (up to two past the plan's) and the message says so.
+- **Multi-entry Showdown (`gppBuild`):** one lineup per game script (`gppTemplates`: each side passing shootout, each side controls, close low-scoring game), each with its own captain, chalk captains avoided (`chalkCaptains`, top two by default), salary left unused (default $500), at most 3 shared players and nobody in more than 60% of lineups. Too few lineups: the limits loosen by one before it settles for fewer, with a warning.
+- **Tonight's sheet:** lock and confirm-by times (90 minutes before lock), a checklist (`checkList`: questionable, back from missed games, flagged, role shrinking, cheap backups), one DraftKings upload file for every lineup, Save all, Fill my entries file, Copy the list.
+- **More settings:** top games, ownership limits, stacking, single-game rules and the player pool sit behind one button in the Build lineups step (step 4 in the four-page layout).
+- No duplicate estimate without an ownership file. Top-1% rates are from simulated slates against an assumed field.
+- Also fixed: a hook below the loading return in the DFS view (React error 310 when DFS data arrived after the first render).
+
+## Missed-games rule narrowed (Dec 7, for the merge)
+The Dec 3 rule was "flag only: no projection is reduced". V231 changed the default to leave out anyone who missed their team's last game or more and was not on that week's injury report. For the merge this is narrowed: only players with no snaps in their team's last 2+ games are left out (61 player-weeks in 2026 Weeks 1-13, 20% played; miss 10.1 -> 2.4 points). One missed game is flagged with no number applied (32 player-weeks, 41% played), so a star with a single absence stays in. Scripts: research/missed_games/.
+
+## The layout and the Dec 7 features in one page (merge, Dec 7 2026; not published)
+The four-page layout (commit c23b609, live for 49 minutes as Version 230) and the other session's work of the same day
+(Version 231, built on the older one-page layout, plus its three later changes) were merged by hand: base 84a7f98,
+the layout on one side, the other session's saved source (`src-tonight` in the test copy) on the other.
+- **Taken as the other session wrote them:** `artifact/dfs.js`, `tests/dfs.test.js`, `ui/src/store.js`,
+  `ui/src/tonight.jsx`, `research/missed_games/`, `research/multi_contest/`, `research/top_totals.py`,
+  `research/stack_replay.js`, `research/stack_replay_showdown.js`. No number, rule or default in them was changed.
+- **Kept from the repository:** `docs/DFS_RESEARCH_LOG.md` (the other copy lacked 41 lines of this session's
+  records), `ui/package-lock.json` (the pinned library versions), `ui/src/main.jsx`.
+- **Merged by hand:** `ui/src/dfs.jsx` (11 places) and this guide.
+- **Where each piece sits in the layout:**
+  - "Your contests tonight": Build page, between Slate and Contest. Its sentence about building for one contest
+    names "the Contest and Build steps" (the old page's step numbers no longer fit).
+  - Missed games: one line among the slate step's adjustments, with the switch on the line and the names of the
+    players left out on the line itself (leaving a player out is the one adjustment that costs a lineup if he
+    plays). The measurements and the "back from missed games" list are behind "Details".
+  - Stack rule: under "More settings" in the Build lineups step, for the automatic build and "I'll set goal and
+    risk" on Classic slates; counted in "More settings (n changed)". Its measurements are behind "What stacks did
+    on real results".
+  - "One lineup for each of my contests": a choice under "How to build"; its long test note is behind "How this
+    works and how it was tested". The Build button and the Build bar say "one for each contest".
+  - Step numbers follow the layout: lineups are step 5.
+- **One fault fixed on the way (it is in Version 231 as published):** right after choosing "One lineup for each of
+  my contests" the list showed its first picks but the Build button said "Build 0 lineups" and was switched off
+  until a box was ticked, because the first picks were set inside the list, one render after the button had counted
+  them. They are now set before the button counts them, once per slate (`U.multiSeen`): another slate gets its own
+  first picks (before, it showed none), and going back keeps what was ticked. On a slate with fewer than two
+  tournaments the choice falls back to the automatic build.
+- **Known rough edge, left as is:** while a plan is on screen in "Your contests tonight", the Build bar at the
+  bottom still offers the single-contest build ("Build 5"). It is labelled and nothing is saved or entered by it.
+- **Checks:** `research/experiments/browser_merge_dec7_check.js` (38 checks: placement, single-entry and
+  multi-entry builds, Bolder and Safer, widths 320 to 1440 px, control names and sizes, saving with no sign-in, the
+  multi-contest build, the stack rule, the missed-games line on the Week 12 test data). `browser_ux_dec7_check.js`
+  now allows "Your contests tonight" in the Build page order; `browser_run14_check.js` expects the narrowed
+  missed-games rule (two or more games: left out; one game: flag only).

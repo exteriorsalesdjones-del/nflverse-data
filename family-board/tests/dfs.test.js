@@ -983,3 +983,102 @@ test("fuller percentiles: each player's median, middle half, 90th and 95th from 
   const r = await D.generate(pool, M, { rules: D.rules("dk:showdown"), genSims: 200, sims: 300, reportSims: 300, seed: 2, plan: ["aggressive"] });
   const s = r.lineups[0].sim; assert.ok(s.p15 <= s.p25 && s.p25 <= s.p50 && s.p50 <= s.p75 && s.p75 <= s.p85 && s.p85 <= s.p90 && s.p90 <= s.p95, "lineup percentiles in order");
 });
+
+test("stack rule in the automatic build: every non-balanced lineup gets its quarterback + 2; default untouched; replay numbers kept", async () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), base = { rules: rl, contest: { kind: "tournament", field: 100000, fee: 5 }, sims: 300, judgeSims: 300, candidates: 160, seed: 7 };
+  const on = await D.autoBuild(pool, M, { ...base, stack: { min: 2 } }, 5);
+  assert.strictEqual(on.error, undefined); assert.strictEqual(on.lineups.length, 5);
+  on.lineups.forEach((l) => { assert.deepStrictEqual(D.validateLineup(l, rl), []);
+    if (l.type === "balanced") return; const qb = l.slots.map((x) => x.player).find((p) => p.pos === "QB");
+    assert.ok(l.slots.filter((x) => x.player.team === qb.team && (x.player.pos === "WR" || x.player.pos === "TE")).length >= 2, "quarterback + 2 in a " + l.type + " lineup"); });
+  const off = await D.autoBuild(pool, M, base, 5), off2 = await D.autoBuild(pool, M, { ...base }, 5);
+  assert.deepStrictEqual(off.lineups.map((l) => l.key), off2.lineups.map((l) => l.key), "no rule: the build is as before");
+  const r = D.STACK_REPLAY; assert.strictEqual(r.slates, 7); assert.strictEqual(r.lineups, 420);
+  ["1", "2", "1b", "2b"].forEach((k) => assert.ok(r[k].avg < r.none.avg, "no rule scored more on average than letting the builder decide"));
+  assert.ok(r.showdown.avgOn < r.showdown.avgOff);
+});
+
+test("missed recent games and not on this week's injury report: left out by default; switch, a Questionable tag or an old report keeps him", () => {
+  const sl = (st) => ({ site: "dk", players: [{ id: "1", name: "Back Runner", pos: "RB", team: "GB", opp: "CHI", game: "GB@CHI", salary: 6000, status: st || "" }, { id: "2", name: "Steady Runner", pos: "RB", team: "CHI", opp: "GB", game: "GB@CHI", salary: 6000, status: "" }] });
+  const rb = (n, t, miss, inj) => Object.assign({ n, t, p: "RB", c: { rush_yds: 70, rush_td: 0.5, rec: 2, rec_yds: 15 }, u: {}, opp: { car: 16 }, inj: inj || null }, miss ? { miss } : {});
+  const mk = (opts, injWeek, st, inj) => D.buildPool(sl(st), { model: M, week: 13, inj_week: injWeek, players: { a: rb("Back Runner", "GB", { n: 4, last: 7, avg: 10 }, inj), b: rb("Steady Runner", "CHI") }, dst: {}, k: {} }, opts || {});
+  const on = mk({}, 13), a = P(on, "Back Runner");
+  assert.strictEqual(a.out, true); assert.strictEqual(a.outBy, "missed"); assert.strictEqual(on.stats.missOut, 1); assert.strictEqual(P(on, "Steady Runner").out, undefined);
+  assert.ok(a.flags.includes("has not played since Week 7 (missed his team's last 4 games) and is not on this week's injury report: left out"));
+  const off = P(mk({ injuries: { missed: false } }, 13), "Back Runner"); assert.strictEqual(off.out, undefined); assert.ok(off.flags.some((f) => /\(not left out: the switch is off\)/.test(f)));
+  assert.strictEqual(P(mk({}, 13, "Q"), "Back Runner").out, undefined, "a Questionable tag means he may play: kept");
+  assert.strictEqual(P(mk({}, 12), "Back Runner").out, undefined, "last week's report can't say he is off it this week");
+  assert.notStrictEqual(P(mk({}, 13, "", "Questionable"), "Back Runner").outBy, "missed", "on the report: the report decides");
+  assert.strictEqual(D.MISSED.minMissed, 2); assert.strictEqual(D.MISSED.n, 93);
+  const one = (n) => D.buildPool(sl(), { model: M, week: 13, inj_week: 13, players: { a: rb("Back Runner", "GB", { n, last: 12, avg: 18 }), b: rb("Steady Runner", "CHI") }, dst: {}, k: {} }, {});
+  const o1 = P(one(1), "Back Runner"); assert.strictEqual(o1.out, undefined, "one missed game: a star stays in (Dec 3 rule: flag only)"); assert.ok(o1.flags.some((f) => /missed his team's last game\)/.test(f)));
+  assert.strictEqual(P(one(2), "Back Runner").outBy, "missed", "no snaps in the last 2 games: left out");
+});
+
+test("one lineup for each of several contests: smallest field first, a different captain each, few shared players, judged per contest; kept apart from saved lineups", async () => {
+  const pool = poolOf(sd), rl = D.rules("dk:showdown"), C = [{ id: "a", siteId: "1", name: "Big", kind: "tournament", fee: 1, field: 6000, prizes: 5000 }, { id: "b", siteId: "2", name: "Small", kind: "tournament", fee: 15, field: 2000, prizes: 25000 }, { id: "c", siteId: "3", name: "Mid", kind: "tournament", fee: 5, field: 2400, prizes: 10000 }];
+  const base = { rules: rl, genSims: 150, sims: 200, judgeSims: 300, seed: 4, single: { oneRb: true } };
+  const ids = (l) => l.slots.map((x) => x.player.id), shared = (x, y) => ids(y).filter((i) => ids(x).includes(i)).length;
+  const res = await D.buildForContests(pool, M, base, C);
+  assert.ok(!res.error, res.error); assert.strictEqual(res.lineups.length, 3);
+  assert.deepStrictEqual(res.lineups.map((l) => l.forContest.name), ["Small", "Mid", "Big"]);
+  assert.strictEqual(new Set(res.lineups.map((l) => l.slots[0].player.id)).size, 3, "a different captain in each");
+  res.lineups.forEach((l) => { assert.deepStrictEqual(D.validateLineup(l, rl), []); assert.ok(l.forContest.back >= 0 && l.forContest.top1 >= 0 && l.forContest.top1 <= 1); });
+  const lim = res.multi.shared; for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) assert.ok(shared(res.lineups[i], res.lineups[j]) <= lim);
+  assert.ok(res.reference, "the best-possible reference stays for the results view"); assert.strictEqual(res.fieldLineups, undefined);
+  assert.match((await D.buildForContests(pool, M, base, [C[0]])).error, /two or more/);
+  assert.match((await D.buildForContests(pool, M, base, [C[0], { kind: "double_up", fee: 5, field: 100, prizes: 450 }])).error, /two or more/, "cash games are left out");
+  const mine = res.lineups[0], apart = await D.buildForContests(pool, M, { ...base, keepApart: [mine] }, C.slice(1));
+  assert.ok(!apart.error, apart.error); assert.ok(apart.lineups.every((l) => l.slots[0].player.id !== mine.slots[0].player.id), "never his captain");
+  const lx = apart.multi.shared + (apart.warnings.some((w) => /To stay apart/.test(w)) ? 3 : 0);
+  assert.ok(apart.lineups.every((l) => shared(l, mine) <= Math.max(lx, D.MULTI.shared.single))); assert.strictEqual(apart.multi.apart, 1);
+  assert.deepStrictEqual(D.MULTI, { max: 6, cand: 3, shared: { single: 3, classic: 5 }, judgeSims: 2000 });
+});
+
+test("contest risk: flat payouts are safer, big fields and top-heavy payouts bolder, unread payouts said so", () => {
+  const flat = D.contestRisk({ name: "$40K Huddle", fee: 5, field: 9512, prizes: 40000, kind: "tournament", table: [[1, 1, 4000], [2, 2, 2000], [3, 1995, 15]] });
+  assert.strictEqual(flat.level, "safer"); assert.match(flat.why, /10% of the prizes/);
+  const heavy = D.contestRisk({ name: "$35K Bubble Screen [$10K to 1st]", fee: 15, field: 2745, prizes: 35000, kind: "tournament" });
+  assert.strictEqual(heavy.level, "bold"); assert.match(heavy.why, /29%/);
+  assert.strictEqual(D.contestRisk({ name: "Play-Action", fee: 3, field: 79270, prizes: 200000, kind: "tournament" }).level, "bold");
+  const unread = D.contestRisk({ name: "$10K Pylon", fee: 3, field: 3963, prizes: 10000, kind: "tournament" });
+  assert.strictEqual(unread.level, "balanced"); assert.match(unread.why, /payout not read/);
+});
+
+test("game-script plan for a multi-entry Showdown: five scripts, a different captain each, few shared players, salary left unused", async () => {
+  const pool = poolOf(sd), rl = D.rules("dk:showdown"), T = D.gppTemplates(pool);
+  assert.strictEqual(T.length, 5); assert.ok(T.every((t) => t.cpt.length && t.label));
+  const chalk = D.chalkCaptains(pool, 2); assert.strictEqual(chalk.length, 2);
+  const c = { name: "Play-Action", kind: "tournament", fee: 3, field: 79270, prizes: 200000, maxPerUser: 20 };
+  const r = await D.gppBuild(pool, M, { rules: rl, exclude: {}, single: { oneRb: true }, genSims: 120, sims: 150, seed: 5 }, c, { n: 5, avoid: chalk, leave: 500 });
+  assert.ok(!r.error, r.error); const n = r.lineups.length; assert.ok(n >= 4 && n <= 5);
+  if (n < 5) assert.ok(r.warnings.some((w) => /Only 4 of 5/.test(w)), "says when fewer were built");
+  const ids = (l) => l.slots.map((x) => x.player.id);
+  assert.strictEqual(new Set(r.lineups.map((l) => l.slots[0].player.id)).size, n, "a different captain each");
+  assert.ok(r.lineups.every((l) => !chalk.includes(l.slots[0].player.id)), "avoided captains stay off the captain spot");
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) assert.ok(ids(r.lineups[j]).filter((x) => ids(r.lineups[i]).includes(x)).length <= r.maxShared);
+  r.lineups.forEach((l) => { assert.deepStrictEqual(D.validateLineup(l, rl), []); assert.ok(l.salary <= rl.cap - 500, "leaves the unused salary"); assert.ok(l.script && l.script[0].label); });
+  assert.ok(r.set && r.set.anyTop >= 0 && r.set.anyTop <= 1);
+});
+
+test("Bolder / Safer swap a contest's lineup for another candidate, keeping a different captain from the other lineups", async () => {
+  const pool = poolOf(sd), rl = D.rules("dk:showdown");
+  const C = [{ id: "a", siteId: "1", name: "Big", kind: "tournament", fee: 1, field: 6000, prizes: 5000 }, { id: "b", siteId: "2", name: "Small", kind: "tournament", fee: 1, field: 200, prizes: 180 }];
+  const res = await D.buildForContests(pool, M, { rules: rl, genSims: 150, sims: 200, judgeSims: 300, seed: 4, single: { oneRb: true } }, C);
+  assert.ok(!res.error, res.error); assert.ok(res.multi.alt, "candidates kept for Bolder / Safer");
+  for (const dir of ["bold", "safe"]) { const s = D.shiftPick(res, 0, dir, rl);
+    if (s.error) { assert.match(s.error, /No (bolder|safer) lineup/); continue; }
+    assert.notStrictEqual(s.lineup.slots[0].player.id, res.lineups[1].slots[0].player.id); assert.deepStrictEqual(D.validateLineup(s.lineup, rl), []); assert.strictEqual(s.lineup.shifted, dir); }
+  assert.match(D.shiftPick({ multi: {} }, 0, "bold", rl).error, /Rebuild/);
+  const one = await D.buildForContests(pool, M, { rules: rl, genSims: 150, sims: 200, judgeSims: 300, seed: 4, single: { oneRb: true }, allowOne: true }, [C[0]]);
+  assert.ok(!one.error, one.error); assert.strictEqual(one.lineups.length, 1, "one contest alone builds when allowed");
+});
+
+test("tonight's checklist and matching an entries file to the lobby list", () => {
+  const pool = poolOf(sd), rl = D.rules("dk:showdown"), cheap = pool.players.filter((p) => p.proj !== null && p.proj < 4 && p.pos !== "DST" && p.pos !== "K")[0];
+  const lu = { slots: [{ player: pool.players.find((p) => p.proj > 10) }, { player: cheap }].filter((x) => x.player), forContest: { name: "X" } };
+  const cl = D.checkList([lu], pool); assert.ok(cl.players.some((p) => p.id === cheap.id && /backup/.test(p.why)), "cheap backups are flagged");
+  const list = [{ id: 11, name: "NFL Showdown $25K Bubble Screen", fee: 15, field: 1960 }, { id: 12, name: "NFL Showdown $40K Huddle", fee: 5, field: 9512 }];
+  const m = D.matchContests([{ id: "12", name: "NFL Showdown $40K Huddle", fee: 5, n: 1 }, { id: "999", name: "NFL Showdown $25K Bubble Screen (DAL vs SEA)", fee: 15, n: 1 }, { id: "77", name: "Something else", fee: 2, n: 1 }], list);
+  assert.strictEqual(m.length, 3); assert.strictEqual(m[0].contest.id, 12); assert.strictEqual(m[1].contest.id, 11); assert.ok(!m[2].contest);
+});

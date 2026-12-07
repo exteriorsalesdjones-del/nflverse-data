@@ -1,0 +1,37 @@
+not on report: 93 played 0.269
+ missed 1 N 32 played 0.406 pts 4.8 usual 10.9
+ missed 2 N 24 played 0.208 pts 2.4 usual 11.4
+ missed 3 N 37 played 0.189 pts 2.4 usual 11.0
+ missed 1, avg>= 8 N 32 played 0.406
+ missed 1, avg>= 12 N 8 played 0.375
+ missed 1, avg>= 15 N 3 played 0.667
+                        k   w        avg   play   pts
+7849         pukanacua|LA  12  24.200000  False   0.0
+7603       jalencoker|CAR   6  17.400000   True  15.7
+7566    georgepickens|DAL  10  15.950000   True  43.5
+7454      davanteadams|LA   8  14.225000  False   0.0
+7801    michaelwilson|ARI  11  14.150000  False   0.0
+7640       jaylinnoel|HOU  10  12.375000  False   0.0
+7852  quinshonjudkins|CLE   7  12.325000   True  23.4
+7871         rjharvey|DEN   9  12.150000  False   0.0
+7878        romeodoubs|NE   8  11.375000  False   0.0
+7987    tyquanthornton|KC   7  11.225000  False   0.0
+7826          noahfant|NO   5  10.866667   True   1.7
+7714      keenanallen|IND  11  10.650000  False   0.0
+7934    terrymclaurin|WAS   9  10.150000  False   0.0
+7853     rachaadwhite|WAS   5  10.033333   True   3.0
+7450     dameonpierce|PHI   9  10.000000  False   0.0
+7874      romanwilson|PIT   7   9.800000  False   0.0
+7479  demarcusrobinson|SF   4   9.700000  False   0.0
+7954     travisetienne|NO   5   9.633333  False   0.0
+7948      tjhockenson|MIN  11   9.575000   True  11.5
+7965     treylonburks|WAS  10   9.500000   True   4.7
+7539    emanuelwilson|SEA  10   9.475000  False   0.0
+7747     laddmcconkey|LAC   6   9.075000   True   2.7
+7761       mackhollins|NE   6   8.975000  False   0.0
+8008       woodymarks|HOU  12   8.775000   True   8.8
+7411      camskattebo|NYG  10   8.700000   True  27.2
+--- error per player (usual vs 0)
+missed1 32 keep 9.72 zero 4.83
+missed2+ 61 keep 10.08 zero 2.38
+all 93 keep 9.96 zero 3.22

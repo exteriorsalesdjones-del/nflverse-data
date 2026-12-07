@@ -70,7 +70,8 @@ const contrast = (p) => p.evaluate(() => {
   const intro = await p.textContent("[data-testid=dfs-intro]");
   check("the honest note stays at the top: up to 20 lineups, estimates tested on past seasons, not on real contests, no promise", /Up to 20 /.test(intro) && /not on real contests/.test(intro) && /nothing here is a promise of winning or cashing/.test(intro), intro);
   const order = await p.$$eval("main section[data-testid]", (s) => s.map((x) => x.getAttribute("data-testid")));
-  check("Build page order: slate, contest, players to know, build", order.join(",") === "dfs-slate,dfs-contest,dfs-spot,dfs-build", order.join(","));
+  // "Your contests tonight" (added Dec 7, after this layout) sits between the slate and the contest when the slate has DraftKings contests
+  check("Build page order: slate, (your contests tonight), contest, players to know, build", order.filter((x) => x !== "dfs-night").join(",") === "dfs-slate,dfs-contest,dfs-spot,dfs-build" && (!order.includes("dfs-night") || order.indexOf("dfs-night") === 1), order.join(","));
   check("no lineups, player list, saved lineups or past results on the Build page before a build", !(await p.$("[data-testid=dfs-results]")) && !(await p.$("[data-testid=dfs-pool-list]")) && !(await p.$("[data-testid=dfs-learn]")) && !(await p.$("[data-testid=dfs-mine]")));
 
   // "Why" folds: closed, text already in the page, one tap opens

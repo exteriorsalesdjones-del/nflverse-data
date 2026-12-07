@@ -21,7 +21,7 @@ const build = async (p) => { await p.click("[data-testid=dfs-go]"); await p.wait
   await p.click("[data-testid=dfs-pool-toggle]"); await p.waitForSelector("[data-testid=dfs-pool-list]");
   const find = async (q) => { await p.getByLabel("Find a player or team").fill(q); return p.textContent("[data-testid=dfs-pool-list]"); };
   const g = await find(NM.rb), h = await find(NM.wr), out = await find("Tee Higgins");
-  check("the player list carries the flag on each of them; a flagged player who is out is left off the line but keeps his flag", /has not played since Week 9 \(missed his team's last 2 games\); no number applied/.test(g) && /has not played since Week 10 \(missed his team's last game\); no number applied/.test(h) && /has not played since Week 10/.test(out), (g.match(/has not played[^;]*; no number applied/) || [""])[0]);
+  check("the player list carries the flag on each of them: two missed games and no report listing is left out (Dec 7 rule), one missed game is a flag only; a flagged player who is out keeps his flag", /has not played since Week 9 \(missed his team's last 2 games\) and is not on this week's injury report: left out/.test(g) && /has not played since Week 10 \(missed his team's last game\); no number applied/.test(h) && /has not played since Week 10/.test(out), (g.match(/has not played[^;]*: left out/) || [""])[0] + " | " + (h.match(/has not played[^;]*; no number applied/) || [""])[0]);
   await p.getByLabel("Find a player or team").fill(""); await p.click("[data-testid=dfs-pool-toggle]");
   // set it yourself: the stack numbers and the score-rule choice
   await pickMode(p, /I'll set goal and risk/);

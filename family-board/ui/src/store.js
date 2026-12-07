@@ -1116,3 +1116,26 @@ export function scoreRows(uid = null) {
   }
   return rows;
 }
+
+/* Contest lists and payout tables read from screenshots (Dec 7 2026, "My contests tonight"). Same picture reading as the
+   lineup photos above. kind "contests": [{ name, fee, entries, field, maxPerUser }]; kind "payout": { name, rows: [[from, to, prize]] }. */
+export async function readContestShots(files, kind) {
+  files = Array.from(files || []).filter((f) => f && (!f.type || f.type.startsWith("image/")));
+  if (!files.length) { toast("Pick a screenshot (PNG or JPEG)."); return null; }
+  if (files.length > MAX_SHOTS) files = files.slice(0, MAX_SHOTS);
+  const sample = S.sample || (window.claude && (await window.claude.use("sample")));
+  if (!sample) { toast("Picture reading isn't available for your account on this page. Pick your contests from the list instead."); return null; }
+  S.sample = sample;
+  const prompt = kind === "payout"
+    ? "Read this screenshot of a daily fantasy contest's prize payouts (DraftKings or FanDuel). Return a JSON object {\"name\": the contest name if shown or \"\", \"rows\": [[first place, last place, prize in dollars] for each payout line, best place first]}. A line like \"2nd\" is [2, 2, prize]; \"11th - 15th\" is [11, 15, prize]. Use numbers only, no $ or commas. Skip tickets and anything that is not a cash prize line. Return only the object."
+    : "Read this screenshot of a list of daily fantasy contests the person has entered (DraftKings or FanDuel, for example the Upcoming page). Return a JSON array with one object per contest: {\"name\": contest name as shown, \"fee\": entry fee in dollars as a number, \"entries\": how many entries the person has in it (1 if not shown), \"field\": total entries in the contest if shown else null, \"maxPerUser\": the most entries one person may have if shown (\"Single Entry\" = 1, \"20 Entry Max\" = 20) else null}. Skip buttons, totals and anything that is not a contest. Return only the array.";
+  const out = []; let payout = null;
+  for (let i = 0; i < files.length; i++) {
+    try { const j = await sample.json(prompt, { images: [files[i]] });
+      if (kind === "payout") { const rows = (j && Array.isArray(j.rows) ? j.rows : []).map((r) => [+r[0], +r[1], +String(r[2]).replace(/[$,]/g, "")]).filter((r) => r[0] >= 1 && r[1] >= r[0] && r[2] > 0);
+        if (rows.length) payout = { name: (j && j.name) || "", rows: (payout ? payout.rows : []).concat(rows).sort((a, b) => a[0] - b[0]) }; }
+      else (Array.isArray(j) ? j : []).forEach((r) => { if (r && r.name) out.push({ name: String(r.name), fee: r.fee == null ? null : +String(r.fee).replace(/[$,]/g, ""), entries: Math.max(1, Math.round(+r.entries || 1)), field: r.field ? +String(r.field).replace(/,/g, "") : null, maxPerUser: r.maxPerUser ? +r.maxPerUser : null }); }); }
+    catch (e) { toast(`Couldn't read ${files[i].name || "that picture"}: ${shotErrorMessage(e, files[i].name || "the picture")}.`); if (e && ["not_granted", "images_unavailable", "sampling_disabled"].includes(e.code)) break; }
+  }
+  return kind === "payout" ? payout : out;
+}
