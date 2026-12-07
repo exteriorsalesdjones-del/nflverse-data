@@ -1805,3 +1805,39 @@ refresh: it is wrapped so that a failure leaves the projections as they were.
 **New on the DFS tab with this publish:** the measured stack numbers beside the stack option; the two limits as
 choices; the score-rule switch (off); a line saying how alike a set's lineups are; two more sentences on the
 injury line; and, once a refresh has run with the new code, the line naming players back from missed games.
+
+## The other session's Sunday work, brought to GitHub — Sun Dec 6 2026, about 8:50 PM ET
+
+**The owner said "push and publish" again** on Sunday evening.
+
+**What the live app had that GitHub did not.** After Version 208 the other session published three changes (from
+its own guide, `docs/DFS.md`):
+
+- **Up to 20 lineups** in one build, in every way of building.
+- **Bad-weather cut** (the owner's rules): in open-air games with a kickoff forecast of 15+ mph wind or steady rain
+  or snow, quarterbacks, receivers, tight ends and kickers count at 85% (75% when windy and wet) and running backs
+  at 110%, with one switch on the slate step. The guide records that its own check of 2023-2026 found running backs
+  about 3% *under* projection in such games, and that the owner chose the 110% knowing this. Not tested here.
+- The refresh's weekly archive now keeps the weather-adjusted projection, so results grade what the page showed.
+
+**The merge.** The other session built on Version 208: every addition of this session (score rule, stack numbers,
+missed-games flag, archive column, injury lines) is still in its files, so its six changed files and its new
+`research/patch_wind.py` were taken as published. Nothing to resolve.
+
+**Checks on the merged repository.**
+
+| Suite | Result |
+|---|---|
+| Engine and page unit tests (`tests/dfs.test.js` 54, `tests/lib.test.js` 52) | 106 of 106 |
+| Refresh tests (`tests/test_dfs.py`) | 48 of 48 |
+| Bets 23, blend switch 13, grading, live feed 19, live touchdowns 24, odds feed 64 | all pass |
+| Browser, phone width: game scripts 16, DFS regressions 25, learning 25, injuries 12, run 14's 16, merge 8, Week 13 11, styles 12, statuses 11 (two data sets) | 147 of 147 |
+
+- **The page built from the repository has the same app code as the live page.** Compared with the minifier's names
+  neutralised, the only differences are the same 29 inside the UI library as this morning: the other session's
+  machine has a different build of the MUI packages than the repository's lockfile pins.
+- `docs/DFS.md`'s tests row said 51 and 47; the files hold 54 and 48. Corrected.
+
+**Published:** the page built from the repository (pinned UI library, as this morning), this log and the corrected
+guide. Every other published file already matched the repository. Data files, the database and its 11 rules, the
+page's permissions and the scheduled tasks were not touched.

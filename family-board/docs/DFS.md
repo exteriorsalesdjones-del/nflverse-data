@@ -48,7 +48,7 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
 | Fitting and testing the projection model | `research/dfs_model.py` → `research/dfs_model_results.json` |
 | Lineup engine (rules, file readers, optimizer, simulation, late swap, export) | `artifact/dfs.js` |
 | Screen | `ui/src/dfs.jsx`; storage helpers in `ui/src/store.js` |
-| Tests | `tests/dfs.test.js` (49), `tests/test_dfs.py` (46); browser checks in `research/experiments/browser_run1*_check.js` |
+| Tests | `tests/dfs.test.js` (54), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` |
 | Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests), `data/dfs_results.json` (graded results, recent weeks) |
 | The weekly archive (the page never loads it) | `data/dfs_archive.json`: written by `archive()` and `grade()` in `refresh/dfs.py` |
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
@@ -275,3 +275,29 @@ and his role: captain rank, stack, quarterback's receivers, bring-back, carries 
 (Dec 3) and the Dec 6 main slate: All in gave 5 different receiver captains each with his quarterback; on Classic 5
 different quarterbacks, each with 2 pass catchers. Not tested against real contest results: styles shape the build,
 they are not chances of winning.
+
+**Up to 20 lineups (Dec 6 2026, test copy).** At the owner's request the builder makes 1 to 20 lineups in one build
+(`MAX_LINEUPS`), in every way of building: automatic, set it yourself, build styles and game scripts. Nothing else about how a
+set is chosen changed: two lineups still share at most 6 of 9 (Classic) or 4 of 6 (single game) unless no lineup fits, and the
+exposure and stack limits scale with the number of lineups as before. Spread lineups (Upside and All in) give each lineup a new
+captain or quarterback, but only about 10 captains (Showdown) or 8 quarterbacks (Classic) are worth building around, so past that
+many spread lineups each one may lead `spreadLimit(n)` of them (2 for 11 to 20 single-game lineups); with 5 lineups nothing changed.
+Spreading over one game's scripts still makes 5 lineups at most. Checked on Week 14 (Dec 6) slates: 20 Showdown All in lineups,
+no warning, any two sharing at most 4 of 6; 20 Classic lineups (8 Safe, 8 Upside, 4 All in) sharing 3.3 players on average and
+6 at most, built in about 5 seconds (automatic, which tries five setups, about 18). With more than 8 lineups the page shows the
+most any two share instead of the table of every pair. Test: `tests/dfs.test.js` "up to 20 lineups".
+
+
+## Bad weather cut (Dec 6 2026, Derek's rules)
+An open-air game is flagged when its forecast at kickoff has wind of 15 mph or more, or steady rain or snow: a 70%+
+chance of precipitation, or a forecast that says moderate or heavy rain or snow. Snow counts the same as rain.
+Quarterbacks, receivers, tight ends and kickers there are counted at 85%, or 75% when the game is both windy and wet
+(not stacked to 72%). Running backs there are counted at 110% (Derek's call that teams run more). Defenses, domes and
+retractable-roof games are left alone. Tests on 2023-2026 open-air games with 15+ mph wind or rain (actual weather,
+not the forecast) found QBs about 8%, WRs about 10%, TEs about 5% and RBs about 3% under the app's projections, so the
+RB boost goes against that history; Derek chose it knowing this. The forecast is the one the refresh stores in
+data/dfs.json games[].weather (NWS hourly at kickoff). The DFS tab lists each flagged game with its reason (wind, rain,
+snow or both), who was cut and which running backs went up, and one switch that turns all of it off. Flags read like
+"High wind (16.8 mph) and rain (99% chance) forecast at kickoff: counted at 75% (Y before)". The weekly archive keeps
+the changed projection (refresh/dfs.py wind_keep), so the results page grades what the page showed.
+Code: artifact/dfs.js WIND and buildPool, ui/src/dfs.jsx WindLine, research/patch_wind.py (applied to the bundle).

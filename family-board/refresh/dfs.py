@@ -26,6 +26,7 @@ import csv
 import io
 import json
 import math
+import re
 import os
 import sys
 import time
@@ -680,6 +681,30 @@ def curve(tab: dict, mu: float) -> list:
     return [a * (1 - w) + b * w for a, b in zip(q[i], q[i + 1])]
 
 
+# Bad weather (Derek's rules, Dec 6 2026; same as artifact/dfs.js WIND): an open-air game is flagged when its kickoff
+# forecast has 15+ mph wind, or steady rain or snow (a 70%+ chance, or a moderate or heavy rain or snow forecast).
+# QB, WR, TE and K there are counted at 85%, or 75% when windy and wet; RBs at 110%. The archive keeps the projection
+# as the page showed it.
+WIND = {"mph": 15.0, "wet_pct": 70.0, "keep": 0.85, "both": 0.75, "rb": 1.10, "positions": ("QB", "WR", "TE", "K")}
+
+
+def wind_keep(game: dict | None, pos: str) -> float:
+    """1.0, or the bad-weather factor for this position in this game."""
+    w = (game or {}).get("weather") or {}; roof = str((game or {}).get("roof") or w.get("roof") or "")
+    if not roof.startswith("outdoor"):
+        return 1.0
+    mph, pct, sky = w.get("wind_mph"), w.get("precip_pct"), str(w.get("sky") or "")
+    windy = mph is not None and float(mph) >= WIND["mph"]
+    wet = (pct is not None and float(pct) >= WIND["wet_pct"]) or (re.search(r"heavy|moderate", sky, re.I) is not None and re.search(r"rain|snow|shower|sleet", sky, re.I) is not None)
+    if not (windy or wet):
+        return 1.0
+    if pos == "RB":
+        return WIND["rb"]
+    if pos in WIND["positions"]:
+        return WIND["both"] if windy and wet else WIND["keep"]
+    return 1.0
+
+
 def _write(path: Path, doc: dict) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp"); tmp.write_text(json.dumps(doc, separators=(",", ":"))); tmp.replace(path)
 
@@ -708,7 +733,7 @@ def archive(outdir: Path = OUT, now: datetime | None = None) -> dict | None:
             c = curve(tab, max(m, 0.01)); return [round(m, 2), round(c[lo], 2), round(c[hi], 2)]
 
         wk = arc["weeks"].setdefault(f"{int(proj['season'])}-{int(proj['week']):02d}", {"season": int(proj["season"]), "week": int(proj["week"]), "games": {}, "pcols": PCOLS, "players": {}})
-        fresh = set()
+        fresh = set(); gby = {g["g"]: g for g in proj.get("games") or []}
         for g in proj.get("games") or []:
             ko = et_utc(g.get("kickoff_et")); started = ko is not None and now >= ko
             if started and g["g"] in wk["games"]:      # what he carried into the game is already kept
@@ -718,13 +743,15 @@ def archive(outdir: Path = OUT, now: datetime | None = None) -> dict | None:
         wk["players"] = {k: v for k, v in wk["players"].items() if v[3] not in fresh}
         for pid, v in (proj.get("players") or {}).items():
             if v.get("g") in fresh:
-                wk["players"][pid] = [v["n"], v["t"], v["p"], v["g"]] + fc(mean_points(v["c"], "dk", cv), "dk", v["p"]) + fc(mean_points(v["c"], "fd", cv), "fd", v["p"])
+                kw = wind_keep(gby.get(v["g"]), v["p"])
+                wk["players"][pid] = [v["n"], v["t"], v["p"], v["g"]] + fc(kw * mean_points(v["c"], "dk", cv), "dk", v["p"]) + fc(kw * mean_points(v["c"], "fd", cv), "fd", v["p"])
         for team, v in (proj.get("dst") or {}).items():
             if v.get("g") in fresh and v.get("mean") is not None:
                 wk["players"]["DST:" + team] = [team, team, "DST", v["g"]] + fc(v["mean"], "dk", "DST") + fc(v["mean"], "fd", "DST")
         for pid, v in (proj.get("k") or {}).items():
             if v.get("g") in fresh and v.get("mean") is not None:
-                wk["players"][pid] = [v["n"], v["t"], "K", v["g"]] + fc(v["mean"], "dk", "K") + fc(v["mean"], "fd", "K")
+                kw = wind_keep(gby.get(v["g"]), "K")
+                wk["players"][pid] = [v["n"], v["t"], "K", v["g"]] + fc(kw * v["mean"], "dk", "K") + fc(kw * v["mean"], "fd", "K")
     df = outdir / "dfs_dk.json"
     if df.exists():
         dk = json.loads(df.read_text()); cs = {}

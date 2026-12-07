@@ -100,6 +100,23 @@ test("uploaded projections: replace or sit beside the app's; ownership read as a
   assert.match(D.readProjectionFile("a,b\n1,2").problems[0], /No player column/);
 });
 
+test("his sheets' formats: per-site percentile export, Flr/Med/Roof, a defense by full team name, a DK standings file", () => {
+  const perc = "name,pos,tm,dk_perc_20,dk_perc_50,dk_perc_85,dk_ownership,fd_perc_50,fd_ownership\nJosh Allen,QB,BUF,15,22.5,31,0.21,20.1,0.15\nArizona Cardinals,DST,ARI,2,6.5,12,0.04,6,0.03";
+  const dk = D.readProjectionFile(perc, "dk"), fd = D.readProjectionFile(perc, "fd");
+  assert.deepStrictEqual([dk.rows[0].proj, dk.rows[0].floor, dk.rows[0].ceil, dk.rows[0].own], [22.5, 15, 31, 0.21]);
+  assert.deepStrictEqual([fd.rows[0].proj, fd.rows[0].own], [20.1, 0.15], "FanDuel slates read the fd_ columns");
+  const sl = { site: "dk", players: [{ id: "2", name: "Josh Allen", pos: "QB", team: "BUF", opp: "ARI", game: "ARI@BUF", salary: 8000, status: "" }, { id: "9", name: "Cardinals", pos: "DST", team: "ARI", opp: "BUF", game: "ARI@BUF", salary: 3000, status: "" }] };
+  const pool = D.buildPool(sl, { model: M, players: {}, dst: {}, k: {} }, { source: "upload", uploaded: dk });
+  assert.strictEqual(P(pool, "Cardinals").proj, 6.5, "an uploaded defense row named by its full team name finds the slate's defense");
+  const fm = D.readProjectionFile("Player,Team,Flr,Med,Roof\nJosh Allen,BUF,14,22,30");
+  assert.deepStrictEqual([fm.rows[0].floor, fm.rows[0].proj, fm.rows[0].ceil], [14, 22, 30]);
+  const stand = D.readProjectionFile("Rank,EntryId,EntryName,TimeRemaining,Points,Lineup,,Player,Roster Position,%Drafted,FPTS\n1,11,someone,0,180,QB Josh Allen,,Josh Allen,CPT,12.5%,30\n2,12,other,0,170,x,,Josh Allen,FLEX,20%,20\n3,13,x,0,160,x,,Cardinals,DST,4%,9");
+  assert.strictEqual(stand.kind, "standings");
+  const ja = stand.rows.filter((r) => r.name === "Josh Allen")[0];
+  assert.strictEqual(ja.own, 0.325, "a captain's and flex share are added"); assert.strictEqual(ja.proj, null, "FPTS is what happened, never read as a projection");
+  assert.ok(!JSON.stringify(stand).includes("someone"), "other entrants' names are never kept");
+});
+
 test("value flag needs a real role and a ceiling for the price: a low salary alone never qualifies", () => {
   const mk = (id, name, salary, c, tgt) => [{ id, name, pos: "WR", team: "T" + id, opp: "X", game: "g" + id, salary, status: "" }, { n: name, t: "T" + id, p: "WR", c, u: {}, opp: { tgt } }];
   const rows = [mk("1", "Star", 8500, { rec: 7, rec_yds: 95, rec_td: 0.7 }, 10), mk("2", "Cheap Busy", 3600, { rec: 4.5, rec_yds: 52, rec_td: 0.3 }, 7), mk("3", "Cheap Idle", 3000, { rec: 0.6, rec_yds: 7, rec_td: 0.02 }, 1.1),
@@ -330,6 +347,19 @@ test("a locked player who is listed out stays in the lineup, with a warning", as
   const r = await D.generate(pool, M, { rules: rl, plan: ["balanced"], genSims: 200, sims: 300, reportSims: 300, locks: [p.id] });
   assert.strictEqual(r.error, undefined); assert.ok(r.lineups[0].slots.some((x) => x.player.id === p.id)); assert.ok(r.warnings.some((w) => /Mike Evans is locked but listed O/.test(w)));
   const free = await D.generate(pool, M, { rules: rl, plan: ["balanced"], genSims: 200, sims: 300, reportSims: 300 }); assert.ok(!free.lineups[0].slots.some((x) => x.player.id === p.id), "without the lock an out player is never used");
+});
+
+test("top 3 game totals: only those games' quarterbacks lead stacks (manual rule and All in style); nothing changes without a line", async () => {
+  const gm = {}; main.players.forEach((p) => { if (p.game) gm[p.game] = p; });
+  const keys = Object.keys(gm), games = keys.map((k, i) => { const [a, h] = k.split("@"); return { g: "x" + i, away: a, home: h, total: 40 + i }; });
+  const pool = poolOf(main, { games }), rl = D.rules("dk:classic"), base = { rules: rl, genSims: 300, sims: 500, reportSims: 500, seed: 4 };
+  const top = D.topTotalGames(pool, 3); assert.deepStrictEqual(top.slice().sort(), keys.slice(-3).sort(), "the three highest totals");
+  assert.strictEqual(P(pool, main.players[0].name).gameTotal !== null, true);
+  assert.deepStrictEqual(D.topTotalGames(poolOf(main), 3), [], "no betting lines: no games");
+  const r = await D.generate(pool, M, { ...base, plan: ["aggressive", "aggressive", "ceiling", "balanced"], stackGames: top });
+  r.lineups.filter((l) => l.type !== "balanced").forEach((l) => { const st = D.stackOf(l); assert.ok(st.qb && top.indexOf(st.qb.game) >= 0 && st.pass.length >= 1, st.label); });
+  const sp = D.styleSpecs("allin", 2), a = await D.generate(pool, M, { ...base, specs: sp.specs, risk: sp.risk, stackGames: top });
+  a.lineups.forEach((l) => { const st = D.stackOf(l); assert.ok(st.qb && top.indexOf(st.qb.game) >= 0 && st.pass.length >= 2, "All in: " + st.label); });
 });
 
 test("stack rule: aggressive and highest-ceiling lineups are built around the stack asked for; balanced ones and single games are left alone", async () => {
@@ -744,6 +774,29 @@ test("back from missed games: the player is flagged with the week he last played
   assert.deepStrictEqual(D.BACK, { lo: 0.72, hi: 0.78, rest: 0.9, n: 354, minAvg: 8 });
 });
 
+test("up to 20 lineups: every lineup distinct within the limits; spread captains and quarterbacks may lead 2 lineups past 10 and 8", async () => {
+  assert.strictEqual(D.MAX_LINEUPS, 20);
+  assert.deepStrictEqual([D.spreadLimit(5, true), D.spreadLimit(10, true), D.spreadLimit(11, true), D.spreadLimit(20, true)], [1, 1, 2, 2]);
+  assert.deepStrictEqual([D.spreadLimit(8, false), D.spreadLimit(9, false), D.spreadLimit(20, false), D.spreadLimit(0, false)], [1, 2, 3, 1]);
+  const fast = { sims: 300, genSims: 300, reportSims: 300, candidates: 160, extra: 12 };
+  // Showdown, 20 All in: each captain leads at most 2 lineups, no two lineups share more than 4 of 6, no kicker or defense captain
+  const pool = poolOf(sd), rl = D.rules("dk:showdown"), all = D.styleSpecs("allin", 20);
+  const r1 = await D.generate(pool, M, Object.assign({ rules: rl, specs: all.specs, risk: all.risk }, fast));
+  assert.ok(!r1.error, r1.error); const L = r1.lineups; assert.ok(L.length >= 12, "made " + L.length);
+  assert.strictEqual(new Set(L.map((l) => l.key)).size, L.length, "no lineup twice");
+  const cc = {}; L.forEach((l) => { cc[l.slots[0].player.id] = (cc[l.slots[0].player.id] || 0) + 1; assert.ok(["K", "DST"].indexOf(l.slots[0].player.pos) < 0); });
+  if (!r1.warnings.some((w) => /loosened|uses the captain/.test(w))) { Object.values(cc).forEach((n) => assert.ok(n <= 2, "captain in " + n));
+    const ov = D.overlap(L); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) assert.ok(ov[i][j] <= 4, ov[i][j]); }
+  // Classic, 20 lineups mixed: 20 different lineups, two share at most 6 of 9 unless a warning says the limits were loosened
+  const mp = poolOf(main), rc = D.rules("dk:classic"), mix = D.styleSpecs(D.styleMix(20), 20);
+  assert.deepStrictEqual(D.styleMix(20).filter((x) => x === "allin").length, 4);
+  const r2 = await D.generate(mp, M, Object.assign({ rules: rc, specs: mix.specs, risk: mix.risk }, fast));
+  assert.ok(!r2.error, r2.error); assert.strictEqual(r2.lineups.length, 20); assert.strictEqual(new Set(r2.lineups.map((l) => l.key)).size, 20);
+  if (!r2.warnings.some((w) => /loosened/.test(w))) { const ov = D.overlap(r2.lineups); for (let i = 0; i < 20; i++) for (let j = i + 1; j < 20; j++) assert.ok(ov[i][j] <= 6, ov[i][j]); }
+  const qb = {}; r2.lineups.forEach((l, i) => { if (mix.specs[i].spread && l.stack.qb) qb[l.stack.qb.id] = (qb[l.stack.qb.id] || 0) + 1; });
+  if (!r2.warnings.some((w) => /quarterback/.test(w))) Object.values(qb).forEach((n) => assert.ok(n <= D.spreadLimit(12, false), "quarterback in " + n + " spread lineups"));
+});
+
 test("build styles: Safe, Upside and All in set the switches; a mix gives each lineup its own; switches can be adjusted", async () => {
   assert.deepStrictEqual(D.styleMix(5), ["safe", "safe", "upside", "upside", "allin"]); assert.deepStrictEqual(D.styleMix(1), ["upside"]); assert.deepStrictEqual(D.styleMix(3), ["safe", "upside", "allin"]);
   const s = D.styleSpecs("safe", 2).specs[0], u = D.styleSpecs("upside", 1).specs[0], a = D.styleSpecs("allin", 1).specs[0];
@@ -778,4 +831,45 @@ test("build styles: Safe, Upside and All in set the switches; a mix gives each l
   const wc = D.lineupWhy(r3.lineups[0], rc, mp); assert.strictEqual(wc.players.length, 9); assert.ok(wc.players.some((p) => /^Catches passes from /.test(p.role)));
   // a lineup built without styles has no style line
   assert.strictEqual(D.lineupWhy(Object.assign({}, r3.lineups[0], { spec: undefined }), rc, mp).head, null);
+});
+
+test("rain and snow: 70%+ or moderate/heavy forecast cuts to 85%, wind and wet to 75%, running backs up 10%", () => {
+  const c = { pass_yds: 250, pass_td: 2, ints: 1, rush_yds: 10, rush_td: 0, rec: 0, rec_yds: 0, rec_td: 0, fum: 0, two: 0 }, ru = { rush_yds: 70, rush_td: 0.5 };
+  const g = (id, mph, pct, sky, roof) => ({ g: id, away: id + "A", home: id + "H", roof: roof || "outdoors", weather: { roof: roof || "outdoor", wind_mph: mph, precip_pct: pct, sky } });
+  const proj = { model: {}, week: 13, inj_week: 13, dst: {}, k: {}, games: [g("RN", 5, 88, "Rain"), g("BT", 16.8, 99, "Light Rain Likely"), g("SN", 4, 40, "Heavy Snow"), g("LT", 3, 53, "Chance Light Snow"), g("DM", 20, 95, "Rain", "dome")],
+    players: { a: { n: "Qb Rain", t: "RNH", p: "QB", g: "RN", c }, b: { n: "Qb Both", t: "BTH", p: "QB", g: "BT", c }, c2: { n: "Qb Snow", t: "SNH", p: "QB", g: "SN", c }, d: { n: "Qb Light", t: "LTH", p: "QB", g: "LT", c },
+      e: { n: "Qb Dome", t: "DMH", p: "QB", g: "DM", c }, f: { n: "Rb Rain", t: "RNH", p: "RB", g: "RN", c: ru }, h: { n: "Rb Dome", t: "DMH", p: "RB", g: "DM", c: ru } } };
+  const sl = { site: "dk", players: Object.values(proj.players).map((p, i) => ({ id: String(i + 1), name: p.n, pos: p.p, team: p.t, salary: 5000 })) };
+  const on = D.buildPool(sl, proj, {}), off = D.buildPool(sl, proj, { weather: { wind: false } }), P2 = (pool, n) => pool.players.find((p) => p.name === n), r = (n) => P2(on, n).proj / P2(off, n).proj;
+  assert.ok(Math.abs(r("Qb Rain") - 0.85) < 1e-9); assert.ok(Math.abs(r("Qb Both") - 0.75) < 1e-9); assert.ok(Math.abs(r("Qb Snow") - 0.85) < 1e-9);
+  assert.ok(Math.abs(r("Rb Rain") - 1.1) < 1e-9); [ "Qb Light", "Qb Dome", "Rb Dome"].forEach((n) => assert.strictEqual(r(n), 1, n));
+  assert.strictEqual(P2(on, "Qb Rain").flags[0], "Rain (88% chance) forecast at kickoff: counted at 85% (" + P2(off, "Qb Rain").proj.toFixed(1) + " before)");
+  assert.ok(/^High wind \(16\.8 mph\) and rain \(99% chance\) forecast at kickoff: counted at 75%/.test(P2(on, "Qb Both").flags[0]));
+  assert.ok(/^Snow \(40% chance\) forecast at kickoff: counted at 85%/.test(P2(on, "Qb Snow").flags[0]));
+  assert.ok(/not changed \(the switch is off\)/.test(P2(off, "Rb Rain").flags[0]));
+  assert.deepStrictEqual(on.wind.games.map((x) => [x.g, x.kind, x.keep]), [["RN", "rain", 0.85], ["BT", "wind and rain", 0.75], ["SN", "snow", 0.85]]);
+});
+
+test("high wind: QB, WR, TE and K in an open-air game with 15+ mph forecast wind are counted at 85%", () => {
+  const c = { pass_yds: 250, pass_td: 2, ints: 1, rush_yds: 10, rush_td: 0, rec: 0, rec_yds: 0, rec_td: 0, fum: 0, two: 0 }, r = { rec: 5, rec_yds: 60, rec_td: 0.4 }, ru = { rush_yds: 70, rush_td: 0.5 };
+  const wx = (mph, roof) => ({ roof: roof === "outdoors" ? "outdoor" : roof, wind_mph: mph });
+  const proj = { model: {}, week: 13, inj_week: 13, dst: { CLE: { mean: 7, g: "W" } }, k: { k1: { n: "Kick One", t: "CLE", mean: 8, g: "W" }, k2: { n: "Kick Two", t: "LV", mean: 8, g: "C" } },
+    games: [{ g: "W", away: "CIN", home: "CLE", roof: "outdoors", weather: wx(18.2, "outdoors") }, { g: "C", away: "LV", home: "DEN", roof: "outdoors", weather: wx(14.9, "outdoors") },
+      { g: "R", away: "DET", home: "ATL", roof: null, weather: wx(22, "retractable") }],
+    players: { q1: { n: "Qb Windy", t: "CLE", p: "QB", g: "W", c }, w1: { n: "Wr Windy", t: "CIN", p: "WR", g: "W", c: r }, t1: { n: "Te Windy", t: "CIN", p: "TE", g: "W", c: r }, r1: { n: "Rb Windy", t: "CLE", p: "RB", g: "W", c: ru },
+      q2: { n: "Qb Calm", t: "LV", p: "QB", g: "C", c }, q3: { n: "Qb Roof", t: "ATL", p: "QB", g: "R", c } } };
+  const sl = { site: "dk", players: [["Qb Windy", "QB", "CLE"], ["Wr Windy", "WR", "CIN"], ["Te Windy", "TE", "CIN"], ["Rb Windy", "RB", "CLE"], ["Qb Calm", "QB", "LV"], ["Qb Roof", "QB", "ATL"], ["Kick One", "K", "CLE"], ["Kick Two", "K", "LV"], ["Browns", "DST", "CLE"]]
+    .map((x, i) => ({ id: String(i + 1), name: x[0], pos: x[1], team: x[2], salary: 5000 })) };
+  const on = D.buildPool(sl, proj, {}), off = D.buildPool(sl, proj, { weather: { wind: false } }), P2 = (pool, n) => pool.players.find((p) => p.name === n);
+  ["Qb Windy", "Wr Windy", "Te Windy", "Kick One"].forEach((n) => { const a = P2(on, n), b = P2(off, n);
+    assert.ok(Math.abs(a.proj - 0.85 * b.proj) < 1e-9, n); assert.strictEqual(a.windMph, 18.2); assert.ok(/^High wind \(18\.2 mph forecast at kickoff\): counted at 85% \(\d+\.\d before\)$/.test(a.flags[0]), a.flags[0]);
+    assert.ok(/not changed \(the switch is off\)/.test(b.flags[0])); });
+  ["Browns", "Qb Calm", "Qb Roof", "Kick Two"].forEach((n) => { assert.strictEqual(P2(on, n).proj, P2(off, n).proj, n); assert.ok(!P2(on, n).windCut, n); });
+  assert.ok(Math.abs(P2(on, "Rb Windy").proj - 1.1 * P2(off, "Rb Windy").proj) < 1e-9); assert.strictEqual(P2(on, "Rb Windy").wxBoost, 1.1);
+  assert.ok(/^High wind \(18\.2 mph forecast at kickoff\): running backs counted at 110%/.test(P2(on, "Rb Windy").flags[0]), P2(on, "Rb Windy").flags[0]);
+  assert.strictEqual(on.stats.wind, 4); assert.strictEqual(on.stats.rbBoost, 1); assert.strictEqual(off.stats.wind, 0); assert.strictEqual(on.wind.on, true); assert.strictEqual(off.wind.on, false);
+  assert.deepStrictEqual(on.wind.games, [{ g: "W", away: "CIN", home: "CLE", mph: 18.2, pct: null, kind: "wind", keep: 0.85 }]);
+  // your own projections file is used as it is
+  const up = D.buildPool(sl, proj, { source: "upload", uploaded: { rows: [{ id: "1", name: "Qb Windy", team: "CLE", pos: "QB", proj: 20, floor: null, ceil: null, own: null }] } });
+  assert.strictEqual(P2(up, "Qb Windy").proj, 20); assert.ok(!P2(up, "Qb Windy").windCut);
 });
