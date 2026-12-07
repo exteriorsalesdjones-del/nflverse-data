@@ -116,3 +116,12 @@ Queue entry 3, player limits (Dec 7):
   counts every player and captain. It checks that the limits hold, not whether they help.
 - `limits_off_same_check.js`: with no limit set, the builder before the entry against the builder after it, every
   build path, lineup for lineup (arguments: the earlier source folder, this folder, the data folder).
+
+Queue entry 4, late swap for all lineups (Dec 7):
+- `browser_lateswap_check.js`: the box on DFS > My lineups, on the live Mon-Thu Classic slate of Dec 7, with the
+  page's clock set before and after the Monday kickoff. Every swapped lineup is checked against the salary file by
+  the script itself. Needs `ROOT` and `DIR` like the merge check; it brings its own stand-in for the claude.ai
+  runtime (one signed-in person, an empty database that records every write, downloads kept in the page).
+- `late_swap_engine_check.js`: the changed `lateSwap` against the one in the live app, one lineup at a time, and
+  the set rules, on the three finished Classic slates of the entry's replay (arguments: a folder holding the live
+  app's `artifact/dfs.js`, this folder, the archive). It compares the number each lineup aims at, not real points.

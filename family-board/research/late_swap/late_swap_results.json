@@ -1,0 +1,168 @@
+{
+ "slates": [
+  {
+   "sid": "157066",
+   "label": "Main",
+   "week": "2026-12",
+   "swap_at": "2026-11-29T21:04:00.000Z",
+   "late_games": 3,
+   "news": [
+    "A.J. Brown NE",
+    "Drew Lock SEA",
+    "Emanuel Wilson SEA"
+   ],
+   "best_possible": 248.54000000000002
+  },
+  {
+   "sid": "157068",
+   "label": "Sun-Mon",
+   "week": "2026-12",
+   "swap_at": "2026-11-29T21:04:00.000Z",
+   "late_games": 5,
+   "news": [
+    "Brock Bowers LV",
+    "A.J. Brown NE",
+    "Denzel Boston CLE",
+    "Drew Lock SEA",
+    "Emanuel Wilson SEA"
+   ],
+   "best_possible": 275.03999999999996
+  },
+  {
+   "sid": "157298",
+   "label": "Main",
+   "week": "2026-13",
+   "swap_at": "2026-12-06T21:04:00.000Z",
+   "late_games": 4,
+   "news": [
+    "Courtland Sutton DEN"
+   ],
+   "best_possible": 261.61999999999995
+  }
+ ],
+ "real": {
+  "none": {
+   "runs": 9,
+   "best_lineup": 155.3,
+   "avg_lineup": 122.59,
+   "best_vs_none": 0.0,
+   "avg_vs_none": 0.0,
+   "best_higher": 0,
+   "best_lower": 0,
+   "lineups_changed": 0,
+   "top_late_share": 0.75,
+   "duplicates": 0
+  },
+  "fix": {
+   "runs": 9,
+   "best_lineup": 155.84,
+   "avg_lineup": 123.92,
+   "best_vs_none": 0.54,
+   "avg_vs_none": 1.33,
+   "best_higher": 1,
+   "best_lower": 0,
+   "lineups_changed": 3,
+   "top_late_share": 0.75,
+   "duplicates": 0
+  },
+  "one": {
+   "runs": 9,
+   "best_lineup": 152.44,
+   "avg_lineup": 124.32,
+   "best_vs_none": -2.86,
+   "avg_vs_none": 1.73,
+   "best_higher": 1,
+   "best_lower": 2,
+   "lineups_changed": 4.8,
+   "top_late_share": 0.81,
+   "duplicates": 0
+  },
+  "reopt": {
+   "runs": 9,
+   "best_lineup": 155.23,
+   "avg_lineup": 124.43,
+   "best_vs_none": -0.06,
+   "avg_vs_none": 1.83,
+   "best_higher": 1,
+   "best_lower": 1,
+   "lineups_changed": 4.7,
+   "top_late_share": 0.81,
+   "duplicates": 0
+  },
+  "chase": {
+   "runs": 9,
+   "best_lineup": 152.95,
+   "avg_lineup": 124.28,
+   "best_vs_none": -2.35,
+   "avg_vs_none": 1.69,
+   "best_higher": 1,
+   "best_lower": 2,
+   "lineups_changed": 5,
+   "top_late_share": 0.81,
+   "duplicates": 0
+  },
+  "ceiling": {
+   "runs": 9,
+   "best_lineup": 155.23,
+   "avg_lineup": 124.45,
+   "best_vs_none": -0.06,
+   "avg_vs_none": 1.86,
+   "best_higher": 1,
+   "best_lower": 1,
+   "lineups_changed": 4.9,
+   "top_late_share": 0.81,
+   "duplicates": 0
+  }
+ },
+ "sim": {
+  "none": {
+   "runs": 9,
+   "best_lineup": 171.55,
+   "avg_lineup": 134.52,
+   "reach_none_p90": 0.1,
+   "reach_none_p95": 0.05,
+   "reach_none_p99": 0.01
+  },
+  "fix": {
+   "runs": 9,
+   "best_lineup": 172.38,
+   "avg_lineup": 135.89,
+   "reach_none_p90": 0.107,
+   "reach_none_p95": 0.052,
+   "reach_none_p99": 0.012
+  },
+  "one": {
+   "runs": 9,
+   "best_lineup": 172.32,
+   "avg_lineup": 136.2,
+   "reach_none_p90": 0.104,
+   "reach_none_p95": 0.053,
+   "reach_none_p99": 0.011
+  },
+  "reopt": {
+   "runs": 9,
+   "best_lineup": 172.27,
+   "avg_lineup": 136.22,
+   "reach_none_p90": 0.102,
+   "reach_none_p95": 0.052,
+   "reach_none_p99": 0.012
+  },
+  "chase": {
+   "runs": 9,
+   "best_lineup": 172.29,
+   "avg_lineup": 136.24,
+   "reach_none_p90": 0.103,
+   "reach_none_p95": 0.051,
+   "reach_none_p99": 0.011
+  },
+  "ceiling": {
+   "runs": 9,
+   "best_lineup": 172.29,
+   "avg_lineup": 136.23,
+   "reach_none_p90": 0.103,
+   "reach_none_p95": 0.053,
+   "reach_none_p99": 0.012
+  }
+ },
+ "note": "Dec 7 2026, on top of Version 232. 3 DraftKings Classic slates whose games are all final (Week 12 Main 157066, Week 12 Sun-Mon 157068, Week 13 Main 157298); 20 lineups built 3 times each (seeds 11, 23, 37) the app's default way with the archived pregame projections; swap one minute before the first Sunday afternoon kickoff, early games locked with their real points. 'news' = late-game players projected 8+ with no stat line at all (did not play), marked out at the swap as inactives are known about 90 minutes before kickoff; a stand-in for real news. Arms: none = keep; fix = swap only players who are out (whole set); one = re-pick open spots one lineup at a time (the app's existing button, no set rules); reopt = whole set, best projection; chase = whole set, aim by points so far; ceiling = whole set, aim at ceiling. real = real DraftKings points; sim = 300 draws of each slate from the app's model, reach_none_pXX = share of draws where the set's best lineup reached the no-swap set's XXth percentile. Week 13 Sun-Mon 157399 and Thu-Mon 157397 were also run but left out: DAL @ SEA (Dec 7) had not been played, so its players had no points."
+}

@@ -1109,20 +1109,39 @@
     var need = open.filter(function (x) { return x.player.out || x.player.proj === null; });
     if (mode === "fix" && !need.length) return { available: true, reason: "No open spot has a player who is out.", changes: [], lineup: lu };
     var lockedSal = 0; cur.forEach(function (x) { if (x.locked) lockedSal += x.player.salary; });
-    var elig = poolObj.players.filter(function (p) { return p.proj !== null && !p.out && p.startMs && p.startMs > now && !cur.some(function (x) { return x.locked && x.player.id === p.id; }); });
-    elig.forEach(function (p, k) { p._v = k; }); var val = new Float64Array(elig.length); elig.forEach(function (p, k) { val[k] = lu.type === "ceiling" ? (p.ceil || p.proj) : lu.type === "aggressive" ? 0.6 * p.proj + 0.4 * (p.ceil || p.proj) : p.proj; });
+    // re-optimizing also starts from the lineup as it is (with only the needed fixes) and keeps whichever is better
+    var alt = null; if (mode !== "fix" && !opts._inner) { var fx = lateSwap(lu, poolObj, rl, Object.assign({}, opts, { mode: "fix", _inner: true })); if (fx.lineup) alt = fx.lineup; }
+    var elig = poolObj.players.filter(function (p) { return p.proj !== null && !p.out && p.startMs && p.startMs > now && !(opts.exclude && opts.exclude[p.id]) && !cur.some(function (x) { return x.locked && x.player.id === p.id; }); });
+    elig.forEach(function (p, k) { p._v = k; }); var val = new Float64Array(elig.length); elig.forEach(function (p, k) { val[k] = opts.valOf ? opts.valOf(p) : lu.type === "ceiling" ? (p.ceil || p.proj) : lu.type === "aggressive" ? 0.6 * p.proj + 0.4 * (p.ceil || p.proj) : p.proj; });
     // spots that stay: locked ones always; in "fix" mode also every healthy open one
     var keep = cur.filter(function (x) { return x.locked || (mode === "fix" && need.indexOf(x) < 0); }), sub = { slots: [], cap: rl.cap, maxPerTeam: rl.maxPerTeam, minGames: null, key: rl.key }, keepSal = 0, teamKeep = {};
     keep.forEach(function (x) { keepSal += x.player.salary; teamKeep[x.player.team] = (teamKeep[x.player.team] || 0) + 1; });
     cur.forEach(function (x, k) { if (keep.indexOf(x) < 0) sub.slots.push(rl.slots[k]); });
     sub.cap = rl.cap - keepSal; var keepIds = {}; keep.forEach(function (x) { keepIds[x.player.id] = 1; });
-    var res = solveOpen(elig.filter(function (p) { return !keepIds[p.id]; }), val, sub, teamKeep, rl);
+    var pick = elig.filter(function (p) { return !keepIds[p.id]; }), res = solveOpen(pick, val, sub, teamKeep, rl), inPick = {}; pick.forEach(function (p) { inPick[p.id] = 1; });
+    var tot = function (a) { return a.reduce(function (t, p) { return t + val[p._v]; }, 0); };
+    if (!res.error) res.players = climbOpen(res.players, pick, val, sub, teamKeep, rl);
+    if (alt) { var start = []; cur.forEach(function (x, k) { if (keep.indexOf(x) < 0) start.push(alt.slots[k].player); });
+      if (start.every(function (p) { return inPick[p.id]; })) { start = climbOpen(start, pick, val, sub, teamKeep, rl); if (res.error || tot(start) > tot(res.players) + 1e-9) res = { players: start }; } }
     if (res.error) return { available: true, reason: "No valid replacement: " + res.error, changes: [], impossible: true };
     var changes = [], out = cur.map(function (x) { return { slot: x.slot, player: x.player, captain: x.captain }; }), ri = 0;
-    cur.forEach(function (x, k) { if (keep.indexOf(x) >= 0) return; var np = res.players[ri++]; if (np.id !== x.player.id) changes.push({ slot: x.slot, out: x.player, in: np, why: x.player.out ? x.player.name + " is listed " + x.player.status : x.player.proj === null ? x.player.name + " has no projection" : "+" + fmt1(np.proj - (x.player.proj || 0)) + " projected points" }); out[k].player = np; });
+    cur.forEach(function (x, k) { if (keep.indexOf(x) >= 0) return; var np = res.players[ri++]; if (np.id !== x.player.id) changes.push({ slot: x.slot, out: x.player, in: np, why: x.player.out ? outWhy(x.player) : x.player.proj === null ? x.player.name + " has no projection" : opts.whyOf ? opts.whyOf(np, x.player) : "+" + fmt1(np.proj - (x.player.proj || 0)) + " projected points" }); out[k].player = np; });
     var nl = { slots: out, type: lu.type, capPtsMult: lu.capPtsMult, capSalMult: lu.capSalMult }; nl.salary = lineupSalary(nl); nl.key = lineupKey(nl); nl.proj = 0; nl.slots.forEach(function (x) { nl.proj += (x.player.proj || 0); });
     var probs = validateLineup(nl, rl); if (probs.length) return { available: true, reason: "No valid replacement: " + probs[0], changes: [], impossible: true };
     return { available: true, reason: changes.length ? null : "The open spots already hold the best available players.", changes: changes, lineup: nl, lockedCount: cur.length - open.length }; }
+  /* why a player counts as out, in the words the saved-lineup alerts use (added at the merge, Dec 7 2026: a player the
+     app leaves out by its own rules has no site status, and the line used to read "is listed" with nothing after it) */
+  function outWhy(p) { return p.outBy === "report" ? p.name + " is " + p.inj + " on this week's injury report" : p.outBy === "missed" && p.miss ? p.name + " has not played since Week " + p.miss.last + " and is not on this week's injury report" : p.status ? p.name + " is listed " + p.status : p.name + " is marked out"; }
+  /* then one player at a time: the best single change that fits the cap and the team limit, until none helps */
+  function climbOpen(cur, elig, val, sub, teamKeep, rl) { cur = cur.slice(); var m = cur.length, used = {}, cnt = Object.assign({}, teamKeep), sal = 0, it, i, j, q, best, bi, bq;
+    cur.forEach(function (p) { used[p.id] = 1; cnt[p.team] = (cnt[p.team] || 0) + 1; sal += p.salary; });
+    for (it = 0; it < 40; it++) { best = 1e-9; bi = -1; bq = null;
+      for (i = 0; i < m; i++) { var p = cur[i], sl = sub.slots[i];
+        for (j = 0; j < elig.length; j++) { q = elig[j]; if (used[q.id] || sl[1].indexOf(q.pos) < 0 || sal - p.salary + q.salary > sub.cap) continue;
+          if (rl.maxPerTeam && q.team !== p.team && (cnt[q.team] || 0) >= rl.maxPerTeam) continue;
+          if (val[q._v] - val[p._v] > best) { best = val[q._v] - val[p._v]; bi = i; bq = q; } } }
+      if (bi < 0) break; var o = cur[bi]; delete used[o.id]; cnt[o.team]--; sal += bq.salary - o.salary; cur[bi] = bq; used[bq.id] = 1; cnt[bq.team] = (cnt[bq.team] || 0) + 1; }
+    return cur; }
   /* fill specific open slots (each with its own eligible positions) under the remaining cap: slot-by-slot Lagrangian */
   function solveOpen(elig, val, sub, teamKeep, rl) { var m = sub.slots.length; if (!m) return { players: [] };
     var fill = function (lam) { var used = {}, cnt = Object.assign({}, teamKeep), out = [], order = sub.slots.map(function (s, i) { return i; }).sort(function (a, b) { return sub.slots[a][1].length - sub.slots[b][1].length; }), res = new Array(m);
@@ -1133,6 +1152,49 @@
     if (total(r0) > sub.cap) { while (hi < 4000 && (!(r0 = fill(hi)) || total(r0) > sub.cap)) hi *= 2; if (!r0 || total(r0) > sub.cap) return { error: "nothing fits the $" + Math.max(sub.cap, 0).toLocaleString() + " left under the cap" };
       for (it = 0; it < 22; it++) { var mid = (lo + hi) / 2, c = fill(mid); if (c && total(c) <= sub.cap) { hi = mid; r0 = c; } else lo = mid; } }
     return { players: r0 }; }
+
+  /* Late swap for a whole set of saved lineups at once (Dec 7 2026, on top of Version 232). Each lineup follows
+     lateSwap's rules: started games stay as they are, a replacement's game must not have started, and it must fit the
+     slot and the salary left. Three ways:
+       "fix": replace only players who are out or have no projection.
+       "reoptimize": the best open spots for the lineup's own style (as lateSwap does).
+       "chase": the open spots aim by how the lineup's started players are doing. A lineup behind its projection reaches
+         for more ceiling; one ahead plays closer to the projection. Points so far come from opts.scores ({id: points},
+         from graded results); a started player with no score yet counts as his projection. opts.aim (0 to 1) sets one
+         aim for every lineup instead: 0 is the projection, 1 the ceiling.
+     Across the set no two lineups end up the same, and a player swapped in counts for a little less in each later
+     lineup (opts.spread, default 0.3), so the set does not pile onto one late player. Players a lineup already has are
+     never marked down. Returns { lineups: [{ res, mix, net }], changed, swaps, mode }; net lists who leaves and who comes in. */
+  function chaseMix(lu, scores, now) { var have = 0, proj = 0, v = 0, known = 0, started = 0;
+    lu.slots.forEach(function (x) { var p = x.player; if (!(p.startMs && p.startMs <= now)) return; started++; var pr = p.proj || 0, sd = Math.max(1, ((p.ceil || pr) - pr) / 1.2816);
+      proj += pr; v += sd * sd; if (scores && scores[p.id] !== undefined && scores[p.id] !== null) { have += +scores[p.id]; known++; } else have += pr; });
+    if (!started) return { k: 0.5, z: 0, have: 0, proj: 0, known: 0, started: 0 };
+    var z = (have - proj) / Math.sqrt(v || 1); return { k: Math.max(0, Math.min(1, 0.5 - 0.25 * z)), z: z, have: have, proj: proj, known: known, started: started }; }
+  function lateSwapSet(lus, poolObj, rl, opts) { opts = opts || {}; var mode = opts.mode || "fix", n = lus.length, spread = opts.spread === undefined ? 0.3 : +opts.spread, now = opts.now || Date.now();
+    var added = {}, out = [], changed = 0, swaps = 0, finalKeys = lus.map(function (lu) { return lu.key || lineupKey(lu); });
+    var own = function (lu, p) { return lu.type === "ceiling" ? (p.ceil || p.proj) : lu.type === "aggressive" ? 0.6 * p.proj + 0.4 * (p.ceil || p.proj) : p.proj; };
+    lus.forEach(function (lu, i) { var mix = mode === "chase" ? (opts.aim !== undefined && opts.aim !== null ? { k: Math.max(0, Math.min(1, +opts.aim)), fixed: true } : chaseMix(lu, opts.scores, now)) : null, mine = {}; lu.slots.forEach(function (x) { if (x.player) mine[x.player.id] = 1; });
+      var o = { now: now, lateSwap: opts.lateSwap, mode: mode === "fix" ? "fix" : "reoptimize" };
+      o.valOf = function (p) { var v = mix ? p.proj + mix.k * ((p.ceil || p.proj) - p.proj) : own(lu, p), c = mine[p.id] ? 0 : added[p.id] || 0; return v * (1 - spread * Math.min(1, c / Math.max(1, n))); };
+      if (mix) o.whyOf = function (np, old) { return "ceiling " + fmt1(np.ceil) + " vs " + fmt1(old.ceil) + ", projected " + fmt1(np.proj) + " vs " + fmt1(old.proj); };
+      var taken = function (key) { return finalKeys.some(function (k, j) { return j !== i && k === key; }); };
+      var res = lateSwap(lu, poolObj, rl, o);
+      if (res.lineup && res.changes.length && taken(res.lineup.key)) { var alt = null;
+        res.changes.forEach(function (c) { if (alt) return; var ex = {}; ex[c.in.id] = 1; var r2 = lateSwap(lu, poolObj, rl, Object.assign({}, o, { exclude: ex })); if (r2.lineup && !taken(r2.lineup.key)) alt = r2; });
+        res = alt || { available: true, reason: "Every better swap would make this lineup the same as another one of yours, so it stays as it is.", changes: [], lineup: lu }; }
+      var net = null; if (res.lineup && res.changes.length) { net = netSwap(lu, res.lineup, res.changes);
+        if (!net.ins.length) { res = { available: true, reason: "The open spots already hold the best picks.", changes: [], lineup: lu }; net = null; } }
+      if (net) { changed++; swaps += net.ins.length; finalKeys[i] = res.lineup.key; net.ins.forEach(function (p) { added[p.id] = (added[p.id] || 0) + 1; }); }
+      out.push({ res: res, mix: mix, net: net }); });
+    return { lineups: out, changed: changed, swaps: swaps, mode: mode }; }
+  /* who actually leaves and who comes in (a re-solve can move a kept player to another slot, which is not a swap) */
+  function netSwap(a, b, changes) { var ia = {}, ib = {}; a.slots.forEach(function (x) { ia[x.player.id] = x.player; }); b.slots.forEach(function (x) { ib[x.player.id] = x.player; });
+    var outs = Object.keys(ia).filter(function (id) { return !ib[id]; }).map(function (id) { return ia[id]; }), ins = Object.keys(ib).filter(function (id) { return !ia[id]; }).map(function (id) { return ib[id]; });
+    var sum = function (l, k) { return l.reduce(function (t, p) { return t + (k === "ceil" ? (p.ceil || p.proj || 0) : (p.proj || 0)); }, 0); }, why = {};
+    (changes || []).forEach(function (c) { if (ia[c.out.id] && !ib[c.out.id] && /listed|injury report|marked out|no projection/.test(c.why)) why[c.out.id] = c.why; });
+    return { outs: outs, ins: ins, dProj: sum(ins) - sum(outs), dCeil: sum(ins, "ceil") - sum(outs, "ceil"), why: outs.map(function (p) { return why[p.id] || null; }).filter(Boolean) }; }
+  /* points so far for started players of saved lineups, from graded results (gradeLineup rows): final games only */
+  function scoresSoFar(grades) { var s = {}; (grades || []).forEach(function (g) { if (!g) return; g.rows.forEach(function (r) { if (r.id && (r.state === "final" || r.state === "nostat")) s[r.id] = r.state === "nostat" ? 0 : r.pts; }); }); return s; }
 
   /* Things worth a warning on a saved lineup: a player now out / doubtful / questionable, a status that changed since
      the lineup was built, a player who left the slate, or a salary that changed. */
@@ -1188,7 +1250,7 @@
   function gradeLineup(saved, results, site, capMult, opts) { opts = opts || {}; var ix = resultIndex(results), col = site === "fd" ? 5 : 4, savedMs = opts.savedAt ? Date.parse(opts.savedAt) : null,
       out = { rows: [], total: 0, counted: 0, pending: 0, unknown: 0, noStat: 0, late: 0, complete: false };
     (saved.slots || []).forEach(function (x) { var mult = x.captain ? (capMult || 1.5) : 1, g = resultGame(x, ix, savedMs), n = normName(x.name), r = null,
-        row = { slot: x.slot, name: x.name, pos: x.pos, team: x.team, captain: !!x.captain, mult: mult, proj: x.proj === null || x.proj === undefined ? null : mult * x.proj, pts: null, state: "unknown" };
+        row = { slot: x.slot, id: x.id, name: x.name, pos: x.pos, team: x.team, captain: !!x.captain, mult: mult, proj: x.proj === null || x.proj === undefined ? null : mult * x.proj, pts: null, state: "unknown" };
       if (g && !g.graded) row.state = "pending";
       else if (g) { r = ix.by[g.id + "|" + (x.pos === "DST" ? "DST" : n) + "|" + normTeam(x.team)] || (x.pos === "DST" ? null : ix.name[g.id + "|" + n]) || null;
         row.state = r ? "final" : "nostat"; row.pts = Math.round(mult * (r ? r[col] : 0) * 100) / 100; if (g.late) out.late++; }
@@ -1619,4 +1681,5 @@
     payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, MISSED: MISSED, autoSetups: autoSetups, autoBuild: autoBuild, buildForContests: buildForContests, MULTI: MULTI, contestRisk: contestRisk, gppTemplates: gppTemplates, chalkCaptains: chalkCaptains, GPP: GPP, gppBuild: gppBuild, shiftPick: shiftPick, checkList: checkList, matchContests: matchContests, STACK_REPLAY: STACK_REPLAY, BACK: BACK, DIVERSITY: DIVERSITY, scoreRuleOn: scoreRuleOn, scoreRuleFits: scoreRuleFits, STACK_MEASURED: STACK_MEASURED, topTotalGames: topTotalGames, OWN_LIMIT: OWN_LIMIT, leverageOf: leverageOf, ownLimitInfo: ownLimitInfo, lineupOwn: lineupOwn, swapPlayer: swapPlayer, swapOptions: swapOptions, SCRIPT_LIFT: SCRIPT_LIFT, SCRIPT_LINE: SCRIPT_LINE, SCRIPT_IDS: SCRIPT_IDS, scriptRoles: scriptRoles, scriptSide: scriptSide, scriptLabel: scriptLabel, scriptOdds: scriptOdds, applyScripts: applyScripts, scriptBuild: scriptBuild, topSlice: topSlice, INJ: INJ, WIND: WIND, LEARN: LEARN, archiveGames: archiveGames, archiveSlate: archiveSlate, archiveList: archiveList, learnWeeks: learnWeeks, realScore: realScore, realizedScript: realizedScript, bestShowdown: bestShowdown, replaySlate: replaySlate, weeklyCheck: weeklyCheck, learnVerdict: learnVerdict, learnSummary: learnSummary, winnerCompare: winnerCompare, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
     lateSwap: lateSwap, limitsFor: limitsFor, limitOf: limitOf, cptLimitOf: cptLimitOf, limitsText: limitsText, zeroLimits: zeroLimits, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, findPlayer: findPlayer, readLineups: readLineups, ownLineup: ownLineup, lineupNotes: lineupNotes, lineupWhy: lineupWhy, STYLES: STYLES, STYLE_IDS: STYLE_IDS, styleSpecs: styleSpecs, styleMix: styleMix, spreadLimit: spreadLimit, MAX_LINEUPS: MAX_LINEUPS, SPREAD_POOL: SPREAD_POOL, checkLineups: checkLineups, gradeLineup: gradeLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
   if (typeof module !== "undefined") module.exports = api; else root.DFS = api;
+  Object.assign(api, { lateSwapSet: lateSwapSet, chaseMix: chaseMix, scoresSoFar: scoresSoFar });   // late swap for a whole set (Dec 7 2026)
 })(this);

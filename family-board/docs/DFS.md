@@ -65,7 +65,7 @@ next steps: `docs/UX_AUDIT_DEC7.md`.
 | Fitting and testing the projection model | `research/dfs_model.py` → `research/dfs_model_results.json` |
 | Lineup engine (rules, file readers, optimizer, simulation, late swap, export) | `artifact/dfs.js` |
 | Screen | `ui/src/dfs.jsx`; layout pieces (folds, remembered settings, slate pick, Players to know, Build bar) in `ui/src/dfs_ux.jsx`; the four pages in `ui/src/main.jsx`; storage helpers in `ui/src/store.js` |
-| Tests | `tests/dfs.test.js` (67), `tests/line_moves.test.js` (3), `tests/limits.test.js` (6), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` (run on the four-page layout through `research/experiments/dfs_subpages.js`), `research/experiments/browser_ux_dec7_check.js` (layout) and `research/experiments/browser_merge_dec7_check.js` (the Dec 7 merge) |
+| Tests | `tests/dfs.test.js` (67), `tests/line_moves.test.js` (3), `tests/limits.test.js` (6), `tests/late_swap_set.test.js` (5), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` (run on the four-page layout through `research/experiments/dfs_subpages.js`), `research/experiments/browser_ux_dec7_check.js` (layout) and `research/experiments/browser_merge_dec7_check.js` (the Dec 7 merge) |
 | Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests), `data/dfs_results.json` (graded results, recent weeks) |
 | The weekly archive (the page never loads it) | `data/dfs_archive.json`: written by `archive()` and `grade()` in `refresh/dfs.py` |
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
@@ -579,3 +579,65 @@ The building session's notes are kept as written in `research/exposure/NOTES.md`
   - The box is hidden with one lineup, but limits set earlier in the visit still reach "Your contests tonight".
   - `zeroLimits` is unused.
 - **Not tested.** Limits against real contest results beyond the replay above; the page inside claude.ai.
+
+## Late swap for all your lineups (Dec 7 2026, queue entry 4 from the building session; merged, waiting for the owner)
+The building session's notes are kept as written in `research/late_swap/NOTES.md`. In short:
+- **What it does.** A "Late swap for all your lineups" box on DFS > My lineups (`ui/src/lateswap.jsx`), on Classic
+  slates only (a Showdown locks at kickoff). The lineups are the ones in the DraftKings entries file (My Contests,
+  Edit Entries, Download) or the ones saved in the app for the slate in view. Two ways to swap: "Only fix players who
+  are out" (the default) replaces players who are out or have no projection and leaves every other spot; "Best
+  projection for every open spot" re-picks every spot whose game has not started.
+- **The rules every swap keeps.** A player whose game has started stays. A player coming in has not started, fits the
+  spot, the salary left and the team limit. No two lineups end up the same. A player swapped into one lineup counts
+  for a little less in each later lineup (up to 30% less if every lineup took him), so the set does not pile onto one
+  late player.
+- **What comes out.** For each changed lineup: who goes out and why, who comes in, the change in projection and
+  ceiling. Then "Download the changed entries file" (every entry ID and every unchanged lineup kept; the owner uploads
+  it on DraftKings himself), "Download the N new lineups", and for saved lineups "Apply to the saved lineups" (the
+  same write the single-lineup button makes: the lineup and a "changed here" time, in the person's own lineups).
+  Nothing is sent to DraftKings, and checking swaps writes nothing.
+- **In the builder** (`artifact/dfs.js`): `lateSwapSet`, `netSwap`, `scoresSoFar`, `chaseMix`, `climbOpen`;
+  `lateSwap` takes `exclude`, `valOf`, `whyOf`; `gradeLineup` rows carry the player id. A third way, "chase" (aim open
+  spots by how the started players did), is in the builder and tested but not offered on the page: it did no better.
+- **`lateSwap` itself changed, so the two buttons on every saved lineup changed too.** After the first answer it now
+  tries one player at a time until no single change helps, and "Re-optimize open spots" also starts from the lineup as
+  it is and keeps the better of the two. See "Checked beyond the entry's tests" below for what that did.
+- **What was measured (building session; `research/late_swap/late_swap_replay.js`).** Three finished DraftKings
+  Classic slates (Week 12 Main and Sunday to Monday, Week 13 Main), 20 lineups built three times each from the app's
+  pregame projections, swapped one minute before the first Sunday afternoon kickoff, scored with real points. The
+  "news" is a stand-in: late-game players projected 8 or more who turned out to have no stat line were marked out.
+  Change against no swap, average lineup / best lineup: fix players who are out +1.33 / +0.54; re-pick for the whole
+  set +1.83 / -0.06; re-pick one lineup at a time +1.73 / -2.86; chase +1.69 / -2.35; aim at ceiling +1.86 / -0.06.
+  In 300 model-drawn versions of each slate: best lineup 171.55 with no swap, 172.38 with the fix, 172.27 with the
+  re-pick. The best lineup was higher with the fix in 1 of the 9 runs. Three slates is a small test, and the page's
+  own note says so. Two more Classic slates wait for DAL @ SEA to be final.
+- **Re-run at the merge.** The replay on `research/multi_contest/dfs_archive.json`, same seeds (11, 23, 37), with the
+  merged builder: all twelve summary rows (six ways, real points and model draws) exactly as in the entry's
+  results file.
+- **Changed at the merge.** A player the app leaves out by its own rules (on this week's injury report, or back from
+  missed games and not on the report) has no site status, and the reason read "Emanuel Wilson is listed" with nothing
+  after it. The reason now uses the words the saved-lineup alerts already use (`outWhy` in `artifact/dfs.js`): "has
+  not played since Week 7 and is not on this week's injury report". Wording only.
+- **Checked beyond the entry's tests.**
+  - `research/experiments/late_swap_engine_check.js`: on the three replay slates, 20 lineups each, the changed
+    `lateSwap` against the one live as Version 234, one lineup at a time. By the number each lineup aims at (its own
+    mix of projection and ceiling) the changed one was never lower: the same in 54 of 60 and higher in 6 for the fix,
+    the same in 28 of 60 and higher in 32 for the re-pick. The live app's "Re-optimize open spots" suggested a swap
+    that lowered a healthy lineup's own number in 20 of the 60; the changed one in none. For the whole set, both
+    ways: every lineup legal by the builder's own rules check, every started player kept, nobody in after his
+    kickoff, no two lineups the same, no out player left in an open spot.
+  - `research/experiments/browser_lateswap_check.js` (57): the box on the live Mon-Thu Classic slate of Dec 7 with
+    the entry's made-up entries file and projections, the page's clock set to 3 PM ET Monday and 8:30 PM ET Monday.
+    Every lineup in every downloaded file is checked against the real salary file by the script, not by the builder:
+    spots, salary, started players kept, nobody in after kickoff, no two the same, entry IDs and the empty entry
+    kept. Saved lineups: built before kickoff, swapped after, applied; one write, to the person's own lineups, with
+    nothing else in them changed. The two single-lineup buttons still answer. 390 and 1280 px, no page errors.
+- **Open points for the building session (not changed).**
+  - An out player whose game has started cannot be swapped, and the box says nothing about him.
+  - The box takes the late swap setting from the contest picked on the Build page, the single-lineup buttons from
+    each saved lineup's own contest.
+  - "Checked at" shows the device's clock time of the check, and the result stays on the page: a result read an hour
+    later may list a player whose game has since started. Checking again is one tap.
+  - `scoresSoFar` is computed on every check and only the unoffered chase way uses it.
+- **Not tested.** A real DraftKings entries file with a real late swap (the entries file here is made up on the real
+  salary file); an upload of the changed file to DraftKings; the page inside claude.ai.

@@ -1,3 +1,4 @@
+import { LateSwapAll } from "./lateswap.jsx";   // late swap for a whole set (Dec 7 2026)
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Autocomplete, Box, Button, ButtonBase, Card, CardContent, Checkbox, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, LinearProgress, MenuItem, Slider, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from "@mui/material";
 import DFS from "../../artifact/dfs.js";
@@ -256,6 +257,7 @@ export function DfsView({ page = "dfs" }) {
         </Sec>)}
 
       {page === "dfs" && U.result && rl && pool && <Results res={U.result} rl={U.result.rules} pool={pool} model={model} contest={contest} slate={slate} onSave={saveLineups} download={download} re={re} saved={new Set(myForContest.map((l) => l.saved.key))} fits={fits} pick={pickContest} />}
+      {page === "dfs-mine" && <LateSwapAll slate={slate} pool={pool} rl={rl} contest={contest} doc={doc} results={results} download={download} persist={persist} />}
       {page === "dfs-mine" && <Saved doc={doc} persist={persist} slate={slate} pool={pool} dk={dk} results={results} setSlate={setSlate} download={download} re={re} />}
       {page === "dfs-mine" && !doc.lineups.length && <Alert severity="info" sx={{ borderRadius: 2 }} data-testid="dfs-mine-empty">No saved lineups yet. Build some on the Build page and tap "Save in the app" to keep them here for news and late swaps.</Alert>}
       {page === "dfs-mine" && slate && contest && rl && pool && <CheckMine slate={slate} pool={pool} rl={rl} contest={contest} model={model} re={re} />}
