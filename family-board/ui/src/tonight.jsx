@@ -150,6 +150,7 @@ function NightPlan({ night, rows, rl, pool, model, slate, doc, persist, download
   return (<Box sx={{ display: "grid", gap: 1.25 }} data-testid="dfs-night-plan">
     {res.warnings.map((w, i) => <Alert key={i} severity="warning" sx={{ borderRadius: 2 }}>{w}</Alert>)}
     {single && single.warnings && single.warnings.map((w, i) => <Alert key={"s" + i} severity="warning" sx={{ borderRadius: 2 }}>{w}</Alert>)}
+    {single && single.limits && <Est data-testid="dfs-night-limits">Single-entry lineups, as one set: your player limits held ({single.limits.text}).</Est>}
     {groups.map((g) => { const risk = DFS.contestRisk({ ...fromDk(g.row.c), table: g.row.table });
       return <Box key={g.row.id} sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25, display: "grid", gap: 0.75 }} data-testid="dfs-night-card">
         <Stack direction="row" sx={{ gap: 1, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
@@ -164,7 +165,7 @@ function NightPlan({ night, rows, rl, pool, model, slate, doc, persist, download
               <Button size="small" variant="outlined" onClick={() => shift(it.j, "bold")} data-testid="dfs-night-bolder">Bolder</Button>
               <Button size="small" variant="outlined" onClick={() => shift(it.j, "safe")} data-testid="dfs-night-safer">Safer</Button></Stack>}
           </Box>; })}
-        {g.kind === "multi" && g.m.set && <Est data-testid="dfs-night-gpp-set">As a set: at least one of the {g.items.length} reached the top 1% in {(100 * g.m.set.anyTop).toFixed(1)}% of {g.m.sims.toLocaleString()} test runs. Most players any two share: {g.m.maxShared}. Nobody is in more than {g.m.maxExp}.{g.m.avoid.length ? ` Not captain: ${g.m.avoid.map((id) => (pool.players.find((p) => p.id === id) || {}).name).filter(Boolean).join(", ")}.` : ""}</Est>}
+        {g.kind === "multi" && g.m.set && <Est data-testid="dfs-night-gpp-set">As a set: at least one of the {g.items.length} reached the top 1% in {(100 * g.m.set.anyTop).toFixed(1)}% of {g.m.sims.toLocaleString()} test runs. Most players any two share: {g.m.maxShared}. Nobody is in more than {g.m.maxExp}.{g.m.limits ? ` Your player limits: ${g.m.limits.text}.` : ""}{g.m.avoid.length ? ` Not captain: ${g.m.avoid.map((id) => (pool.players.find((p) => p.id === id) || {}).name).filter(Boolean).join(", ")}.` : ""}</Est>}
       </Box>; })}
     <Est>Top-1% rates come from simulated slates against an assumed field, not real ownership, so they are rough guides, not odds. {pool.hasOwnership ? "" : "Duplicate risk can't be estimated without an ownership file."}</Est>
 

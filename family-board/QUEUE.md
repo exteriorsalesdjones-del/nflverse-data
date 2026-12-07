@@ -107,3 +107,63 @@ Version 233, published Dec 7 2026, about 1:58 PM ET, built from commit `25bf75c`
 - **Published:** Version 233 on Dec 7 2026, on the owner's "Push and publish". The live page is byte for byte the
   tested build; the 21 data files, the database's 11 rules and the page's permissions were not touched.
 - **Still open for the building session:** point 2 above (the adjustment on top of the props blend).
+
+### 3. `queue/exposure` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+
+- **Read from:** test copy version `1796669202-4fad`, folder `queue/exposure` (notes, a 333-line patch file, 5 files).
+  Checked again after the merge: in test copy version `1796671520-d885` the patch and the results file are byte
+  for byte the same.
+- **What it holds:** player limits for a set of lineups. A "Player limits" box in the Build lineups step: the most
+  lineups any one player is in (a share of the set), the most lineups with the same captain (Showdown), and limits
+  for one player (a share, left out, never captain, captain at most so many times). They are never loosened: when
+  nothing fits, the build makes fewer lineups and says why. Nothing is set by default.
+- **Built on:** live Version 232 (commit `0884b44`). The patch applied cleanly on top of entry 2; nothing to merge by
+  hand.
+- **Taken as written:** the patch to `artifact/dfs.js`, `ui/src/dfs.jsx` and `ui/src/tonight.jsx`,
+  `ui/src/limits.jsx`, `tests/limits.test.js`, `research/exposure/exposure_replay.js` and its results file, and the
+  notes (`research/exposure/NOTES.md`). No number, rule or default changed.
+- **Changed on the way:**
+  1. The note in the box said the test slates were from Weeks 12 to 14. The archive it was run on holds 24 finished
+     Showdowns: 11 from Week 12, 13 from Week 13, none later. The note on the page now says "Weeks 12 and 13". The
+     entry's notes and results file still say 12-14, as written.
+  2. A game-script build kept the limits but did not show the "Your player limits" line under the lineups. It does
+     now (`scriptBuild` returns the same text as the other builds).
+- **Left out:** the entry's headless browser check (`files/tests/browser_limits_check.js`). It is written for the
+  building session's sandbox paths and needs a mock file that was not in the entry. Replaced by
+  `research/experiments/browser_limits_check.js`.
+- **Added at the merge:** that browser check, `research/experiments/limits_paths_check.js`,
+  `research/experiments/limits_off_same_check.js`, and a section in `docs/DFS.md`.
+- **Tests on the merged build:** unit tests 6 new (`limits.test.js`) + 122 JavaScript, 48 refresh, 23 + 13 + 64
+  Python, grading; browser: the new limits check 35, the line-moves check 24, the Dec 7 merge check 38, 147 older
+  checks, layout 39 + 39, whole-app run 14, every main tab opens with no page errors.
+- **The entry's numbers, checked:** the past-slates replay re-run on the same archive gave all seven cases exactly
+  as in the entry's results file.
+- **Checked beyond the entry's tests:**
+  - Every build the page can start, on the two real slates of Dec 7, with limits that bite: 22 builds, every player
+    and captain counted, no limit exceeded.
+  - With no limit set, 19 builds compared lineup for lineup with the builder live as Version 233: identical.
+- **For the owner before publishing:**
+  1. By the building session's own replay, limits did not improve results. With 20 lineups on 24 past Showdowns,
+     the builder alone had a lineup at 85% or more of the best possible on 16 slates; with 60% and a captain at most
+     5 times, 13; with 40% and at most 3, 10. The box says this in its own note. It is a way to spread risk.
+  2. A share is counted again for each set it is applied to. 40% is 4 of 10 lineups, but 1 of 2 or 1 of 3: set for a
+     10-lineup build, it makes two single-entry lineups in "Your contests tonight" share no player. The plan says
+     which counts it used.
+- **Still open for the building session** (not changed): the last lineups stay on the page after a limit is changed,
+  until the next build; the box is hidden with one lineup while limits set earlier still reach tonight's plan;
+  `zeroLimits` is defined and tested but never called.
+- **Not tested in the real app:** the page inside claude.ai (the entry's notes say the same for its own check).
+- **Published:** not yet.
+
+### 4. `queue/late-swap` (notes: `NOTES.md`) — Queued
+
+- **Seen in:** test copy version `1796671520-d885`. Not read yet, not started.
+- **By the test copy's own list:** late swap for all lineups at once on classic slates (fix players who are out, or
+  re-pick open spots; a changed DraftKings entries file). Base: live Version 232. New files and a 71-line patch.
+
+### 5. `queue/results-tracker` (notes: `NOTES.md`) — Queued
+
+- **Seen in:** test copy version `1796671520-d885`. Not read yet, not started.
+- **By the test copy's own list:** every saved DFS lineup graded with real points, money from the DraftKings history
+  file or typed in, what is earning setting by setting, and a short tracker box on Pick Hub > Results. Base: live
+  Version 232 with the line-moves, exposure and late-swap entries applied first. New files and a 79-line patch.

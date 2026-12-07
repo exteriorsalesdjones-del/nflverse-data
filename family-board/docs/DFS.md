@@ -65,7 +65,7 @@ next steps: `docs/UX_AUDIT_DEC7.md`.
 | Fitting and testing the projection model | `research/dfs_model.py` → `research/dfs_model_results.json` |
 | Lineup engine (rules, file readers, optimizer, simulation, late swap, export) | `artifact/dfs.js` |
 | Screen | `ui/src/dfs.jsx`; layout pieces (folds, remembered settings, slate pick, Players to know, Build bar) in `ui/src/dfs_ux.jsx`; the four pages in `ui/src/main.jsx`; storage helpers in `ui/src/store.js` |
-| Tests | `tests/dfs.test.js` (67), `tests/line_moves.test.js` (3), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` (run on the four-page layout through `research/experiments/dfs_subpages.js`), `research/experiments/browser_ux_dec7_check.js` (layout) and `research/experiments/browser_merge_dec7_check.js` (the Dec 7 merge) |
+| Tests | `tests/dfs.test.js` (67), `tests/line_moves.test.js` (3), `tests/limits.test.js` (6), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` (run on the four-page layout through `research/experiments/dfs_subpages.js`), `research/experiments/browser_ux_dec7_check.js` (layout) and `research/experiments/browser_merge_dec7_check.js` (the Dec 7 merge) |
 | Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests), `data/dfs_results.json` (graded results, recent weeks) |
 | The weekly archive (the page never loads it) | `data/dfs_archive.json`: written by `archive()` and `grade()` in `refresh/dfs.py` |
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
@@ -527,3 +527,55 @@ The building session's notes are kept as written in `research/line_moves/NOTES.m
   typed total and spread with the entry's own numbers, the flag on the Players page, a build, widths 320 to 1440 px,
   control names and sizes, clearing, and the feed path on the real file shapes with one line changed on the way).
   The entry's own headless check was written for its sandbox's paths and is not in the repository.
+
+## Player limits for a set of lineups (Dec 7 2026, queue entry 3 from the building session; merged, not published)
+The building session's notes are kept as written in `research/exposure/NOTES.md`. In short:
+- **What it does.** A "Player limits" box in the Build lineups step (`ui/src/limits.jsx`), shown when building two or
+  more lineups or one lineup for each contest. Three kinds of limit: the most lineups any one player is in, as a
+  share of the set (10% to 90%); on a Showdown, the most lineups with the same captain; and limits for one player (a
+  share, left out, never captain, or captain at most so many times). Nothing is set by default.
+- **A share is counted against the set being built**, rounded down and never below 1: 40% is 4 of 10, 2 of 5, and
+  1 of 2 or 3. In "Your contests tonight" the same limits are applied again to each multi-entry contest's lineups and
+  to the single-entry lineups as one set, so 40% set for a 10-lineup build means no shared player between two
+  single-entry lineups. The plan says which counts it used.
+- **Never loosened.** The builder's own overlap and exposure limits loosen a step at a time when nothing fits; these
+  do not. When no lineup fits them the build makes fewer lineups (or none, for one lineup per contest) and says the
+  limits are why. A player locked into every lineup is not held to them, and a note says so.
+- **In the builder** (`artifact/dfs.js`): `limitsFor`, `limitOf`, `cptLimitOf`, `limitsText`; `settings.limits` is
+  honored by `generate` (so by the automatic, set-it-yourself and styles builds), `scriptBuild`,
+  `buildForContests` and `gppBuild`; the solver takes `noCpt`. `zeroLimits` is defined and tested but nothing calls it.
+- **Kept for the visit only**: while moving between pages, not across a reload. A player who is not on the slate in
+  view is not counted.
+- **What was measured (building session; `research/exposure/exposure_replay.js`).** 24 finished DraftKings Showdown
+  slates rebuilt from the app's pregame projections and scored with real points. Best lineup as a share of the best
+  possible / slates with a lineup at 85% or more / the app's simulated chance of any lineup in the top 1%:
+  10 lineups, builder only 82.2% / 10 / 26.3%; 60% and captain at most 3: 83.4% / 9 / 22.4%; 40% and at most 2:
+  81.6% / 8 / 16.1%; 30% and a different captain each: 80.5% / 8 / 12.9% (229 of 240 lineups made).
+  20 lineups, builder only 88.2% / 16 / 41.8%; 60% and at most 5: 87.0% / 13 / 36.6%; 40% and at most 3:
+  84.5% / 10 / 27.9%. Limits did not improve results on these slates: light ones cost little, tight ones cost more.
+  It is a way to spread risk, not an edge, and the box's own note says so.
+- **Re-run at the merge.** The replay on the same archive (`research/multi_contest/dfs_archive.json`) gave all seven
+  cases exactly as in the entry's results file. On the live app's archive (23 finished Showdowns) every measure came
+  out within 0.4 points and one slate.
+- **Changed at the merge.**
+  1. The box's note and the entry's files say the slates are from Weeks 12 to 14. The archive holds 11 from Week 12
+     and 13 from Week 13 and none later, so the note on the page now says "Weeks 12 and 13". The entry's own notes
+     and results file are kept as written.
+  2. A game-script build kept the limits but did not say so under the lineups. `scriptBuild` now returns the same
+     `limits` text as the other builds.
+- **Checked at the merge.**
+  - `research/experiments/limits_paths_check.js`: every build the page can start, on the two real slates of Dec 7,
+    with limits that bite; every player and captain counted. 22 builds, no limit exceeded. On DAL at SEA the builder
+    alone puts Sam Darnold in 8 of 10 lineups and one captain in 4; with 40% and captain at most 2 the most-used
+    player is in 4 and the most-used captain in 2.
+  - `research/experiments/limits_off_same_check.js`: with no limit set, the patched builder against the one live as
+    Version 233, 19 builds on the same slates: the same lineups in the same order with the same notes, every time.
+  - `research/experiments/browser_limits_check.js` (35): where the box is, the options, the heading in words, each
+    build's lineups read off the page and counted, fewer lineups with the reason, kept between pages, gone after a
+    reload, Classic without a captain limit, one lineup per contest, tonight's plan, 390 and 1280 px.
+- **Open points for the building session (not changed).**
+  - After a limit is changed the last lineups stay on the page until the next build (their own "Your player limits"
+    line still names the limits they were built with). Line moves and most switches clear them.
+  - The box is hidden with one lineup, but limits set earlier in the visit still reach "Your contests tonight".
+  - `zeroLimits` is unused.
+- **Not tested.** Limits against real contest results beyond the replay above; the page inside claude.ai.

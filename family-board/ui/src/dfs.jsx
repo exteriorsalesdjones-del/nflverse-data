@@ -6,6 +6,7 @@ import { Icon, P } from "./icons.jsx";
 import { Why, loadPrefs, savePrefs, pickSlate, Spotlight, BuildBar } from "./dfs_ux.jsx";
 import { LM, lineAdjFor, LineMoveLine } from "./linemoves.jsx";   // Dec 7: game line moves (new file)
 import { NightSection } from "./tonight.jsx";
+import { LimitsBox, limitsArg } from "./limits.jsx";
 
 /* DFS tab. Slates come from the sites' own files (DraftKings also from the hourly import); lineups are built in the
    browser by artifact/dfs.js and go back to the sites as files. The app never logs in to a DFS site, so "saved here"
@@ -141,7 +142,7 @@ export function DfsView({ page = "dfs" }) {
   // base settings for "Your contests tonight": the same locks, excludes and rules as a one-contest build
   const nightBase = () => { const locks = Object.keys(U.marks).filter((id) => U.marks[id] === "lock"), cpt = Object.keys(U.marks).find((id) => U.marks[id] === "cpt"), exclude = Object.fromEntries(Object.keys(U.marks).filter((id) => U.marks[id] === "x").map((id) => [id, 1]));
     if (Object.values(U.marks).some((m) => m === "pool")) pool.players.forEach((p) => { if (!U.marks[p.id]) exclude[p.id] = 1; });
-    const r = rulesFor(slate, null); return { rules: r, locks, cptLock: cpt, exclude, sims: 1500, useOwnership: pool.hasOwnership, single: r.single ? { oneRb: U.oneRb, noDstVsQb: U.noDstQb } : undefined }; };
+    const r = rulesFor(slate, null); return { rules: r, locks, cptLock: cpt, exclude, limits: limitsArg(pool), sims: 1500, useOwnership: pool.hasOwnership, single: r.single ? { oneRb: U.oneRb, noDstVsQb: U.noDstQb } : undefined }; };
   async function build() {
     setErr(null); setBusy([0, "Starting"]); await tick();
     try {
@@ -150,7 +151,7 @@ export function DfsView({ page = "dfs" }) {
       if (Object.values(U.marks).some((m) => m === "pool")) pool.players.forEach((p) => { if (!U.marks[p.id]) exclude[p.id] = 1; });
       const topG = !rl.single && U.top3 ? DFS.topTotalGames(pool, 3) : [];
       const stack = rl.single || U.stack === "none" ? null : { min: +U.stack[0], bringBack: U.stack.length > 1 };
-      const auto = U.mode === "auto", base = { rules: rl, contest, locks, cptLock: cpt, exclude, existing: myForContest.map((l) => l.saved.key), sims: 1500, useOwnership: pool.hasOwnership, stackGames: topG.length ? topG : undefined, ownLimit: !rl.single && U.ownLim && pool.hasOwnership ? true : undefined, ownField: U.ownField && pool.hasOwnership ? true : undefined, single: rl.single ? { oneRb: U.oneRb, noDstVsQb: U.noDstQb } : undefined };
+      const auto = U.mode === "auto", base = { rules: rl, contest, locks, cptLock: cpt, exclude, limits: limitsArg(pool), existing: myForContest.map((l) => l.saved.key), sims: 1500, useOwnership: pool.hasOwnership, stackGames: topG.length ? topG : undefined, ownLimit: !rl.single && U.ownLim && pool.hasOwnership ? true : undefined, ownField: U.ownField && pool.hasOwnership ? true : undefined, single: rl.single ? { oneRb: U.oneRb, noDstVsQb: U.noDstQb } : undefined };
       const sp = U.mode === "script" ? scriptPick(pool, proj) : null, sty = U.mode === "style" ? DFS.styleSpecs(U.styleSet === "mix" ? styleList() : U.style, U.n, U.styleAdj) : null;
       const res = U.mode === "multi" ? await DFS.buildForContests(pool, model, { ...base, contest: undefined, existing: [], keepApart: pool ? apartSaved.map((l) => DFS.unpack(l.saved, pool, rl)) : [] }, multiPicked.map((c) => ({ ...fromDk(c), id: "dk" + c.id })), (f, t) => setBusy([f, t]), tick)
         : sty ? await DFS.generate(pool, model, { ...base, specs: sty.specs, risk: sty.risk, valueEmphasis: 0.5 }, (f, t) => setBusy([f, t]), tick)
@@ -214,6 +215,7 @@ export function DfsView({ page = "dfs" }) {
               <MenuItem value="ceiling">Highest ceilings (all {U.n})</MenuItem>
               {Array.from({ length: U.n + 1 }, (_, a) => <MenuItem key={a} value={a}>{a} aggressive, {U.n - a} balanced</MenuItem>)}</TextField>}
           </Stack>
+          {(U.mode === "multi" || U.n > 1) && <LimitsBox pool={pool} rl={rl} n={U.mode === "multi" ? Math.max(2, multiPicked.length) : U.n} re={re} />}
           {U.mode === "multi" ? <MultiBox list={multiList} rl={rl} re={re} apart={apartSaved.length} /> : U.mode === "auto" ? <AutoNote contest={contest} n={U.n} rl={rl} /> : U.mode === "style" ? <StyleBox rl={rl} pool={pool} re={re} /> : U.mode === "script" ? <ScriptBox pool={pool} rl={rl} proj={proj} re={re} /> : <>
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
             <Box><Typography id="dfs-value-l" variant="body2">Value emphasis: {U.value < 0.34 ? "low" : U.value < 0.67 ? "medium" : "high"}</Typography>
@@ -914,6 +916,7 @@ export function Results({ res, rl, pool, model, contest, slate, onSave, download
         {L.some((l) => l.type === "ceiling") && <Typography variant="body2">Ceilings (85th-percentile total on simulated slates): {L.map((l, i) => `L${i + 1} ${f1(l.sim ? l.sim.p85 : null)}`).join(", ")}. For comparison, the highest-projection lineup's ceiling is {f1(res.reference.sim.p85)} (projection {f1(res.reference.proj)}).</Typography>}
         {A.proj != null && B.proj != null && <Typography variant="body2">Aggressive vs balanced (averages): projection {f1(A.proj)} vs {f1(B.proj)}; ceiling {f1(A.ceil)} vs {f1(B.ceil)}; beat the assumed cash line {pc(A.cash)} vs {pc(B.cash)}; reached the top slice {pc(A.top)} vs {pc(B.top)}.</Typography>}
         {res.set && L.length > 1 && <Typography variant="body2">As a set, on the simulated slates: at least one lineup beat the assumed cash line on {pc(res.set.anyCash)} of them, and at least one reached the top {pc(res.set.tail)} on {pc(res.set.anyTop)}. Unvalidated, like the single-lineup rates.</Typography>}
+        {res.limits && res.limits.text && <Typography variant="body2" data-testid="dfs-limits-used"><b>Your player limits:</b> {res.limits.text}.</Typography>}
         {res.diversity && !L.some((l) => l.edited) && L.length > 1 && res.diversity.corr !== null && <Typography variant="body2" data-testid="dfs-diversity">How alike the lineups are: any two share {f1(res.diversity.shared)} players on average and their simulated scores correlate {res.diversity.corr.toFixed(2)} ({res.diversity.rule === "corr" ? `rule: at most ${res.diversity.maxCorr}, in place of the two fixed limits` : `limits: two lineups share at most ${res.diversity.maxShared}, one player is in at most ${res.diversity.maxExposure}${res.around && res.around.length ? ", the players you put in every lineup aside" : ""}`}{res.diversity.loosened ? "; loosened for at least one lineup" : ""}).</Typography>}
         <Typography variant="body2" sx={{ mt: 0.5 }}><b>Player exposure:</b> {expo.filter((e) => e.count > 1).map((e) => `${e.name} ${e.count}/${L.length}`).join(", ") || "no player appears twice"}. {expo.filter((e) => e.count === 1).length} players appear once.</Typography>
         {res.script && <Typography variant="body2" data-testid="dfs-script-set"><b>Scripts:</b> {L.map((l, i) => `L${i + 1}: ${scriptText(l) || "no script"}`).join(" | ")}. A script lineup is the highest-projected lineup if that script happens; its floor, ceiling and finish rates above are measured with no script, like every other lineup.</Typography>}

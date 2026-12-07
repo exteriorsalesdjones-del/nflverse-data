@@ -1,0 +1,91 @@
+{
+ "date": "2026-12-07",
+ "archive": "24 DraftKings Showdown slates, 2026 Weeks 12-14",
+ "contest": {
+  "kind": "tournament",
+  "field": 20000,
+  "fee": 5,
+  "prizes": 85000,
+  "maxPerUser": 20
+ },
+ "results": {
+  "10 lineups, builder only": {
+   "slates": 24,
+   "bestPct": 82.2,
+   "avgPct": 66.8,
+   "slatesWithOne85": 10,
+   "mostUsedPlayerShare": 94.6,
+   "captains": 4.5,
+   "simAnyTop1": 26.3,
+   "lineupsMade": 240,
+   "lineupsAsked": 240
+  },
+  "10 lineups, 40% and same captain at most 2": {
+   "slates": 24,
+   "bestPct": 81.6,
+   "avgPct": 58.6,
+   "slatesWithOne85": 8,
+   "mostUsedPlayerShare": 40,
+   "captains": 7,
+   "simAnyTop1": 16.1,
+   "lineupsMade": 240,
+   "lineupsAsked": 240
+  },
+  "10 lineups, 30% and a different captain each": {
+   "slates": 24,
+   "bestPct": 80.5,
+   "avgPct": 50.8,
+   "slatesWithOne85": 8,
+   "mostUsedPlayerShare": 31.6,
+   "captains": 9.5,
+   "simAnyTop1": 12.9,
+   "lineupsMade": 229,
+   "lineupsAsked": 240
+  },
+  "20 lineups, builder only": {
+   "slates": 24,
+   "bestPct": 88.2,
+   "avgPct": 66.8,
+   "slatesWithOne85": 16,
+   "mostUsedPlayerShare": 88.3,
+   "captains": 6.2,
+   "simAnyTop1": 41.8,
+   "lineupsMade": 480,
+   "lineupsAsked": 480
+  },
+  "20 lineups, 40% and same captain at most 3": {
+   "slates": 24,
+   "bestPct": 84.5,
+   "avgPct": 58.6,
+   "slatesWithOne85": 10,
+   "mostUsedPlayerShare": 40,
+   "captains": 9.3,
+   "simAnyTop1": 27.9,
+   "lineupsMade": 480,
+   "lineupsAsked": 480
+  },
+  "10 lineups, 60% and same captain at most 3": {
+   "slates": 24,
+   "bestPct": 83.4,
+   "avgPct": 65.4,
+   "slatesWithOne85": 9,
+   "mostUsedPlayerShare": 60,
+   "captains": 5.3,
+   "simAnyTop1": 22.4,
+   "lineupsMade": 240,
+   "lineupsAsked": 240
+  },
+  "20 lineups, 60% and same captain at most 5": {
+   "slates": 24,
+   "bestPct": 87,
+   "avgPct": 65.4,
+   "slatesWithOne85": 13,
+   "mostUsedPlayerShare": 60,
+   "captains": 7.4,
+   "simAnyTop1": 36.6,
+   "lineupsMade": 480,
+   "lineupsAsked": 480
+  }
+ },
+ "note": "Each case rebuilt all 24 slates from the app's pregame projections; bestPct = best lineup's real DraftKings points as % of the best possible lineup; avgPct = average lineup; slatesWithOne85 = slates where a lineup reached 85% of best possible; simAnyTop1 = simulated chance at least one lineup reaches the top 1% (the app's own estimate)."
+}

@@ -405,7 +405,7 @@
     var cand = P.filter(function (x) { return !(st.exclude && st.exclude[x.id]) && val[x._v] !== undefined && !(rl.noDst && x.pos === "DST"); });
     var csal = function (p) { return p.cptSalary || Math.round(p.salary * sm); };
     var fill = function (lam) { var arr = cand.filter(function (q) { return !lk[q.id]; }).map(function (q) { return [val[q._v] - lam * q.salary / 1000, q]; }).sort(function (x, y) { return y[0] - x[0]; }), best = null, bestV = -Infinity,
-        caps = lockCpt ? [lockCpt] : cand.filter(function (q) { return !lk[q.id] || false; }), need = nFlex - locked.length, lockV = 0;
+        caps = lockCpt ? [lockCpt] : cand.filter(function (q) { return !lk[q.id] && !(st.noCpt && st.noCpt[q.id]); }), need = nFlex - locked.length, lockV = 0;
       locked.forEach(function (p) { lockV += val[p._v] - lam * p.salary / 1000; });
       caps.forEach(function (c) { if (!capOk(c)) return; var v = pm * val[c._v] - lam * csal(c) / 1000 + lockV, fl = [], k = 0, rb = null, noD = sg.noDstVsQb && c.pos === "QB" ? c.team : null, q;
         if (sg.oneRb) { rb = {}; if (c.pos === "RB") rb[c.team] = 1; locked.forEach(function (x) { if (x.pos === "RB") rb[x.team] = 1; }); }
@@ -621,6 +621,31 @@
       if (Date.now() - lastTick > 40) { await tick(); lastTick = Date.now(); } }
     return field; }
 
+  /* Player limits (Dec 7 2026, Derek's "exposure controls for multi-entry"). settings.limits = { pct: share 0-1 of the
+     lineups any one player may be in, cpt: most lineups with the same captain (Showdown), players: { id: { pct, cpt } } }.
+     A share becomes a count of lineups, rounded down (40% of 5 = 2), never below 1; a player's own share of 0 leaves him
+     out and a captain limit of 0 means never captain. Unlike the automatic limits these are never loosened: when no
+     lineup fits them the builder makes fewer lineups and says so. Players you lock are not held to them. */
+  function limitsFor(lim, n) { var out = { max: Infinity, cpt: Infinity, by: {}, any: false, n: n }; if (!lim) return out;
+    var cnt = function (pct) { return pct === null || pct === undefined || !isFinite(+pct) ? Infinity : +pct <= 0 ? 0 : Math.max(1, Math.floor(+pct * n + 1e-9)); };
+    out.max = cnt(lim.pct); if (out.max === 0) out.max = Infinity; out.cpt = lim.cpt === null || lim.cpt === undefined || !isFinite(+lim.cpt) || +lim.cpt < 1 ? Infinity : Math.floor(+lim.cpt);
+    Object.keys(lim.players || {}).forEach(function (id) { var x = lim.players[id] || {}, m = cnt(x.pct), c = x.cpt === null || x.cpt === undefined || !isFinite(+x.cpt) ? Infinity : Math.max(0, Math.floor(+x.cpt));
+      if (m < Infinity || c < Infinity) out.by[id] = { max: m, cpt: c }; });
+    out.any = out.max < Infinity || out.cpt < Infinity || Object.keys(out.by).length > 0; return out; }
+  // only "leave him out" (share 0) and "never captain" (0), for building candidates that are picked from later
+  function zeroLimits(lim) { if (!lim || !lim.players) return undefined; var pl = {}, any = false; Object.keys(lim.players).forEach(function (id) { var x = lim.players[id] || {};
+      if (+x.pct === 0 && x.pct !== null && x.pct !== undefined && x.pct !== "") { pl[id] = { pct: 0 }; any = true; } else if (+x.cpt === 0 && x.cpt !== null && x.cpt !== undefined && x.cpt !== "") { pl[id] = { cpt: 0 }; any = true; } });
+    return any ? { players: pl } : undefined; }
+  function limitOf(L, id) { var b = L.by[id]; return Math.min(L.max, b ? b.max : Infinity); }
+  function cptLimitOf(L, id) { var b = L.by[id]; return Math.min(L.cpt, b ? b.cpt : Infinity); }
+  function limitsText(L, names) { if (!L || !L.any) return ""; var parts = [];
+    if (L.max < Infinity) parts.push("any one player in at most " + L.max + " of " + L.n);
+    if (L.cpt < Infinity) parts.push("the same captain in at most " + L.cpt);
+    Object.keys(L.by).forEach(function (id) { var b = L.by[id], nm = (names && names[id]) || id;
+      if (b.max === 0) parts.push(nm + " left out"); else if (b.max < Infinity) parts.push(nm + " in at most " + b.max);
+      if (b.cpt === 0 && b.max !== 0) parts.push(nm + " never captain"); else if (b.cpt < Infinity && b.max !== 0) parts.push(nm + " captain at most " + b.cpt); });
+    return parts.join(", "); }
+
   async function generate(poolObj, model, settings, progress, tick) { var rl = settings.rules, warn = [], t0 = Date.now(); progress = progress || function () {}; tick = tick || function () { return Promise.resolve(); };
     var byId = {}; poolObj.players.forEach(function (p) { byId[p.id] = p; });
     var locks = (settings.locks || []).map(function (id) { return byId[id]; }).filter(Boolean), cptLock = settings.cptLock ? byId[settings.cptLock] : null, exclude = Object.assign({}, settings.exclude || {});
@@ -638,7 +663,9 @@
     var sgl = rl.single ? { oneRb: !(settings.single && settings.single.oneRb === false), noDstVsQb: !!(settings.single && settings.single.noDstVsQb) } : null;
     if (sgl && sgl.oneRb) { var rbT = {}; locks.concat(cptLock && locks.indexOf(cptLock) < 0 ? [cptLock] : []).forEach(function (p) { if (p.pos === "RB") rbT[p.team] = (rbT[p.team] || 0) + 1; });
       Object.keys(rbT).forEach(function (t) { if (rbT[t] > 1) warn.push("You locked " + rbT[t] + " running backs from " + t + ", so the one-back-per-team rule is not applied to them."); }); }
-    var st = { locked: locks.filter(function (p) { return p !== cptLock; }), lockedCpt: cptLock, exclude: exclude, sg: sgl }, n = P.length, mean = new Float64Array(n), val = new Float64Array(n), r = rng((settings.seed || 7) + 99), cands = {}, order = [], i, s;
+    var noCpt = {}, LIM0 = limitsFor(settings.limits, 1); Object.keys(LIM0.by).forEach(function (id) { var b = LIM0.by[id], lk0 = locks.some(function (p) { return p.id === id; }) || (cptLock && cptLock.id === id);
+      if (b.max === 0 && !lk0) exclude[id] = 1; if (rl.single && b.cpt === 0 && !(cptLock && cptLock.id === id)) noCpt[id] = 1; });
+    var st = { locked: locks.filter(function (p) { return p !== cptLock; }), lockedCpt: cptLock, exclude: exclude, sg: sgl, noCpt: noCpt }, n = P.length, mean = new Float64Array(n), val = new Float64Array(n), r = rng((settings.seed || 7) + 99), cands = {}, order = [], i, s;
     // Build styles (Safe / Upside / All in, see styleSpecs): one spec per lineup, each with its own goal and switches.
     var specs = settings.specs && settings.specs.length ? settings.specs : null, planIn = specs ? specs.map(function (x) { return x.type; }) : (settings.plan || ["aggressive"]);
     var csRule = specs && !rl.single && specs.some(function (x) { return x.cstack; }) ? { min: 2, bringBack: false, games: null } : null;
@@ -673,17 +700,17 @@
         var bb = rule.bringBack ? P.filter(function (x) { return x.team === q.opp && (x.pos === "WR" || x.pos === "TE" || x.pos === "RB") && ok3(x); }).sort(function (a, b) { return net(b) - net(a); })[0] : null; if (rule.bringBack && !bb) return;
         var v = net(q) + m.reduce(function (t, x) { return t + net(x); }, 0) + (bb ? net(bb) : 0); if (v > bv) { bv = v; best = [q].concat(m, bb ? [bb] : []); } });
       if (!best) return null; var seen = {}; st.locked.forEach(function (x) { seen[x.id] = 1; }); return st.locked.concat(best.filter(function (x) { return !seen[x.id]; })); };
-    var solveStacked = function (ex, rule) { rule = rule || stackRule; if (rule) { var lk = stackLocks(ex, rule); if (lk) { var rs = solve(P, val, rl, { locked: lk, lockedCpt: st.lockedCpt, exclude: ex || exclude }); if (!rs.error) return rs; } } return solve(P, val, rl, ex ? { locked: st.locked, lockedCpt: st.lockedCpt, exclude: ex, sg: sgl } : st); };
+    var solveStacked = function (ex, rule) { rule = rule || stackRule; if (rule) { var lk = stackLocks(ex, rule); if (lk) { var rs = solve(P, val, rl, { locked: lk, lockedCpt: st.lockedCpt, exclude: ex || exclude, noCpt: noCpt }); if (!rs.error) return rs; } } return solve(P, val, rl, ex ? { locked: st.locked, lockedCpt: st.lockedCpt, exclude: ex, sg: sgl, noCpt: noCpt } : st); };
     var wantCeil = planIn.indexOf("ceiling") >= 0, cl = function (p) { return p.ceil === null || p.ceil === undefined ? p.proj : p.ceil; };
     if (wantCeil) { for (i = 0; i < n; i++) val[i] = cl(P[i]); add(solve(P, val, rl, st), "sim"); }
     // Showdown styles. Captain options by ceiling (kickers and defenses are never forced in as captain); a captain
     // receiver or tight end with his own team's quarterback (the best-projected one not left out) in the flex.
-    var capOrder = function (ex) { return P.filter(function (p) { return !exclude[p.id] && !(ex && ex[p.id]) && p.pos !== "K" && p.pos !== "DST"; }).sort(function (a, b) { return cl(b) - cl(a); }); };
+    var capOrder = function (ex) { return P.filter(function (p) { return !exclude[p.id] && !(ex && ex[p.id]) && !noCpt[p.id] && p.pos !== "K" && p.pos !== "DST"; }).sort(function (a, b) { return cl(b) - cl(a); }); };
     var qbOf = function (team, ex) { return P.filter(function (q) { return q.pos === "QB" && q.team === team && !exclude[q.id] && !(ex && ex[q.id]); }).sort(function (a, b) { return b.proj - a.proj; })[0] || null; };
     var csPairs = function (ex) { var out = []; capOrder(ex).forEach(function (c) { if (c.pos !== "WR" && c.pos !== "TE") return; var q = qbOf(c.team, ex); if (q) out.push([c, q]); }); return out; };
     var csOk = function (l) { var c = l.slots[0].player; return (c.pos === "WR" || c.pos === "TE") && l.slots.slice(1).some(function (x) { return x.player.pos === "QB" && x.player.team === c.team; }); };
     var solveCpt = function (c, extra, ex) { var lk = st.locked.filter(function (x) { return x !== c; }); (extra || []).forEach(function (x) { if (lk.indexOf(x) < 0 && x !== c) lk.push(x); });
-      return solve(P, val, rl, { locked: lk, lockedCpt: c, exclude: ex || exclude, sg: sgl }); };
+      return solve(P, val, rl, { locked: lk, lockedCpt: c, exclude: ex || exclude, sg: sgl, noCpt: noCpt }); };
     if (specs && rl.single && !st.lockedCpt) { for (i = 0; i < n; i++) val[i] = wantCeil ? cl(P[i]) : mean[i];
       if (specs.some(function (x) { return x.spread; })) capOrder(null).slice(0, 12).forEach(function (c) { add(solveCpt(c, null, null), "cpt"); });
       if (specs.some(function (x) { return x.cstack; })) csPairs(null).slice(0, 10).forEach(function (pr) { add(solveCpt(pr[0], [pr[1]], null), "cstack"); }); }
@@ -693,7 +720,7 @@
       else if (wantCeil && tries % 5 === 2) for (i = 0; i < n; i++) val[i] = cl(P[i]) * (0.8 + 0.4 * r());
       else if (wantCeil && tries % 5 === 0) for (i = 0; i < n; i++) val[i] = 0.5 * cl(P[i]) + 0.5 * simG.sims[i * nG + s];
       var exO = ownLim && !fieldLike && tries % 2 === 1 ? ownEx(null) : null;
-      add(fieldLike || tries % 3 === 1 ? solve(P, val, rl, exO ? { locked: st.locked, lockedCpt: st.lockedCpt, exclude: exO, sg: sgl } : st) : solveStacked(exO, csRule && tries % 3 === 2 ? csRule : null), fieldLike ? "proj" : "sim"); tries++;
+      add(fieldLike || tries % 3 === 1 ? solve(P, val, rl, exO ? { locked: st.locked, lockedCpt: st.lockedCpt, exclude: exO, sg: sgl, noCpt: noCpt } : st) : solveStacked(exO, csRule && tries % 3 === 2 ? csRule : null), fieldLike ? "proj" : "sim"); tries++;
       if (Date.now() - lastTick > 40) { progress(0.1 + 0.6 * Math.min(1, order.length / want), "Building candidate lineups (" + order.length + ")"); await tick(); lastTick = Date.now(); } }
     // ---- score every candidate on slates it was not built from
     progress(0.72, "Simulating " + (nS + nR) + " more slates"); await tick();
@@ -710,8 +737,11 @@
     // ---- choose the set jointly: best lineup for its job that still differs enough from the ones already chosen
     var plan = planIn, nL = plan.length, corrAuto = scoreRuleOn(rl, plan, settings.contest, settings), maxCorr = corrAuto ? DIVERSITY.corr : settings.maxCorr || null,
       maxShared = settings.maxShared || (corrAuto ? rl.slots.length - 1 : rl.single ? 4 : 6), maxExp = settings.maxExposure || (corrAuto ? nL : Math.max(1, Math.ceil(nL * (rl.single ? 1 : 0.8)))), chosen = [], expo = {}, stackUse = {}, existing = {};
+    var nameOf = {}; P.forEach(function (p) { nameOf[p.id] = p.name; });
+    var LIM = limitsFor(settings.limits, nL), capOf = function (id) { return limitOf(LIM, id); }, cptOf = function (id) { return cptLimitOf(LIM, id); }, limStop = false;
     (settings.existing || []).forEach(function (k) { existing[k] = 1; });
     var lockIds = {}; locks.forEach(function (p) { lockIds[p.id] = 1; }); if (cptLock) lockIds[cptLock.id] = 1;
+    if (LIM.any) Object.keys(lockIds).forEach(function (id) { if (capOf(id) < nL || (cptLock && cptLock.id === id && cptOf(id) < nL)) warn.push((byId[id] ? byId[id].name : id) + " is locked into every lineup, so your limit for him does not apply."); });
     var nLock = Object.keys(lockIds).length; if (maxShared < nLock) { warn.push("You locked " + nLock + " players, so lineups must share at least that many; the overlap limit was raised to " + Math.min(rl.slots.length - 1, nLock + 2) + "."); maxShared = Math.min(rl.slots.length - 1, nLock + 2); }
     var norm = function (key) { var lo = Infinity, hi = -Infinity; order.forEach(function (l) { lo = Math.min(lo, l.sim[key]); hi = Math.max(hi, l.sim[key]); }); return function (l) { return hi > lo ? (l.sim[key] - lo) / (hi - lo) : 0; }; };
     var tLo = Infinity, tHi = -Infinity; order.forEach(function (l) { tLo = Math.min(tLo, l.sim.top1); tHi = Math.max(tHi, l.sim.top1); });
@@ -739,7 +769,7 @@
     // and exposure limits against what is already chosen (players at their exposure limit are left out, and a random
     // part of each chosen lineup is left out). The limits are then met by strong lineups, not by whatever is left over.
     var grow = function (type, spec) { var ex0 = Object.assign({}, exclude), made = [], t2 = 0, wantN = settings.extra === undefined ? 36 : settings.extra, pDrop = Math.min(0.9, 1 - maxShared / rl.slots.length + 0.12);
-      Object.keys(expo).forEach(function (id) { if (expo[id] >= maxExp && !lockIds[id]) ex0[id] = 1; });
+      Object.keys(expo).forEach(function (id) { if ((expo[id] >= maxExp || expo[id] >= capOf(id)) && !lockIds[id]) ex0[id] = 1; });
       while (made.length < wantN && t2++ < wantN * 3) { var ex = Object.assign({}, ex0), sG = Math.floor(r() * nG), q3;
         chosen.forEach(function (c) { c.slots.forEach(function (x) { if (!lockIds[x.player.id] && r() < pDrop) ex[x.player.id] = 1; }); });
         if (ownLim && t2 % 3 !== 0) ex = ownEx(ex);
@@ -750,7 +780,7 @@
         // Showdown: build FOR a captain no chosen lineup has (spread) and/or a receiver captain with his quarterback (stack)
         if (spec && rl.single && (spec.spread || spec.cstack) && !st.lockedCpt) { var opts2 = (spec.cstack ? csPairs(ex) : capOrder(ex).map(function (c) { return [c, null]; })).filter(function (pr) { return !(spec.spread && (stackUse["C" + pr[0].id] || 0) >= spreadLim); }).slice(0, 8);
           if (opts2.length) { var pr2 = opts2[t2 % opts2.length]; r2 = solveCpt(pr2[0], pr2[1] ? [pr2[1]] : null, ex); } }
-        if (!r2) r2 = type === "balanced" && !(spec && spec.cstack && csRule) ? solve(P, val, rl, { locked: st.locked, lockedCpt: st.lockedCpt, exclude: ex, sg: sgl }) : solveStacked(ex, spec && spec.cstack ? csRule : null); if (r2.error) continue; var l2 = mkLineup(r2, rl); if (validateLineup(l2, rl).length || cands[l2.key]) continue; l2.tag = "sim"; cands[l2.key] = l2; made.push(l2); }
+        if (!r2) r2 = type === "balanced" && !(spec && spec.cstack && csRule) ? solve(P, val, rl, { locked: st.locked, lockedCpt: st.lockedCpt, exclude: ex, sg: sgl, noCpt: noCpt }) : solveStacked(ex, spec && spec.cstack ? csRule : null); if (r2.error) continue; var l2 = mkLineup(r2, rl); if (validateLineup(l2, rl).length || cands[l2.key]) continue; l2.tag = "sim"; cands[l2.key] = l2; made.push(l2); }
       if (!made.length) return; var e2 = evaluate(made, field, simS, paid, tail, fcS);
       made.forEach(function (l, j) { l._k = order.length; order.push(l); evS.metrics.push(e2.metrics[j]); evS.hits.push(e2.hits[j]); evS.cashes.push(e2.cashes[j]); l.sim = e2.metrics[j]; l.floor = l.sim.p15; l.ceil = l.sim.p85; l.stack = stackOf(l); }); renorm(); };
     // how alike two lineups are, as the correlation of their scores over the choosing slates (centred once per lineup, kept only while picking)
@@ -766,7 +796,8 @@
           if (ok && ownLim && relax < 2 && !ownOk(l)) ok = false;
           if (ok && spec && spec.spread && rl.single && relax < 2 && !cptLock && (l.slots[0].player.pos === "K" || l.slots[0].player.pos === "DST")) ok = false;   // spread captains: skill players, not a kicker or defense
           for (j = 0; j < chosen.length && ok; j++) if (shared(l, chosen[j]) > maxShared + relax) ok = false;
-          if (ok) l.slots.forEach(function (x) { if (!lockIds[x.player.id] && (expo[x.player.id] || 0) >= maxExp + relax) ok = false; });
+          if (ok) l.slots.forEach(function (x) { if (!lockIds[x.player.id] && ((expo[x.player.id] || 0) >= maxExp + relax || (expo[x.player.id] || 0) >= capOf(x.player.id))) ok = false; });
+          if (ok && rl.single && !cptLock && (stackUse["C" + l.slots[0].player.id] || 0) >= cptOf(l.slots[0].player.id)) ok = false;
           if (ok && !rl.single && l.stack.qb && (stackUse[l.stack.qb.id] || 0) >= lim + relax && !lockIds[l.stack.qb.id]) ok = false;
           if (ok && rl.single && (stackUse["C" + l.slots[0].player.id] || 0) >= lim + relax && !(cptLock)) ok = false;
           if (ok && maxCorr) for (j = 0; j < chosen.length && ok; j++) if (corrOf(l, chosen[j]) > maxCorr + DIVERSITY.step * relax) ok = false;
@@ -775,15 +806,16 @@
           if (sc2 > bestS) { bestS = sc2; pick = l; } });
         if (pick) break;
         relax++; }   // only when nothing at all fits the limits are they loosened, one step at a time
-      if (!pick) { warn.push("Only " + chosen.length + " different lineup" + (chosen.length === 1 ? "" : "s") + " could be built from this slate with these locks and exclusions."); break; }
+      if (!pick) { limStop = LIM.any; warn.push("Only " + chosen.length + " different lineup" + (chosen.length === 1 ? "" : "s") + " could be built from this slate with these locks and exclusions" + (LIM.any ? " and your player limits (" + limitsText(LIM, nameOf) + ")" : "") + "."); break; }
       if (relax > 0) loosened = true;
       pick.picked = true; pick.type = type; if (spec) { pick.spec = spec; pick.style = spec.style;
         if (spec.cstack && !(rl.single ? csOk(pick) : pick.stack.pass.length >= 2)) warn.push("Lineup " + (turn[k] + 1) + " (" + spec.label + "): no lineup with " + (rl.single ? "a receiver or tight end captain and his own quarterback" : "a quarterback and 2 of his pass catchers") + " fit your locks and other limits, so it was built without that stack.");
         if (spec.spread && !(rl.single ? cptLock : pick.stack.qb && lockIds[pick.stack.qb.id]) && (rl.single ? (stackUse["C" + pick.slots[0].player.id] || 0) : pick.stack.qb ? (stackUse[pick.stack.qb.id] || 0) : 0) >= spreadLim) warn.push("Lineup " + (turn[k] + 1) + " (" + spec.label + ") " + (spreadLim === 1 ? "repeats " : "uses ") + (rl.single ? "the captain " + pick.slots[0].player.name : "the quarterback " + pick.stack.qb.name) + (spreadLim === 1 ? ": no lineup with a new one fit your locks and other limits." : " in more than " + spreadLim + " lineups: no lineup with another one fit your locks and other limits.")); }
       if (ownLim) { pick.ownInfo = lineupOwn(pick, ownLim); if (!ownOk(pick)) warn.push("Lineup " + (turn[k] + 1) + ": no lineup inside the ownership limit fit your locks and other limits, so it was built without it."); }
       chosen.push(pick); slotOf.push(turn[k]); var hk = evS.hits[pick._k]; for (var q2 = 0; q2 < nS; q2++) if (hk[q2]) covered[q2] = 1; nCov++; pick.slots.forEach(function (x) { expo[x.player.id] = (expo[x.player.id] || 0) + 1; });
-      if (pick.stack.qb) stackUse[pick.stack.qb.id] = (stackUse[pick.stack.qb.id] || 0) + 1; if (rl.single) stackUse["C" + pick.slots[0].player.id] = (stackUse["C" + pick.slots[0].player.id] || 0) + 1; }
+      if (pick.stack.qb) stackUse[pick.stack.qb.id] = (stackUse[pick.stack.qb.id] || 0) + 1; if (rl.single) { var cId = pick.slots[0].player.id; stackUse["C" + cId] = (stackUse["C" + cId] || 0) + 1; if (stackUse["C" + cId] >= cptOf(cId) && !cptLock) noCpt[cId] = 1; } }
     var pc0 = 0, ps0 = 0, np0 = 0; for (var a1 = 0; a1 < chosen.length; a1++) for (var b1 = a1 + 1; b1 < chosen.length; b1++) { pc0 += corrOf(chosen[a1], chosen[b1]); ps0 += shared(chosen[a1], chosen[b1]); np0++; }
+    var limits = LIM.any ? { text: limitsText(LIM, nameOf), max: LIM.max < Infinity ? LIM.max : null, cpt: LIM.cpt < Infinity ? LIM.cpt : null, players: Object.keys(LIM.by).length, short: limStop } : null;
     var diversity = { rule: maxCorr ? "corr" : "limits", auto: corrAuto, maxCorr: maxCorr, maxShared: maxShared, maxExposure: maxExp, corr: np0 ? Math.round(1000 * pc0 / np0) / 1000 : null, shared: np0 ? Math.round(100 * ps0 / np0) / 100 : null, loosened: loosened };
     order.forEach(function (l) { delete l.picked; delete l._sv; });
     if (loosened) warn.push("The overlap or exposure limits were loosened for at least one lineup: with this slate" + (nLock ? " and your locks" : "") + " no lineup fits them as set.");
@@ -798,7 +830,7 @@
     for (s = 0; s < nR; s++) { var t1 = 0, c1 = 0; for (i = 0; i < chosen.length; i++) { if (rp.hits[i][s]) t1 = 1; if (rp.cashes[i][s]) c1 = 1; } anyTop += t1; anyCash += c1; }
     var reference = Object.assign({}, order[0], { sim: rp.metrics[chosen.length] }); reference.ceil = reference.sim.p85; reference.floor = reference.sim.p15;
     progress(1, "Done");
-    return { lineups: chosen, warnings: warn, candidates: order.length, sims: nG + nS + nR, reportSims: nR, ms: Date.now() - t0, diversity: diversity, set: { anyTop: anyTop / nR, anyCash: anyCash / nR, tail: tail, paid: paid },
+    return { lineups: chosen, warnings: warn, candidates: order.length, sims: nG + nS + nR, reportSims: nR, ms: Date.now() - t0, diversity: diversity, limits: limits, set: { anyTop: anyTop / nR, anyCash: anyCash / nR, tail: tail, paid: paid },
       fieldNote: "Finish rates, floors and ceilings are measured on " + nR + " simulated slates that were NOT used to build or choose the lineups, against an assumed field of " + field.length + " other lineups " + (ownFit ? "built to match your file's ownership (each player's share of the field is off from the file by " + Math.round(100 * ownFit.avgMiss * 10) / 10 + " points on average). That field is still an assumption" : "built from the same projections with their own opinions and short lists. That field is an assumption" + (useOwn ? " (your ownership file steers lineups away from popular players but does not build the field)" : " (no ownership data)")) + ", so treat them as a way to rank lineups, not as real odds.",
       reference: reference, fieldLineups: settings.debugField ? field : undefined, single: sgl, ownLimit: ownLim, ownField: ownFit, leverage: leverage,
       // kept for ranking contests (contestFit): each chosen lineup's score on the report slates and the field's sorted scores
@@ -895,8 +927,9 @@
     if (k > MULTI.max) return { error: "Pick " + MULTI.max + " contests at most." };
     var apart = (base.keepApart || []).filter(function (l) { return l && l.slots; }), nC = Math.min(MAX_LINEUPS, k * MULTI.cand + 2 * apart.length), types = ["aggressive", "ceiling", "balanced"], specs = [];
     for (i = 0; i < nC; i++) specs.push({ type: types[i % 3], spread: true, label: "", style: null });
-    var res = await generate(poolObj, model, Object.assign({}, base, { contest: list[k - 1], specs: specs, plan: undefined, risk: 0.7, valueEmphasis: 0.5, maxShared: rl.single ? 4 : 6, debugField: true }), function (f, t) { progress(0.85 * f, t); }, tick);
-    if (res.error) return res;
+    var LIMk = limitsFor(base.limits, k), lockK = {}; (base.locks || []).forEach(function (id) { lockK[id] = 1; }); if (base.cptLock) lockK[base.cptLock] = 1;
+    var res = await generate(poolObj, model, Object.assign({}, base, { limits: base.limits, contest: list[k - 1], specs: specs, plan: undefined, risk: 0.7, valueEmphasis: 0.5, maxShared: rl.single ? 4 : 6, debugField: true }), function (f, t) { progress(0.85 * f, t); }, tick);
+    if (res.error) return res; if (LIMk.any && res.warnings) res.warnings = res.warnings.filter(function (w) { return w.indexOf("different lineup") < 0; });
     var cands = res.lineups, field = res.fieldLineups || []; if (field.length < 20) field = field.concat(cands);
     // keepApart: lineups he already has on this slate. A new lineup may not use one of their captains (or quarterbacks) and shares at most the
     // same number of players with each as the new lineups share with each other; the limit loosens one player at a time if too few are left.
@@ -920,14 +953,18 @@
     var walk = function (j, used, v) { if (j === k) { if (v > bestV) { bestV = v; best = used.slice(); } return; }
       for (var a = 0; a < cands.length; a++) { if (used.indexOf(a) >= 0) continue; var ok = true;
         for (var b = 0; b < used.length && ok; b++) { var A = cands[a], B = cands[used[b]]; if (shared(A, B) > lim + relax) ok = false; else if (relax < 2 && lead(A) && lead(A) === lead(B)) ok = false; }
+        if (ok && LIMk.any) cands[a].slots.forEach(function (x, si) { var id = x.player.id; if (lockK[id] || !ok) return; var cN = 1, cC = rl.single && si === 0 ? 1 : 0;
+          used.forEach(function (u) { cands[u].slots.forEach(function (y, sj) { if (y.player.id === id) { cN++; if (rl.single && sj === 0 && si === 0) cC++; } }); });
+          if (cN > limitOf(LIMk, id) || (rl.single && si === 0 && cC > cptLimitOf(LIMk, id))) ok = false; });
         if (!ok) continue; used.push(a); walk(j + 1, used, v + back[a][j]); used.pop(); } };
     while (!best && relax <= rl.slots.length) { walk(0, [], 0); if (!best) relax++; }
-    if (!best) return { error: "Could not build different lineups for these contests from this slate." };
+    if (!best) return { error: "Could not build different lineups for these contests from this slate" + (LIMk.any ? " within your player limits." : ".") };
     var warn = (res.warnings || []).slice(); if (relax) warn.push("No set of lineups kept to " + lim + " shared players with a different " + (rl.single ? "captain" : "quarterback") + " in each; the limit was loosened.");
     var chosen = best.map(function (a, j) { var l = Object.assign({}, cands[a]); var ty = l.type || (l.spec && l.spec.type); delete l.spec; delete l.style; l.type = ty;
       l.forContest = { name: list[j].name || "", field: +list[j].field || null, fee: +list[j].fee || 0, back: back[a][j], top1: top[a][j], siteId: list[j].siteId || null, id: list[j].id || null }; return l; });
     var sh = 0, np = 0; for (i = 0; i < chosen.length; i++) for (j = i + 1; j < chosen.length; j++) { sh += shared(chosen[i], chosen[j]); np++; }
-    var out = Object.assign({}, res, { lineups: chosen, warnings: warn, report: null, set: null, diversity: null, multi: { avgShared: np ? Math.round(100 * sh / np) / 100 : null, contests: list.map(function (c) { return { name: c.name, field: +c.field || null, fee: +c.fee || 0 }; }), shared: lim + relax, apart: apart.length, apartDrop: apartDrop, candidates: cands.length, judgeSims: nJ, ms: Date.now() - t0 } });
+    var namesK = {}; poolObj.players.forEach(function (p) { namesK[p.id] = p.name; });
+    var out = Object.assign({}, res, { lineups: chosen, warnings: warn, report: null, set: null, diversity: null, limits: LIMk.any ? { text: limitsText(LIMk, namesK) } : null, multi: { avgShared: np ? Math.round(100 * sh / np) / 100 : null, contests: list.map(function (c) { return { name: c.name, field: +c.field || null, fee: +c.fee || 0 }; }), shared: lim + relax, apart: apart.length, apartDrop: apartDrop, candidates: cands.length, judgeSims: nJ, ms: Date.now() - t0 } });
     // kept for Bolder / Safer (shiftPick): every candidate, its payback and top-1% rate in each contest, its 15th and 85th percentile
     var q = function (v, f) { var arr = Array.prototype.slice.call(v).sort(function (x, y) { return x - y; }); return arr[Math.min(arr.length - 1, Math.floor(f * arr.length))]; };
     Object.defineProperty(out.multi, "alt", { enumerable: false, value: { cands: cands, back: back, top: top, idx: best.slice(), lim: lim + relax, p15: cands.map(function (l, i) { return q(cache.vecs[i], 0.15); }), p85: cands.map(function (l, i) { return q(cache.vecs[i], 0.85); }) } });
@@ -1004,17 +1041,21 @@
     var order = [], odds = spread && opts.odds ? opts.odds[spread] || null : null;
     if (spread) { order = SCRIPT_IDS.slice(); if (odds) order.sort(function (a, b) { return (odds[b] || 0) - (odds[a] || 0); }); order = order.slice(0, Math.max(0, n - 1));
       var used = {}; (base.existing || []).forEach(function (k) { used[k] = 1; }); lineups.forEach(function (l) { used[l.key] = 1; });
+      // your player limits across the set (never loosened): players at their limit are left out, captains at theirs are not captain again
+      var LIMs = limitsFor(base.limits, n), inN = {}, cpN = {}, tally = function (l) { l.slots.forEach(function (x, si) { inN[x.player.id] = (inN[x.player.id] || 0) + 1; if (rl.single && si === 0) cpN[x.player.id] = (cpN[x.player.id] || 0) + 1; }); };
+      lineups.forEach(tally);
       for (i = 0; i < order.length; i++) { var map = Object.assign({}, fixed); map[spread] = order[i]; progress(0.6 + 0.3 * i / order.length, "Building for: " + scriptLabel(order[i], spread, many));
         var pk = applyScripts(poolObj, model, map), Pk = pk.players.filter(function (p) { return p.proj !== null && p.curve && (!p.out || keep[p.id]); }), by = {}, ex = Object.assign({}, base.exclude || {}), val = new Float64Array(Pk.length);
         Pk.forEach(function (p, j) { p._v = j; val[j] = p.proj; by[p.id] = p; }); pk.players.forEach(function (p) { if (p.out && !keep[p.id]) ex[p.id] = 1; });
-        var stK = { locked: (base.locks || []).filter(function (id) { return id !== base.cptLock; }).map(function (id) { return by[id]; }).filter(Boolean), lockedCpt: base.cptLock ? by[base.cptLock] || null : null, exclude: ex, sg: single };
+        var noC = {}; if (LIMs.any) Pk.forEach(function (p) { if (lockIds[p.id]) return; if ((inN[p.id] || 0) >= limitOf(LIMs, p.id)) ex[p.id] = 1; if (rl.single && (cpN[p.id] || 0) >= cptLimitOf(LIMs, p.id)) noC[p.id] = 1; });
+        var stK = { locked: (base.locks || []).filter(function (id) { return id !== base.cptLock; }).map(function (id) { return by[id]; }).filter(Boolean), lockedCpt: base.cptLock ? by[base.cptLock] || null : null, exclude: ex, sg: single, noCpt: noC };
         var first = solve(Pk, val, rl, stK), pick = null;
         if (!first.error) { var l1 = mkLineup(first, rl); if (!validateLineup(l1, rl).length && !used[l1.key]) pick = l1;
           // already in the set: the best lineup for this script that differs by at least one player
-          else (first.cpt ? [first.cpt] : []).concat(first.players).forEach(function (p) { if (lockIds[p.id]) return; var e2 = Object.assign({}, ex); e2[p.id] = 1; var r2 = solve(Pk, val, rl, { locked: stK.locked, lockedCpt: stK.lockedCpt, exclude: e2, sg: single }); if (r2.error) return;
+          else (first.cpt ? [first.cpt] : []).concat(first.players).forEach(function (p) { if (lockIds[p.id]) return; var e2 = Object.assign({}, ex); e2[p.id] = 1; var r2 = solve(Pk, val, rl, { locked: stK.locked, lockedCpt: stK.lockedCpt, exclude: e2, sg: single, noCpt: noC }); if (r2.error) return;
             var l2 = mkLineup(r2, rl); if (!validateLineup(l2, rl).length && !used[l2.key] && (!pick || l2.proj > pick.proj)) pick = l2; }); }
-        if (!pick) { warn.push("No different lineup could be built for " + scriptLabel(order[i], spread, many) + "."); continue; }
-        used[pick.key] = 1; cands++; pick.type = "script"; lineups.push(rebase(pick, tagOf(map, spread))); await tick(); } }
+        if (!pick) { warn.push("No different lineup could be built for " + scriptLabel(order[i], spread, many) + (LIMs.any ? " within your player limits" : "") + "."); continue; }
+        used[pick.key] = 1; tally(pick); cands++; pick.type = "script"; lineups.push(rebase(pick, tagOf(map, spread))); await tick(); } }
     if (!lineups.length) return { error: "No lineup could be built.", warnings: warn };
     // ---- report: fresh slates from the unadjusted projections, one assumed field, for every lineup in the set
     progress(0.92, "Measuring the set"); await tick();
@@ -1024,7 +1065,9 @@
     for (s = 0; s < nR; s++) { var t1 = 0, c1 = 0; for (i = 0; i < lineups.length; i++) { if (rp.hits[i][s]) t1 = 1; if (rp.cashes[i][s]) c1 = 1; } anyTop += t1; anyCash += c1; }
     var reference = Object.assign({}, res0.reference, { sim: rp.metrics[lineups.length] }); reference.ceil = reference.sim.p85; reference.floor = reference.sim.p15;
     progress(1, "Done");
-    return { lineups: lineups, warnings: warn, candidates: cands, sims: simCount + nR, reportSims: nR, ms: Date.now() - t0, set: { anyTop: anyTop / nR, anyCash: anyCash / nR, tail: tail, paid: paid }, single: single,
+    // added at the merge (Dec 7 2026): the results line for your player limits, as every other build returns it
+    var LIMr = limitsFor(base.limits, n), namesR = {}; poolObj.players.forEach(function (p) { namesR[p.id] = p.name; });
+    return { lineups: lineups, warnings: warn, candidates: cands, sims: simCount + nR, reportSims: nR, ms: Date.now() - t0, limits: LIMr.any ? { text: limitsText(LIMr, namesR) } : null, set: { anyTop: anyTop / nR, anyCash: anyCash / nR, tail: tail, paid: paid }, single: single,
       fieldNote: "Finish rates, floors and ceilings are measured on " + nR + " simulated slates drawn from the ordinary projections (no script), against an assumed field of " + field.length + " other lineups built from those projections. A script lineup therefore shows how it does when nobody knows the script; \"if it happens\" is its projection with the script's lifts applied. The field is an assumption" + (base.useOwnership && poolObj.hasOwnership ? " (your ownership file steers the no-script build but does not build the field)" : " (no ownership data)") + ", so treat the rates as a way to rank lineups, not as real odds.",
       reference: reference, report: { vecs: (rpc.vecs || []).slice(0, lineups.length), fsort: rpc.fsort, field: field.length, sims: nR },
       script: { spread: spread, fixed: tagOf(fixed), order: order, odds: odds } }; }
@@ -1493,6 +1536,10 @@
     var want = opts.scripts && opts.scripts.length ? T.filter(function (x) { return opts.scripts.indexOf(x.id) >= 0; }) : T; if (!want.length) return { error: "Pick at least one game script." };
     var n = Math.max(1, Math.min(+opts.n || GPP.n, MAX_LINEUPS, +contest.maxPerUser || MAX_LINEUPS)), avoid = {}, leave = Math.max(0, +opts.leave || 0), lim = opts.maxShared || GPP.shared;
     var maxExp = opts.maxExp || Math.max(2, Math.ceil(GPP.expShare * n)); (opts.avoid || []).forEach(function (id) { avoid[id] = 1; });
+    var LIMg = limitsFor(opts.limits || base.limits, n), capG = function (id) { return limitOf(LIMg, id); }, baseX = Object.assign({}, base.exclude || {});
+    Object.keys(LIMg.by).forEach(function (id) { if (LIMg.by[id].cpt === 0 || LIMg.by[id].max === 0) avoid[id] = 1; if (LIMg.by[id].max === 0) baseX[id] = 1; });
+    var limIn = LIMg.max < n ? { pct: LIMg.max / n } : undefined, keepN = LIMg.any ? 2 * GPP.keep : GPP.keep;
+    base = Object.assign({}, base, { limits: limIn, exclude: baseX });
     var rlB = Object.assign({}, rl, { cap: rl.cap - leave }), byId = {}; poolObj.players.forEach(function (p) { byId[p.id] = p; });
     var slots = []; for (var i = 0; i < n; i++) slots.push(want[i % want.length]);
     var per = {}, done = 0, steps = want.reduce(function (s, x) { return s + Math.min(x.cpt.filter(function (id) { return !avoid[id]; }).length, Math.ceil(n / want.length) + 2); }, 0) || 1;
@@ -1505,7 +1552,7 @@
           r.lineups.forEach(function (l) { if (l.slots[0].player.id !== cp || seen[l.key]) return; var pl = l.slots.map(function (x) { return x.player.id; });
             if (tp.need.length && !tp.need.some(function (id) { return pl.indexOf(id) >= 0; })) return; seen[l.key] = 1;
             C.push({ l: l, ids: pl, cpt: cp, sp: l.proj, tp: tp }); }); } }
-      per[tp.id] = C.sort(function (a, b) { return b.sp - a.sp; }).slice(0, GPP.keep);
+      per[tp.id] = C.sort(function (a, b) { return b.sp - a.sp; }).slice(0, keepN);
       if (!per[tp.id].length) warn.push("No lineup fit " + tp.label + (tp.needLabel ? " with " + tp.needLabel : "") + "."); }
     progress(0.87, "Picking lineups that differ"); await tick();
     // beam search over the slots: distinct captains, at most lim shared players, nobody in more than maxExp lineups, best scripted projections
@@ -1513,23 +1560,23 @@
     var search = function (lim, maxExp) { var beam = [{ pick: [], v: 0, exp: {} }];
     for (var s = 0; s < slots.length; s++) { var opt = per[slots[s].id] || [], next = [];
       beam.forEach(function (b) { var any = false; opt.forEach(function (o) { if (b.pick.some(function (q) { return q.cpt === o.cpt || q.l.key === o.l.key || shared(q.ids, o.ids) > lim; })) return;
-          if (o.ids.some(function (id) { return (b.exp[id] || 0) >= maxExp; })) return; var e = Object.assign({}, b.exp); o.ids.forEach(function (id) { e[id] = (e[id] || 0) + 1; }); any = true;
+          if (o.ids.some(function (id) { return (b.exp[id] || 0) >= maxExp || (b.exp[id] || 0) >= capG(id); })) return; var e = Object.assign({}, b.exp); o.ids.forEach(function (id) { e[id] = (e[id] || 0) + 1; }); any = true;
           next.push({ pick: b.pick.concat([o]), v: b.v + o.sp, exp: e }); });
         if (!any) next.push({ pick: b.pick, v: b.v - 1000, exp: b.exp, miss: (b.miss || 0) + 1 }); });
       beam = next.sort(function (a, b) { return b.v - a.v; }).slice(0, GPP.beam); }
       return beam[0]; };
     // too few: loosen the shared-player limit (and the most lineups one player is in) by one before settling for fewer
     var best = search(lim, maxExp), loose = false; if (best && best.pick.length < n) { var b2 = search(lim + 1, maxExp + 1); if (b2 && b2.pick.length > best.pick.length) { best = b2; loose = true; } }
-    if (!best || !best.pick.length) return { error: "No set of different lineups could be built for these scripts.", warnings: warn };
+    if (!best || !best.pick.length) return { error: "No set of different lineups could be built for these scripts" + (LIMg.any ? " within your player limits." : "."), warnings: warn };
     if (loose) warn.push("To get " + best.pick.length + " different lineups, up to " + (lim + 1) + " shared players were allowed.");
-    if (best.pick.length < n) warn.push("Only " + best.pick.length + " of " + n + " lineups could be built with different captains and at most " + (loose ? lim + 1 : lim) + " shared players.");
+    if (best.pick.length < n) warn.push("Only " + best.pick.length + " of " + n + " lineups could be built with different captains and at most " + (loose ? lim + 1 : lim) + " shared players" + (LIMg.any ? " within your player limits" : "") + ".");
     var L = best.pick.map(function (o) { var l = ownLineup(o.l.slots.slice(1).map(function (x) { return byId[x.player.id]; }), byId[o.cpt], rl); l.type = "script"; l.script = [{ game: o.tp.game, id: o.tp.script, label: o.tp.label }]; l.scriptId = o.tp.id; l.scriptProj = o.sp; l.leftOver = rl.cap - l.salary; return l; })
       .filter(function (l) { var v = validateLineup(l, rl); if (v.length) warn.push("A lineup was dropped: " + v[0]); return !v.length; });
     progress(0.9, "Testing the set on simulated slates"); await tick();
     var chk = await checkLineups(poolObj, model, L, { rules: rl, contest: contest, sims: opts.judgeSims || GPP.judge, seed: 31, useOwnership: poolObj.hasOwnership }, function () {}, tick);
     if (chk.error) return chk;
     progress(1, "Done");
-    return { lineups: L, set: chk.set, warnings: warn, avoid: Object.keys(avoid), leave: leave, maxShared: chk.maxShared, maxExp: maxExp, exposure: chk.exposure, templates: want.map(function (x) { return { id: x.id, label: x.label }; }), sims: chk.sims, ms: Date.now() - t0 }; }
+    return { lineups: L, set: chk.set, warnings: warn, avoid: Object.keys(avoid), leave: leave, maxShared: chk.maxShared, maxExp: maxExp, limits: LIMg.any ? { text: limitsText(LIMg, Object.keys(byId).reduce(function (o, id) { o[id] = byId[id].name; return o; }, {})) } : null, exposure: chk.exposure, templates: want.map(function (x) { return { id: x.id, label: x.label }; }), sims: chk.sims, ms: Date.now() - t0 }; }
 
   /* Bolder or safer for one contest's lineup in a buildForContests result: the candidate with the next higher ceiling
      (bolder) or floor (safer) that still keeps a different captain and the shared limit with the other contests' lineups. */
@@ -1570,6 +1617,6 @@
   var api = { RULES: RULES, SCORING: SCORING, PROBS: PROBS, rules: rules, normName: normName, normTeam: normTeam, points: points, pOver: pOver, PROPS: PROPS, HIDDEN: HIDDEN, hiddenValue: hiddenValue, hiddenTier: hiddenTier, propsIndex: propsIndex, propBlend: propBlend, meanFromLine: meanFromLine, devigOver: devigOver, outcomeCurve: outcomeCurve, atProb: atProb, pctiles: pctiles, PCT_CHECK: PCT_CHECK, parseCsv: parseCsv, parseGame: parseGame,
     readSalaryFile: readSalaryFile, readEntriesFile: readEntriesFile, readProjectionFile: readProjectionFile, cellId: cellId, buildPool: buildPool, simulate: simulate, solve: solve, toSlots: toSlots, validateLineup: validateLineup,
     payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, MISSED: MISSED, autoSetups: autoSetups, autoBuild: autoBuild, buildForContests: buildForContests, MULTI: MULTI, contestRisk: contestRisk, gppTemplates: gppTemplates, chalkCaptains: chalkCaptains, GPP: GPP, gppBuild: gppBuild, shiftPick: shiftPick, checkList: checkList, matchContests: matchContests, STACK_REPLAY: STACK_REPLAY, BACK: BACK, DIVERSITY: DIVERSITY, scoreRuleOn: scoreRuleOn, scoreRuleFits: scoreRuleFits, STACK_MEASURED: STACK_MEASURED, topTotalGames: topTotalGames, OWN_LIMIT: OWN_LIMIT, leverageOf: leverageOf, ownLimitInfo: ownLimitInfo, lineupOwn: lineupOwn, swapPlayer: swapPlayer, swapOptions: swapOptions, SCRIPT_LIFT: SCRIPT_LIFT, SCRIPT_LINE: SCRIPT_LINE, SCRIPT_IDS: SCRIPT_IDS, scriptRoles: scriptRoles, scriptSide: scriptSide, scriptLabel: scriptLabel, scriptOdds: scriptOdds, applyScripts: applyScripts, scriptBuild: scriptBuild, topSlice: topSlice, INJ: INJ, WIND: WIND, LEARN: LEARN, archiveGames: archiveGames, archiveSlate: archiveSlate, archiveList: archiveList, learnWeeks: learnWeeks, realScore: realScore, realizedScript: realizedScript, bestShowdown: bestShowdown, replaySlate: replaySlate, weeklyCheck: weeklyCheck, learnVerdict: learnVerdict, learnSummary: learnSummary, winnerCompare: winnerCompare, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
-    lateSwap: lateSwap, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, findPlayer: findPlayer, readLineups: readLineups, ownLineup: ownLineup, lineupNotes: lineupNotes, lineupWhy: lineupWhy, STYLES: STYLES, STYLE_IDS: STYLE_IDS, styleSpecs: styleSpecs, styleMix: styleMix, spreadLimit: spreadLimit, MAX_LINEUPS: MAX_LINEUPS, SPREAD_POOL: SPREAD_POOL, checkLineups: checkLineups, gradeLineup: gradeLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
+    lateSwap: lateSwap, limitsFor: limitsFor, limitOf: limitOf, cptLimitOf: cptLimitOf, limitsText: limitsText, zeroLimits: zeroLimits, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, findPlayer: findPlayer, readLineups: readLineups, ownLineup: ownLineup, lineupNotes: lineupNotes, lineupWhy: lineupWhy, STYLES: STYLES, STYLE_IDS: STYLE_IDS, styleSpecs: styleSpecs, styleMix: styleMix, spreadLimit: spreadLimit, MAX_LINEUPS: MAX_LINEUPS, SPREAD_POOL: SPREAD_POOL, checkLineups: checkLineups, gradeLineup: gradeLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
   if (typeof module !== "undefined") module.exports = api; else root.DFS = api;
 })(this);

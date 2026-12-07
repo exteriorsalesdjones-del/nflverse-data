@@ -107,3 +107,12 @@ Queue entry 2, game line moves (Dec 7):
 - `line_moves_props_overlap.js`: how far the line adjustment and the prop-line blend overlap for one slate and one
   typed line (`DATA`, `SLATE`, `TOTAL`, `SPREAD`). Arithmetic only; it does not say which number is closer to
   real results.
+
+Queue entry 3, player limits (Dec 7):
+- `browser_limits_check.js`: the box in the four-page layout, on the live data of Dec 7: where
+  the box is, what it offers, and every built lineup read off the page and counted against the limits. Needs `ROOT`
+  and `DIR` like the merge check.
+- `limits_paths_check.js`: every build the page can start, with limits that bite, on the real slates in `DATA`;
+  counts every player and captain. It checks that the limits hold, not whether they help.
+- `limits_off_same_check.js`: with no limit set, the builder before the entry against the builder after it, every
+  build path, lineup for lineup (arguments: the earlier source folder, this folder, the data folder).
