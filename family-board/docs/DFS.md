@@ -48,7 +48,7 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
 | Fitting and testing the projection model | `research/dfs_model.py` → `research/dfs_model_results.json` |
 | Lineup engine (rules, file readers, optimizer, simulation, late swap, export) | `artifact/dfs.js` |
 | Screen | `ui/src/dfs.jsx`; storage helpers in `ui/src/store.js` |
-| Tests | `tests/dfs.test.js` (56), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` |
+| Tests | `tests/dfs.test.js` (60), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` |
 | Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests), `data/dfs_results.json` (graded results, recent weeks) |
 | The weekly archive (the page never loads it) | `data/dfs_archive.json`: written by `archive()` and `grade()` in `refresh/dfs.py` |
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
@@ -292,8 +292,9 @@ most any two share instead of the table of every pair. Test: `tests/dfs.test.js`
 An open-air game is flagged when its forecast at kickoff has wind of 15 mph or more, or steady rain or snow: a 70%+
 chance of precipitation, or a forecast that says moderate or heavy rain or snow. Snow counts the same as rain.
 Quarterbacks, receivers, tight ends and kickers there are counted at 85%, or 75% when the game is both windy and wet
-(not stacked to 72%). Running backs there are counted at 110% (Derek's call that teams run more). Defenses, domes and
-retractable-roof games are left alone. Tests on 2023-2026 open-air games with 15+ mph wind or rain (actual weather,
+(not stacked to 72%). Running backs there are counted at 110% (Derek's call that teams run more), and defenses at 105% (Derek's
+choice after a Dec 6 test: defenses in those games scored about 7% over projection in 2023-2026, nearly all of it in
+2023, and a 10% boost made the typical miss bigger). Domes and retractable-roof games are left alone. Tests on 2023-2026 open-air games with 15+ mph wind or rain (actual weather,
 not the forecast) found QBs about 8%, WRs about 10%, TEs about 5% and RBs about 3% under the app's projections, so the
 RB boost goes against that history; Derek chose it knowing this. The forecast is the one the refresh stores in
 data/dfs.json games[].weather (NWS hourly at kickoff). The DFS tab lists each flagged game with its reason (wind, rain,
@@ -325,3 +326,70 @@ simulated floors, ceilings and finish rates no longer apply, so a note offers "S
 every lineup in the set together with `checkLineups` (the own-lineup checker's scoring). "Undo my changes" restores
 the built lineup. Edited lineups are saved, downloaded and filled into an entries file like built ones. Classic and
 Showdown (a new captain pays the captain's salary).
+
+## Rival lineups from ownership, leverage, Showdown duplicates (Dec 7 2026, his "Test rival lineups", live Dec 7)
+- Switch "Rival lineups from my ownership file" (off by default; needs a projection file with an ownership column). The
+  assumed field is then built to match that ownership: each rival lineup is a best lineup for the projections with
+  noise plus a weight per player; after every 25 lineups each weight moves toward the file's ownership. The first 100
+  lineups only tune the weights. Classic: 150 rivals, no two the same. Showdown: 400 rivals, duplicates kept.
+- The field note says how far each player's share of the field is from the file on average.
+- Leverage (whenever the file has ownership): each player's share of your lineups minus that player's ownership, biggest gaps first.
+- Showdown duplicates (switch on): how often each lineup showed up among the 400 rivals, scaled to the contest's size.
+  Not seen = probably fewer than contest size / 400. An estimate from the file's ownership, nothing more.
+- Tested on one slate (Week 14 Flea Flicker main, real % drafted from his screenshots standing in for a file, 42
+  players with ownership): field shares within about 2 points of ownership; 80 lineups averaged 91 with and without it;
+  best possible 156 with it vs 153 without (aggressive), same for ceiling lineups. With the ownership limit too: avg 83.
+
+## Prop lines in projections (Dec 7 2026, his "Actually 1"; live Dec 7 on his yes; switch on by default from Dec 7 on his "On for everyone" after the Weeks 1-13 test: miss 5.60 to 5.54, better in 10 of 13 weeks)
+- A switch on the DFS page, on by default (users can turn it off): "Prop lines in projections". On, every player with this week's FanDuel or
+  DraftKings prop lines (bets.json `props`: receiving and rushing yards, catches, passing yards and TDs) and anytime TD
+  prices (odds_feed.json) is counted half the market's number, half the app's own (artifact/dfs.js PROPS, propsIndex,
+  propBlend). A line becomes the average that gives the no-margin chance of the Over (gamma for yards, Poisson for
+  counts); TDs = -ln(1 - anytime chance), split rushing/receiving as the app splits them, not for QBs. Stats with no
+  line keep the app's own number. Floor and ceiling follow the new projection; injury and weather rules apply after.
+  Only the app's own projection changes; your file's numbers are used as they are. Lines from another week are ignored.
+- Why 50%: research/props_blend.py. Week 12 (68 players): typical miss 5.39 -> 5.23, RMSE 8.12 -> 7.94, correlation
+  .622 -> .641. Week 13 (181): typical miss 4.98 -> 4.98, RMSE 7.12 -> 6.98, correlation .570 -> .589. 100% market was
+  best in Week 12 but worse on typical miss in Week 13, so half. TEs got a little worse both weeks (small samples).
+- Builder (research/props_blend_showdowns.js, 22 Showdowns): average lineup 68.1% -> 69.2% of the best possible, top
+  lineup 85.1% -> 85.9%, better in 14 of 22. Two weeks only; check again as weeks are added.
+
+## Hidden value picks (Dec 7 2026, live Dec 7 on his yes)
+`DFS.hiddenValue(pool, model, rules, {sims, tiers, w, minP4})` simulates the slate (1,000 / 2,500 / 5,000 sims in the app),
+solves the best lineup in each sim and counts each player's share of those best lineups (captain counted). Per player:
+average, median, 90th percentile, 90th percentile per $1K, chances of 2x to 6x salary value, ownership and leverage
+(share minus ownership) only when his file has ownership. Stability: the biggest share change between the first half of
+the sims and all of them (Classic main: 0.032 at 1,000 sims, 0.014 at 2,500; Showdown about 0.14 s per 1,000 sims).
+The list keeps players under the top tier limit (default 15%) who are not out, not kickers, have at least a 5% chance of
+4x value, and, where the app's usage data exists, a real role. Tiers (his spec, editable): Deep Sleeper under 2%,
+High-Risk Sleeper 2-5%, Contrarian Value 5-10%, Underutilized Value 10-15%.
+Backtest (`research/hidden_value.js` + `.py`, 23 final archived Showdowns, 516 player rows, 1,000 sims): base 4x hit
+rate 3.8%; among players under 15% share, a 4x chance of 5%+ hit 4x 7.3% of the time (96) vs 1.4% below it (72).
+Top 3 per slate by score: 90th percentile per $1K alone 1.46 points per $1K; plus 0.5 x share 1.49 (wk12 1.40, wk13 1.56)
+vs 1.19 for the whole candidate pool (0.90 / 1.49); 4x chance alone 1.29; share alone unstable (1.05 / 1.82). Chosen
+weights: ceiling per $1K 1, share 0.5, 4x chance 0, ownership 0 (no past ownership files to test it on). Small sample
+(60 picks, Showdowns only; Classic can't be replayed from the archive). Mean points per $1K favors $200-$1,000 players; on total points over total salary the
+chosen score is 1.40 vs 1.13 (1.22 vs 1.09 without sub-$1,000 players), and 47% of its picks scored 0 (51% for the pool).
+The app shows the total-over-total figures. Not yet tested on slates outside these two weeks.
+
+## Fuller percentiles (Dec 7 2026, live Dec 7 on his yes)
+`DFS.pctiles(p)` reads each player's existing outcome curve (dfs_model.json dist, PROBS) and returns the 10th, 15th,
+25th, 50th, 75th, 85th, 90th, 95th and 99th. Floor and ceiling stay the 15th and 85th. The player list shows median,
+middle half (25th-75th), 90th and 95th; lineup sims (evaluate metrics) add p25, p75 and p90 to p15/p50/p85/p95 and the
+lineup cards show them. With his file as the source, floor/ceiling are his and the other percentiles are the app's
+curve at his projection (labelled). Check (`research/percentiles_check.js` + `.py`, Weeks 12-13, 613 DK players who
+played): share scoring under each percentile 25th 23%, 50th 48%, 75th 74%, 90th 89%, 95th 95% (1st: 6%, too many zero or
+negative games). Middle half held 54% (wk12) and 55% (wk13); 10th-90th held 83% both weeks. Week 13 ran high (41% under
+median). Model trained through Week 12, so Week 13 is the out-of-sample week. Median as a point estimate: miss 4.43 vs
+4.66 for the mean in wk12, 4.75 vs 4.67 in wk13: not better, so projections stay the mean.
+Confidence rating: tried a High/Medium/Low rating from injury, thin history (<6 games), new team, role change and
+returning-from-absence flags on Week 13 (pregame dfs.json Dec 6, 205 players). High missed the 10th-90th range 19%,
+Medium 16%, Low 0% of 4, with typical miss 4.76 / 5.66 / 2.66: no signal, so not added. Flags still show as chips.
+
+## Contest step crash with prop lines on (Dec 7 2026, found after his "The app isn't working")
+With the prop lines switch on, choosing a slate or contest crashed the DFS tab: the slate step read a `bets` value it
+was never given (`ReferenceError: bets is not defined`). It stayed hidden while the switch was off by default and showed
+the moment the default flipped on (live V227). Live went back to the switch off (V228), then the fix went live with the
+switch on by default on his "Yes, put it live": the slate step reads the loaded prop lines from the store (`S.bets`).
+Checked by rendering the whole DFS tab with the live data for both of Monday's slates and three contests each, switch on
+and off, and with prop lines not yet loaded: no error.

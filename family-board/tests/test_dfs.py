@@ -130,15 +130,15 @@ check("the report week is the newest one up to the slate's week: last week's unt
 
 # ---- high wind (Dec 6 2026): QB/WR/TE/K in open-air 15+ mph forecast wind counted at 85%, as the page does
 gw = lambda mph, roof="outdoors": {"g": "x", "roof": roof, "weather": {"roof": "outdoor" if roof == "outdoors" else roof, "wind_mph": mph}}
-check("high wind: QB, WR, TE and K cut to 85% at 15+ mph outdoors, RBs up to 110%; DST, calmer games and retractable roofs left alone",
-      [D.wind_keep(gw(18.2), p) for p in ("QB", "WR", "TE", "K", "RB", "DST")] == [0.85] * 4 + [1.10, 1.0] and D.wind_keep(gw(14.9), "QB") == 1.0
+check("high wind: QB, WR, TE and K cut to 85% at 15+ mph outdoors, RBs up to 110%, DST 105%; calmer games and retractable roofs left alone",
+      [D.wind_keep(gw(18.2), p) for p in ("QB", "WR", "TE", "K", "RB", "DST")] == [0.85] * 4 + [1.10, 1.05] and D.wind_keep(gw(14.9), "QB") == 1.0
       and D.wind_keep(gw(15.0), "QB") == 0.85 and D.wind_keep(gw(22, "retractable"), "QB") == 1.0 and D.wind_keep(gw(None), "QB") == 1.0 and D.wind_keep(None, "QB") == 1.0)
 gr = lambda mph, pct, sky="", roof="outdoors": {"g": "x", "roof": roof, "weather": {"roof": "outdoor" if roof == "outdoors" else roof, "wind_mph": mph, "precip_pct": pct, "sky": sky}}
 check("bad weather: 70%+ rain or snow, or a moderate/heavy forecast, cuts to 85%; wind and wet 75%; RBs 110%; domes and roofs left alone",
       D.wind_keep(gr(5, 70), "QB") == 0.85 and D.wind_keep(gr(5, 69), "WR") == 1.0 and D.wind_keep(gr(5, 40, "Moderate Rain"), "TE") == 0.85
       and D.wind_keep(gr(5, 30, "Heavy Snow"), "K") == 0.85 and D.wind_keep(gr(5, 60, "Chance Light Snow"), "QB") == 1.0
       and D.wind_keep(gr(16, 90), "QB") == 0.75 and D.wind_keep(gr(16, 90), "RB") == 1.10 and D.wind_keep(gr(5, 80), "RB") == 1.10 and D.wind_keep(gr(16, 10), "RB") == 1.10
-      and D.wind_keep(gr(5, 10), "RB") == 1.0 and D.wind_keep(gr(16, 90), "DST") == 1.0 and D.wind_keep(gr(20, 95, "Rain", "dome"), "QB") == 1.0 and D.wind_keep(gr(20, 95, "Rain", "retractable"), "RB") == 1.0)
+      and D.wind_keep(gr(5, 10), "RB") == 1.0 and D.wind_keep(gr(16, 90), "DST") == 1.05 and D.wind_keep(gr(5, 10), "DST") == 1.0 and D.wind_keep(gr(20, 95, "Rain", "dome"), "QB") == 1.0 and D.wind_keep(gr(20, 95, "Rain", "retractable"), "RB") == 1.0)
 # ---- the weekly archive (salaries and the projection each player carried into his game) and grading against results
 import math
 UTC = timezone.utc

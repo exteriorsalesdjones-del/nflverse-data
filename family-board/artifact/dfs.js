@@ -55,6 +55,33 @@
     COMPONENTS.forEach(function (k) { p += s[k] * (c[k] || 0); });
     Object.keys(s.bonus || {}).forEach(function (k) { if (c[k] > 0 && yardCv && yardCv[k]) p += s.bonus[k][1] * pOver(c[k], s.bonus[k][0], yardCv[k]); });
     return p; }
+  /* ---- sportsbook prop lines in the projection (his "Actually 1", Dec 7 2026; off by default)
+     A line is a near 50/50 point, not an average, so each line becomes the average that gives the market's chance of
+     the Over: yardage as a gamma curve with the model's spread, catches and passing TDs as counts (Poisson). The chance
+     is the sharp books' no-margin chance at that line, else the two prices with the margin removed. Several lines or
+     books for one stat are averaged. Touchdowns: expected TDs = -ln(1 - no-margin anytime TD chance), split between
+     rushing and receiving as the app splits them (not for quarterbacks). The app's own number keeps every stat with no
+     line. Blend: PROPS.w of the market, the rest the app's own, tested on Weeks 12-13 (research/props_blend.py). */
+  var PROPS = { w: 0.5, cv: { rec_yds: 0.714, rush_yds: 0.645, pass_yds: 0.305 }, comp: { rec: "rec", rec_yds: "rec_yds", rush_yds: "rush_yds", pass_yds: "pass_yds", pass_td: "pass_td" } };
+  function americanP(a) { a = +a; return a > 0 ? 100 / (a + 100) : -a / (-a + 100); }
+  function devigOver(o, u) { var a = americanP(o), b = americanP(u), lo = 1, hi = 4, k = 1, i; for (i = 0; i < 60; i++) { k = (lo + hi) / 2; if (Math.pow(a, k) + Math.pow(b, k) > 1) lo = k; else hi = k; } return Math.pow(a, k); }
+  function pOverPoisson(m, line) { var need = Math.floor(line) + 1, c = 0, t = Math.exp(-m), i; for (i = 0; i < need; i++) { c += t; t *= m / (i + 1); } return 1 - c; }
+  function meanFromLine(stat, line, p) { var f = stat === "rec" || stat === "pass_td" ? function (m) { return pOverPoisson(m, line); } : function (m) { return pOver(m, line, PROPS.cv[stat]); },
+      lo = 0.01, hi = Math.max(line * 4, 10), i, mid; for (i = 0; i < 60; i++) { mid = (lo + hi) / 2; if (f(mid) < p) lo = mid; else hi = mid; } return (lo + hi) / 2; }
+  // bets.json "props" rows + odds_feed.json rows -> { gsis id: { stat: market average, td: expected TDs, n: lines used } }
+  function propsIndex(lines, tdRows) { var out = {};
+    (lines || []).forEach(function (r) { var p = null; if (!r || !r.id || !(r.s in PROPS.comp) || !(+r.l >= 0)) return;
+      if (r.f !== null && r.f !== undefined) p = +r.f; else if (r.over && r.under && r.over.a !== undefined && r.under.a !== undefined) p = devigOver(r.over.a, r.under.a); else return;
+      if (!(p > 0.03 && p < 0.97)) return; var x = (out[r.id] = out[r.id] || { n: 0 }); (x["_" + r.s] = x["_" + r.s] || []).push(meanFromLine(r.s, +r.l, p)); x.n++; });
+    (tdRows || []).forEach(function (r) { if (!r || r.market !== "anytime_td" || !r.gsis_id || !(r.american || r.fair_p)) return; var p = r.fair_p ? +r.fair_p : americanP(r.american) * 0.92, x = (out[r.gsis_id] = out[r.gsis_id] || { n: 0 });
+      (x._td = x._td || []).push(-Math.log(1 - Math.min(p, 0.95))); x.n++; });
+    Object.keys(out).forEach(function (id) { var x = out[id]; Object.keys(x).forEach(function (k) { if (k.charAt(0) === "_") { x[k.slice(1)] = x[k].reduce(function (s, v) { return s + v; }, 0) / x[k].length; delete x[k]; } }); });
+    return out; }
+  // the app's stat line with the market blended in: -> { c, used: [stats] }
+  function propBlend(c, x, pos, w) { var o = {}, used = [], k, tot, nw; w = w === undefined ? PROPS.w : w; for (k in c) o[k] = c[k]; if (!x) return { c: o, used: used };
+    Object.keys(PROPS.comp).forEach(function (s) { if (x[s] !== undefined) { o[PROPS.comp[s]] = (1 - w) * (+o[PROPS.comp[s]] || 0) + w * x[s]; used.push(s); } });
+    if (x.td !== undefined && pos !== "QB") { tot = (+o.rush_td || 0) + (+o.rec_td || 0); if (tot > 0) { nw = (1 - w) * tot + w * x.td; o.rush_td = (+o.rush_td || 0) * nw / tot; o.rec_td = (+o.rec_td || 0) * nw / tot; used.push("td"); } }
+    return { c: o, used: used }; }
   /* Outcome at each of PROBS for a player projected at mu: what past players projected in the same range scored,
      interpolated between ranges and scaled beyond the ends (same rule as research/dfs_model.py curve()). */
   function outcomeCurve(tab, mu) { var m = tab.m, q = tab.q, n = m.length, scale = tab.scale !== false, i = 0, w;
@@ -62,6 +89,11 @@
     if (mu >= m[n - 1]) return q[n - 1].map(function (v) { return scale ? v * mu / m[n - 1] : v + (mu - m[n - 1]); });
     while (i < n - 2 && mu > m[i + 1]) i++; w = (mu - m[i]) / (m[i + 1] - m[i]);
     return q[i].map(function (v, j) { return v * (1 - w) + q[i + 1][j] * w; }); }
+  /* Fuller percentiles for one player from his outcome curve (Dec 7 2026). PCT_CHECK: how often players really scored
+     under each one in Weeks 12-13 (613 players; research/percentiles_check.js + .py). */
+  var PCT_CHECK = { n: 613, under: { p25: 0.23, p50: 0.48, p75: 0.74, p90: 0.89, p95: 0.95 }, mid: { wk12: 0.54, wk13: 0.55 }, wide: { wk12: 0.83, wk13: 0.83 } };
+  function pctiles(p) { var c = p && p.curve; if (!c || c.length !== PROBS.length) return null;
+    return { p10: c[2], p15: c[3], p25: c[4], p50: c[6], p75: c[8], p85: c[9], p90: c[10], p95: c[11], p99: c[12] }; }
   function atProb(curve, u) { var n = PROBS.length, i = 0;
     if (u <= PROBS[0]) return curve[0];
     if (u >= PROBS[n - 1]) return curve[n - 1] + (u - PROBS[n - 1]) / (1 - PROBS[n - 1]) * (curve[n - 1] - curve[n - 2]);
@@ -183,10 +215,11 @@
   /* Bad weather (Derek's rules, Dec 6 2026). An open-air game is flagged when its kickoff forecast has wind of 15 mph or more,
      or steady rain or snow (a 70%+ chance, or a forecast of moderate or heavy rain or snow). Quarterbacks, receivers, tight ends
      and kickers there are counted at 85%, or 75% when it is both windy and wet. Running backs there are counted at 110% (his
-     call: teams run more in bad weather). Defenses are left alone, and so are domes and retractable roofs (whether the roof is
-     open is not known ahead). Backtest 2023-2026 with the actual weather (15+ mph wind or rain): QBs scored about 8% and WRs
+     call: teams run more in bad weather), and defenses at 105% (Dec 6 test: defenses in these games scored about 7% over
+     their projection in 2023-2026, nearly all of it in 2023; 10% made the typical miss bigger). Domes and retractable roofs
+     are left alone (whether the roof is open is not known ahead). Backtest 2023-2026 with the actual weather (15+ mph wind or rain): QBs scored about 8% and WRs
      about 10% under their projection, and running backs about 3% under theirs. */
-  var WIND = { mph: 15, wetPct: 70, keep: 0.85, both: 0.75, rb: 1.1, positions: { QB: 1, WR: 1, TE: 1, K: 1 } };
+  var WIND = { mph: 15, wetPct: 70, keep: 0.85, both: 0.75, rb: 1.1, dst: 1.05, positions: { QB: 1, WR: 1, TE: 1, K: 1 } };
   function weatherOf(g) { var w = g && g.weather; if (!w || !/^outdoor/.test(String(g.roof || w.roof || ""))) return null;
     var sky = String(w.sky || ""), mph = w.wind_mph, pct = w.precip_pct, windy = mph !== null && mph !== undefined && isFinite(mph) && mph >= WIND.mph,
       wet = (pct !== null && pct !== undefined && isFinite(pct) && pct >= WIND.wetPct) || (/heavy|moderate/i.test(sky) && /rain|snow|shower|sleet/i.test(sky)),
@@ -202,7 +235,7 @@
   var BACK = { lo: 0.72, hi: 0.78, rest: 0.9, n: 354, minAvg: 8 };
   function buildPool(slate, proj, opts) { opts = opts || {}; var injWeek = proj && proj.inj_week !== undefined ? proj.inj_week : null, injFresh = injWeek !== null && proj.week !== undefined && +injWeek === +proj.week, qOn = !(opts.injuries && opts.injuries.questionable === false), wOn = !(opts.weather && opts.weather.wind === false), windG = {};
     var site = slate.site, siteName = site === "dk" ? "DraftKings" : "FanDuel", model = (proj && proj.model) || {}, dist = (model.dist || {})[site] || {}, cv = (model.dist || {}).yard_cv || model.yard_cv || {};
-    var byKey = {}, byName = {}, dstBy = {}, kBy = {}, upId = {}, upName = {}, upDst = {}, totT = {}, src = opts.source || "app", pool = [], stats = { matched: 0, noProjection: 0, ambiguous: 0, uploaded: 0, uploadUnmatched: 0, reportOut: 0, questionable: 0, stale: 0, back: 0, wind: 0, rbBoost: 0 }, usedUp = {};
+    var byKey = {}, byName = {}, dstBy = {}, kBy = {}, upId = {}, upName = {}, upDst = {}, totT = {}, src = opts.source || "app", pool = [], stats = { matched: 0, noProjection: 0, ambiguous: 0, uploaded: 0, uploadUnmatched: 0, reportOut: 0, questionable: 0, stale: 0, back: 0, wind: 0, rbBoost: 0, dstBoost: 0, props: 0 }, usedUp = {}, PI = opts.props && opts.props.index && (opts.props.week === undefined || proj.week === undefined || +opts.props.week === +proj.week) ? opts.props.index : null;
     ((proj && proj.games) || []).forEach(function (g) { var x = weatherOf(g); if (x && g.g) windG[g.g] = x; if (isFinite(+g.total) && g.total !== null) { totT[normTeam(g.away)] = +g.total; totT[normTeam(g.home)] = +g.total; } });
     Object.keys((proj && proj.players) || {}).forEach(function (id) { var p = proj.players[id], k = normName(p.n) + "|" + normTeam(p.t); byKey[k] = byKey[k] === undefined ? id : null; (byName[normName(p.n)] = byName[normName(p.n)] || []).push(id); });
     Object.keys((proj && proj.dst) || {}).forEach(function (t) { dstBy[normTeam(t)] = proj.dst[t]; });
@@ -221,7 +254,9 @@
       else { var id = byKey[normName(sp.name) + "|" + sp.team]; ids = byName[normName(sp.name)] || [];
         if (!id && ids.length === 1 && (proj.players[ids[0]].p === sp.pos)) id = ids[0];
         if (id === null && ids.length > 1) { e.why = "two players share this name"; stats.ambiguous++; }
-        if (id) { a = proj.players[id]; e.gsis = id; e.comp = a.c; e.app = points(a.c, site, cv, opts.scoring); e.usage = Object.assign({}, a.u, { proj_tgt: a.opp && a.opp.tgt, proj_car: a.opp && a.opp.car, proj_att: a.opp && a.opp.att, vac: a.vac });
+        if (id) { a = proj.players[id]; e.gsis = id; e.comp = a.c; e.app = points(a.c, site, cv, opts.scoring);
+          if (PI && PI[id]) { var pb = propBlend(a.c, PI[id], a.p || sp.pos, opts.props.w); if (pb.used.length) { e.appOwn = e.app; e.comp = pb.c; e.app = points(pb.c, site, cv, opts.scoring); e.propsUsed = pb.used; stats.props++;
+            e.flags.push("prop lines: " + fmt1(e.app) + " with " + Math.round(100 * (opts.props.w === undefined ? PROPS.w : opts.props.w)) + "% of the market (" + fmt1(e.appOwn) + " app only)"); } } e.usage = Object.assign({}, a.u, { proj_tgt: a.opp && a.opp.tgt, proj_car: a.opp && a.opp.car, proj_att: a.opp && a.opp.att, vac: a.vac });
           if (a.inj) { var ist = String(a.inj).toLowerCase(), gone = /^(out|doubt)/.test(ist); e.inj = a.inj;
             if (ist === "inactive") e.flags.push("inactive on the latest roster list");
             else if (injWeek === null) e.flags.push("injury report: " + a.inj);                       // an older data file: the report's week was not recorded
@@ -241,10 +276,10 @@
         else if (e.src !== "app" || mean === null || mean === undefined) e.flags.unshift("Questionable this week" + (e.src === "your file" ? " (your file's number is used as it is)" : ""));
         else if (!qOn) e.flags.unshift("Questionable this week (not discounted: the switch is off)");
         else { e.fullProj = Math.max(mean, 0); mean = mean * INJ.questionable; e.qCut = INJ.questionable; stats.questionable++; e.flags.unshift("Questionable this week: counted at " + Math.round(100 * INJ.questionable) + "% (" + fmt1(e.fullProj) + " before)"); } }
-      if (e.src === "app" && mean !== null && mean !== undefined && isFinite(mean) && (WIND.positions[sp.pos] || sp.pos === "RB") && a && a.g && windG[a.g] !== undefined) {
-        var wx = windG[a.g], wk = WIND.positions[sp.pos] ? wx.keep : WIND.rb; e.windMph = wx.mph; e.wx = wx.kind;
-        if (wOn) { e.preWind = Math.max(mean, 0); mean = mean * wk; if (wk < 1) { e.windCut = wk; stats.wind++; } else { e.wxBoost = wk; stats.rbBoost++; }
-          e.flags.unshift(wx.label + ": " + (wk < 1 ? "" : "running backs ") + "counted at " + Math.round(100 * wk) + "% (" + fmt1(e.preWind) + " before)"); }
+      if (e.src === "app" && mean !== null && mean !== undefined && isFinite(mean) && (WIND.positions[sp.pos] || sp.pos === "RB" || sp.pos === "DST") && a && a.g && windG[a.g] !== undefined) {
+        var wx = windG[a.g], wk = WIND.positions[sp.pos] ? wx.keep : sp.pos === "DST" ? WIND.dst : WIND.rb; e.windMph = wx.mph; e.wx = wx.kind;
+        if (wOn) { e.preWind = Math.max(mean, 0); mean = mean * wk; if (wk < 1) { e.windCut = wk; stats.wind++; } else { e.wxBoost = wk; if (sp.pos === "DST") stats.dstBoost++; else stats.rbBoost++; }
+          e.flags.unshift(wx.label + ": " + (wk < 1 ? "" : sp.pos === "DST" ? "defenses " : "running backs ") + "counted at " + Math.round(100 * wk) + "% (" + fmt1(e.preWind) + " before)"); }
         else e.flags.unshift(wx.label + ": not changed (the switch is off)"); }
       if (mean !== null && mean !== undefined && isFinite(mean)) { e.proj = Math.max(mean, 0); var tab = dist[sp.pos]; if (tab) { e.curve = outcomeCurve(tab, Math.max(e.proj, 0.01)); e.floor = e.curve[3]; e.ceil = e.curve[9]; }
         if (e.src === "your file" && u.floor !== null && u.ceil !== null) { e.floor = u.floor; e.ceil = u.ceil; e.fcSrc = "your file"; } stats.matched++; if (e.src === "your file") stats.uploaded++; }
@@ -257,7 +292,7 @@
     markValue(pool);
     return { players: pool, stats: stats, hasOwnership: pool.some(function (p) { return p.own !== null; }), site: site, warnings: qbWarn,
       injuries: { week: injWeek, slateWeek: proj && proj.week !== undefined ? proj.week : null, fresh: injFresh, cut: INJ.questionable, on: qOn },
-      wind: { mph: WIND.mph, wetPct: WIND.wetPct, keep: WIND.keep, both: WIND.both, rb: WIND.rb, on: wOn, games: ((proj && proj.games) || []).filter(function (g) { return windG[g.g] !== undefined; }).map(function (g) { var x = windG[g.g]; return { g: g.g, away: g.away, home: g.home, mph: x.mph, pct: x.pct, kind: x.kind, keep: x.keep }; }) } }; }
+      wind: { mph: WIND.mph, wetPct: WIND.wetPct, keep: WIND.keep, both: WIND.both, rb: WIND.rb, dst: WIND.dst, on: wOn, games: ((proj && proj.games) || []).filter(function (g) { return windG[g.g] !== undefined; }).map(function (g) { var x = windG[g.g]; return { g: g.g, away: g.away, home: g.home, mph: x.mph, pct: x.pct, kind: x.kind, keep: x.keep }; }) } }; }
   /* The site's salaries are the freshest word on who starts at quarterback. On each team: the dearest quarterback who
      is not out is the site's starter. An app projection (which assumes its man starts) on any cheaper teammate is
      withdrawn (until Dec 3 2026 only when the starter cost 12% more: Seattle's 10% gap in Week 12 slipped through), and a site starter the app has no projection for is called out. Projections from your own file are left alone. */
@@ -279,7 +314,7 @@
           role = pos === "QB" || pos === "DST" || pos === "K" ? true : !known ? p.proj >= 7 : pos === "RB" ? ((u.proj_car || 0) + (u.proj_tgt || 0)) >= 8 : (u.proj_tgt || 0) >= 4;
         if (!known && FLEX_POS.indexOf(pos) >= 0 && p.flags.indexOf("role not checked against the app's usage data") < 0) p.flags.push("role not checked against the app's usage data");
         p.ptsPerK = p.proj / p.salary * 1000; p.ceilPerK = p.ceil === null ? null : p.ceil / p.salary * 1000;
-        p.value = p.salary <= cheap && role && p.ceilPerK !== null && p.ceilPerK >= bar && pos !== "K"; p.role = role; }); }); }
+        p.value = p.salary <= cheap && role && p.ceilPerK !== null && p.ceilPerK >= bar && pos !== "K"; p.role = role; p.roleKnown = known; }); }); }
 
   /* ----------------------------------------------------------------------------------------------------- simulation
      Each simulated slate draws every player's score from his outcome curve; players in one game move together the
@@ -372,6 +407,37 @@
         cand.forEach(function (q) { if (q.team !== only && q.id !== b.cpt.id && q.salary - b.flex[wi].salary <= left && (!rep || val[q._v] > val[rep._v]) && (!ruled || fits(b.cpt, b.flex.filter(function (x, j) { return j !== wi; }), q))) rep = q; });
         if (!rep) return { error: "No affordable player from the other team to satisfy the both-teams rule." }; b.flex[wi] = rep; } }
     return { cpt: b.cpt, players: b.flex }; }
+  /* ---- Hidden value list (his spec section 5, "Now build 2", Dec 7 2026)
+     For each simulated slate the best lineup under the cap is found (solve); a player's "optimal share" is the part of
+     those best lineups he is in (as captain or not). Per player also: average, median and 90th-percentile simulated
+     points, the chance of 2x-6x salary value (points >= k x salary / $1,000, flex salary), file ownership and leverage
+     (optimal share minus ownership, in points) when a file is loaded. Players under the top tier's share are put in
+     tiers (HIDDEN.tiers, changeable) and ranked by a Hidden Value Score. Players with no clear role, out, or with
+     under HIDDEN.minP4 chance of 4x are left off: a low share from a small role is not hidden value. The score's
+     parts and weights were chosen on past Showdowns (research/hidden_value.js): see HIDDEN.w. */
+  var HIDDEN = { tiers: [[0.02, "Deep Sleeper"], [0.05, "High-Risk Sleeper"], [0.10, "Contrarian Value"], [0.15, "Underutilized Value"]], minP4: 0.05, w: { p4: 0, ceilK: 1, share: 0.5, own: 0 }, test: { top: "1.40", base: "1.13", zero: "about half" } };
+  function hiddenTier(share, tiers) { tiers = tiers || HIDDEN.tiers; for (var i = 0; i < tiers.length; i++) if (share < tiers[i][0]) return tiers[i][1]; return null; }
+  async function hiddenValue(poolObj, model, rl, opts, tick) { opts = opts || {}; tick = tick || function () { return Promise.resolve(); };
+    var nS = opts.sims || 1000, sim = simulate(poolObj.players, model, nS, opts.seed || 4242), P = sim.players, n = P.length, k, i, s, cnt = new Float64Array(n), half = new Float64Array(n), done = 0;
+    if (n < rl.slots.length) return { error: "Only " + n + " players have a projection; the roster needs " + rl.slots.length + "." };
+    var ex = {}; P.forEach(function (p, j) { p._v = j; if (p.out) ex[p.id] = 1; }); var val = new Float64Array(n), sg = rl.single ? { oneRb: !(opts.single && opts.single.oneRb === false), noDstVsQb: false } : null;
+    for (s = 0; s < nS; s++) { for (i = 0; i < n; i++) val[i] = sim.sims[i * nS + s];
+      var b = solve(P, val, rl, { exclude: ex, sg: sg }); if (b.error) continue; done++;
+      [b.cpt].concat(b.players).forEach(function (p) { if (p) { cnt[p._v]++; if (s < nS / 2) half[p._v]++; } });
+      if (s % 50 === 49) await tick(s + 1, nS); }
+    if (!done) return { error: "No lineup fits under the salary cap." };
+    var doneHalf = Math.ceil(Math.min(done, nS / 2)), drift = 0, rows = P.map(function (p, j) { var a = Array.prototype.slice.call(sim.sims.subarray(j * nS, (j + 1) * nS)).sort(function (x, y) { return x - y; }), sum = 0, hit = [0, 0, 0, 0, 0], sal = p.salary / 1000;
+      a.forEach(function (v) { sum += v; for (k = 2; k <= 6; k++) if (v >= k * sal) hit[k - 2]++; });
+      var share = cnt[j] / done, sh2 = half[j] / doneHalf; drift = Math.max(drift, Math.abs(share - sh2));
+      return { id: p.id, name: p.name, team: p.team, pos: p.pos, salary: p.salary, proj: p.proj, avg: sum / nS, median: a[Math.floor(nS / 2)], p90: a[Math.floor(nS * 0.9)], ceilK: a[Math.floor(nS * 0.9)] / sal,
+        x: hit.map(function (h) { return h / nS; }), share: share, own: p.own === null || p.own === undefined ? null : p.own, lev: p.own === null || p.own === undefined ? null : share - p.own, role: p.roleKnown ? p.role !== false : true, out: !!p.out, q: !!p.q, src: p.src }; });
+    var top = (opts.tiers || HIDDEN.tiers), cut = top[top.length - 1][0], w = Object.assign({}, HIDDEN.w, opts.w || {}), minP4 = opts.minP4 === undefined ? HIDDEN.minP4 : opts.minP4;
+    var cand = rows.filter(function (r) { return r.share < cut && !r.out && r.role && r.pos !== "K" && r.x[2] >= minP4; }), z = function (key, f) { var v = cand.map(f), m = avgOf(v) || 0, sd = Math.sqrt(avgOf(v.map(function (x) { return (x - m) * (x - m); })) || 0) || 1; cand.forEach(function (r, j) { r["_z" + key] = (v[j] - m) / sd; }); };
+    z("p4", function (r) { return r.x[2]; }); z("ceilK", function (r) { return r.ceilK; }); z("share", function (r) { return r.share; });
+    var withOwn = cand.some(function (r) { return r.own !== null; }); if (withOwn) z("own", function (r) { return r.own === null ? 0 : -r.own; });
+    cand.forEach(function (r) { r.score = w.p4 * r._zp4 + w.ceilK * r._zceilK + w.share * r._zshare + (withOwn ? w.own * r._zown : 0); r.tier = hiddenTier(r.share, top); ["p4", "ceilK", "share", "own"].forEach(function (q) { delete r["_z" + q]; }); });
+    cand.sort(function (a, c) { return c.score - a.score; });
+    return { sims: nS, solved: done, drift: drift, rows: rows.sort(function (a, c) { return c.share - a.share; }), hidden: cand, tiers: top, withOwnership: withOwn, left: rows.filter(function (r) { return r.share < cut && cand.indexOf(r) < 0 && !r.out && r.pos !== "K"; }).length }; }
   function solve(P, val, rl, st) { return rl.single ? solveShowdown(P, val, rl, st || {}) : solveClassic(P, val, rl, st || {}); }
 
   /* Put a classic lineup into the site's slots. The FLEX gets the eligible player who kicks off latest, which keeps
@@ -439,7 +505,7 @@
       for (s = 0; s < n; s++) { var c2 = fsort[s], lo = 0, hi = F, x = v[s]; while (lo < hi) { var md = (lo + hi) >> 1; if (c2[md] <= x) lo = md + 1; else hi = md; }
         var pct = (F - lo) / F; if (pct < paid) { cash++; ch[s] = 1; } if (pct < tail) { top1++; hit[s] = 1; } if (pct < 0.1) top10++; sum += x; }
       var sorted = Array.prototype.slice.call(v).sort(function (a, b) { return a - b; });
-      out.push({ mean: sum / n, p15: sorted[Math.floor(n * 0.15)], p50: sorted[Math.floor(n * 0.5)], p85: sorted[Math.floor(n * 0.85)], p95: sorted[Math.floor(n * 0.95)], cash: cash / n, top1: top1 / n, top10: top10 / n, tail: tail, paid: paid });
+      out.push({ mean: sum / n, p15: sorted[Math.floor(n * 0.15)], p25: sorted[Math.floor(n * 0.25)], p50: sorted[Math.floor(n * 0.5)], p75: sorted[Math.floor(n * 0.75)], p85: sorted[Math.floor(n * 0.85)], p90: sorted[Math.floor(n * 0.9)], p95: sorted[Math.floor(n * 0.95)], cash: cash / n, top1: top1 / n, top10: top10 / n, tail: tail, paid: paid });
       hits.push(hit); cashes.push(ch); });
     return { metrics: out, hits: hits, cashes: cashes }; }
 
@@ -491,7 +557,36 @@
      Runs in slices (await tick()) so a phone stays responsive; `progress(fraction, text)` is optional. */
   /* The assumed field (other people's lineups), shared by the builder and by checking your own lineups. P: players in
      the solver's order (p._v set), val: a Float64Array as long as P to work in, r: the random stream. */
-  async function assumedField(poolObj, P, rl, settings, r, val, tick) { var field = [], fKeys = {}, n = P.length, i, nF = settings.fieldSize || (rl.single ? 120 : 150), fNoise = settings.fieldNoise === undefined ? 0.3 : settings.fieldNoise,
+  /* Rival lineups from ownership (Dec 7 2026, Derek's "Test rival lineups"). When settings.ownField is on and the
+     uploaded projection file has an ownership column, the assumed field is built to match that ownership: each rival
+     lineup is a best lineup for the projections with noise plus a weight per player, and after every 25 lineups each
+     weight moves toward the player's ownership (more if the field holds him less often than the file says, less if
+     more often). The first 100 lineups only tune the weights and are thrown away. Players with no ownership in the file
+     keep weight 0. Classic fields hold no two identical lineups; a Showdown field keeps duplicates (real Showdown
+     contests are full of them) and is larger, so it can estimate how often a lineup is duplicated. */
+  async function ownedField(poolObj, P, rl, settings, r, val, tick) { var field = [], fKeys = {}, n = P.length, i, nF = settings.fieldSize || (rl.single ? 400 : 150), fNoise = 0.3,
+      fSkip = rl.single ? 0.1 : 0.3, outEx = {}, ft = 0, lastTick = Date.now(), w = new Float64Array(n), cnt = new Float64Array(n), tgt = [], scale = 0, sc = 0, warm = 100, built = 0, B = 25;
+    poolObj.players.forEach(function (p) { if (p.out) outEx[p.id] = 1; });
+    for (i = 0; i < n; i++) { var o = P[i].own; tgt.push(o === null || o === undefined || P[i].out ? null : Math.max(0, Math.min(1, o))); if (P[i].proj > 0) { scale += P[i].proj; sc++; } }
+    scale = sc ? scale / sc : 10;
+    var fitCnt = new Float64Array(n), fitN = 0;
+    while (field.length < nF && ft++ < (nF + warm) * 4) { var ex = Object.assign({}, outEx); for (i = 0; i < n; i++) { if (tgt[i] === null && r() < fSkip) ex[P[i].id] = 1; val[i] = Math.max(0, P[i].proj) * (1 - fNoise + 2 * fNoise * r()) + w[i]; }
+      var fr = solve(P, val, rl, { locked: [], exclude: ex }); if (fr.error) continue; var fl = mkLineup(fr, rl); if (validateLineup(fl, rl).length) continue;
+      built++; fl.slots.forEach(function (x) { cnt[x.player._v] += 1; });
+      if (built > warm) { if (rl.single || !fKeys[fl.key]) { fKeys[fl.key] = (fKeys[fl.key] || 0) + 1; field.push(fl); fl.slots.forEach(function (x) { fitCnt[x.player._v] += 1; }); fitN++; } }
+      if (built % B === 0) { var eta = built <= warm ? 1.2 : 0.5; for (i = 0; i < n; i++) { if (tgt[i] !== null) w[i] += eta * (tgt[i] - cnt[i] / B) * scale; cnt[i] = 0; } }
+      if (Date.now() - lastTick > 40) { await tick(); lastTick = Date.now(); } }
+    var err = 0, ek = 0; for (i = 0; i < n; i++) if (tgt[i] !== null && fitN) { err += Math.abs(fitCnt[i] / fitN - tgt[i]); ek++; }
+    field.ownFit = { players: ek, avgMiss: ek ? Math.round(1000 * err / ek) / 1000 : null, lineups: field.length, dupes: rl.single };
+    field.keyCount = fKeys; field.share = {}; for (i = 0; i < n; i++) if (fitN) field.share[P[i].id] = Math.round(10000 * fitCnt[i] / fitN) / 10000;
+    return field; }
+  /* Leverage: for each player in the set who has ownership in the file, the share of your lineups he is in minus his
+     ownership. Positive = you are heavier on him than the field; negative = lighter. Biggest gaps first. */
+  function leverageOf(lineups, fieldShare) { var ex2 = {}, pl2 = {}, n = lineups.length; if (!n) return [];
+    lineups.forEach(function (l) { l.slots.forEach(function (x) { var p = x.player; if (!p || p.own === null || p.own === undefined) return; ex2[p.id] = (ex2[p.id] || 0) + 1; pl2[p.id] = p; }); });
+    return Object.keys(ex2).map(function (id) { var p = pl2[id], sh = ex2[id] / n, ow = Math.min(1, Math.max(0, p.own)); return { id: id, name: p.name, team: p.team, pos: p.pos, lineups: ex2[id], share: Math.round(1000 * sh) / 1000, own: Math.round(1000 * ow) / 1000, fieldShare: fieldShare && fieldShare[id] !== undefined ? fieldShare[id] : null, lev: Math.round(1000 * (sh - ow)) / 1000 }; })
+      .sort(function (a, b) { return Math.abs(b.lev) - Math.abs(a.lev); }); }
+  async function assumedField(poolObj, P, rl, settings, r, val, tick) { if (settings.ownField && poolObj.hasOwnership) return ownedField(poolObj, P, rl, settings, r, val, tick); var field = [], fKeys = {}, n = P.length, i, nF = settings.fieldSize || (rl.single ? 120 : 150), fNoise = settings.fieldNoise === undefined ? 0.3 : settings.fieldNoise,
       fSkip = settings.fieldSkip === undefined ? (rl.single ? 0.25 : 0.6) : settings.fieldSkip, outEx = {}, ft = 0, lastTick = Date.now();
     poolObj.players.forEach(function (p) { if (p.out) outEx[p.id] = 1; });
     while (field.length < nF && ft++ < nF * 4) { var ex = Object.assign({}, outEx); for (i = 0; i < n; i++) { if (r() < fSkip) ex[P[i].id] = 1; val[i] = P[i].proj * (1 - fNoise + 2 * fNoise * r()); }
@@ -666,6 +761,10 @@
     order.forEach(function (l) { delete l.picked; delete l._sv; });
     if (loosened) warn.push("The overlap or exposure limits were loosened for at least one lineup: with this slate" + (nLock ? " and your locks" : "") + " no lineup fits them as set.");
     chosen = chosen.map(function (l, i) { return [slotOf[i], l]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
+    // ---- rival lineups from ownership: how often each chosen Showdown lineup turns up in the field, and leverage
+    var ownFit = field.ownFit || null, leverage = null;
+    if (ownFit && rl.single) { var cN = Math.max(+contest.field || 0, 2); chosen.forEach(function (l) { var k2 = (field.keyCount && field.keyCount[l.key]) || 0; l.dup = { seen: k2, of: field.length, expected: Math.round(10 * k2 / field.length * (cN - 1)) / 10, under: k2 ? null : Math.round(10 * (cN - 1) / field.length) / 10 }; }); }
+    if (poolObj.hasOwnership && chosen.length) leverage = leverageOf(chosen, field.share);
     // ---- report on fresh slates: the numbers shown were not used to build or choose anything
     var rpc = { keep: 1 }, rp = evaluate(chosen.concat([order[0]]), field, simulate(poolObj.players, model, nR, seed + 2, keep), paid, tail, rpc), anyTop = 0, anyCash = 0;
     chosen.forEach(function (l, j) { l.simChosenOn = l.sim; l.sim = rp.metrics[j]; l.floor = l.sim.p15; l.ceil = l.sim.p85; });
@@ -673,8 +772,8 @@
     var reference = Object.assign({}, order[0], { sim: rp.metrics[chosen.length] }); reference.ceil = reference.sim.p85; reference.floor = reference.sim.p15;
     progress(1, "Done");
     return { lineups: chosen, warnings: warn, candidates: order.length, sims: nG + nS + nR, reportSims: nR, ms: Date.now() - t0, diversity: diversity, set: { anyTop: anyTop / nR, anyCash: anyCash / nR, tail: tail, paid: paid },
-      fieldNote: "Finish rates, floors and ceilings are measured on " + nR + " simulated slates that were NOT used to build or choose the lineups, against an assumed field of " + field.length + " other lineups built from the same projections with their own opinions and short lists. That field is an assumption" + (useOwn ? " (your ownership file steers lineups away from popular players but does not build the field)" : " (no ownership data)") + ", so treat them as a way to rank lineups, not as real odds.",
-      reference: reference, fieldLineups: settings.debugField ? field : undefined, single: sgl, ownLimit: ownLim,
+      fieldNote: "Finish rates, floors and ceilings are measured on " + nR + " simulated slates that were NOT used to build or choose the lineups, against an assumed field of " + field.length + " other lineups " + (ownFit ? "built to match your file's ownership (each player's share of the field is off from the file by " + Math.round(100 * ownFit.avgMiss * 10) / 10 + " points on average). That field is still an assumption" : "built from the same projections with their own opinions and short lists. That field is an assumption" + (useOwn ? " (your ownership file steers lineups away from popular players but does not build the field)" : " (no ownership data)")) + ", so treat them as a way to rank lineups, not as real odds.",
+      reference: reference, fieldLineups: settings.debugField ? field : undefined, single: sgl, ownLimit: ownLim, ownField: ownFit, leverage: leverage,
       // kept for ranking contests (contestFit): each chosen lineup's score on the report slates and the field's sorted scores
       report: { vecs: (rpc.vecs || []).slice(0, chosen.length), fsort: rpc.fsort, field: field.length, sims: nR } }; }
 
@@ -1262,9 +1361,9 @@
         exposure: exposure(lus), overlap: ov, avgShared: pairs.length ? avgOf(pairs) : null, maxShared: pairs.length ? Math.max.apply(null, pairs) : null, tail: tail, paid: paid, field: field.length, sims: nR, ms: Date.now() - t0 };
     } finally { temp.forEach(function (p, k) { p.proj = saved[k][0]; p.curve = saved[k][1]; p.floor = saved[k][2]; p.ceil = saved[k][3]; }); } }
 
-  var api = { RULES: RULES, SCORING: SCORING, PROBS: PROBS, rules: rules, normName: normName, normTeam: normTeam, points: points, pOver: pOver, outcomeCurve: outcomeCurve, atProb: atProb, parseCsv: parseCsv, parseGame: parseGame,
+  var api = { RULES: RULES, SCORING: SCORING, PROBS: PROBS, rules: rules, normName: normName, normTeam: normTeam, points: points, pOver: pOver, PROPS: PROPS, HIDDEN: HIDDEN, hiddenValue: hiddenValue, hiddenTier: hiddenTier, propsIndex: propsIndex, propBlend: propBlend, meanFromLine: meanFromLine, devigOver: devigOver, outcomeCurve: outcomeCurve, atProb: atProb, pctiles: pctiles, PCT_CHECK: PCT_CHECK, parseCsv: parseCsv, parseGame: parseGame,
     readSalaryFile: readSalaryFile, readEntriesFile: readEntriesFile, readProjectionFile: readProjectionFile, cellId: cellId, buildPool: buildPool, simulate: simulate, solve: solve, toSlots: toSlots, validateLineup: validateLineup,
-    payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, autoSetups: autoSetups, autoBuild: autoBuild, BACK: BACK, DIVERSITY: DIVERSITY, scoreRuleOn: scoreRuleOn, scoreRuleFits: scoreRuleFits, STACK_MEASURED: STACK_MEASURED, topTotalGames: topTotalGames, OWN_LIMIT: OWN_LIMIT, ownLimitInfo: ownLimitInfo, lineupOwn: lineupOwn, swapPlayer: swapPlayer, swapOptions: swapOptions, SCRIPT_LIFT: SCRIPT_LIFT, SCRIPT_LINE: SCRIPT_LINE, SCRIPT_IDS: SCRIPT_IDS, scriptRoles: scriptRoles, scriptSide: scriptSide, scriptLabel: scriptLabel, scriptOdds: scriptOdds, applyScripts: applyScripts, scriptBuild: scriptBuild, topSlice: topSlice, INJ: INJ, WIND: WIND, LEARN: LEARN, archiveGames: archiveGames, archiveSlate: archiveSlate, archiveList: archiveList, learnWeeks: learnWeeks, realScore: realScore, realizedScript: realizedScript, bestShowdown: bestShowdown, replaySlate: replaySlate, weeklyCheck: weeklyCheck, learnVerdict: learnVerdict, learnSummary: learnSummary, winnerCompare: winnerCompare, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
+    payoutCurve: payoutCurve, paidShare: paidShare, houseCut: houseCut, isCash: isCash, feeIn: feeIn, bandPayouts: bandPayouts, contestFit: contestFit, autoSetups: autoSetups, autoBuild: autoBuild, BACK: BACK, DIVERSITY: DIVERSITY, scoreRuleOn: scoreRuleOn, scoreRuleFits: scoreRuleFits, STACK_MEASURED: STACK_MEASURED, topTotalGames: topTotalGames, OWN_LIMIT: OWN_LIMIT, leverageOf: leverageOf, ownLimitInfo: ownLimitInfo, lineupOwn: lineupOwn, swapPlayer: swapPlayer, swapOptions: swapOptions, SCRIPT_LIFT: SCRIPT_LIFT, SCRIPT_LINE: SCRIPT_LINE, SCRIPT_IDS: SCRIPT_IDS, scriptRoles: scriptRoles, scriptSide: scriptSide, scriptLabel: scriptLabel, scriptOdds: scriptOdds, applyScripts: applyScripts, scriptBuild: scriptBuild, topSlice: topSlice, INJ: INJ, WIND: WIND, LEARN: LEARN, archiveGames: archiveGames, archiveSlate: archiveSlate, archiveList: archiveList, learnWeeks: learnWeeks, realScore: realScore, realizedScript: realizedScript, bestShowdown: bestShowdown, replaySlate: replaySlate, weeklyCheck: weeklyCheck, learnVerdict: learnVerdict, learnSummary: learnSummary, winnerCompare: winnerCompare, parsePayoutTable: parsePayoutTable, generate: generate, exposure: exposure, overlap: overlap, teamExposure: teamExposure, entryRoom: entryRoom, explain: explain, stackOf: stackOf,
     lateSwap: lateSwap, alerts: alerts, exportUpload: exportUpload, exportEntries: exportEntries, entryLineup: entryLineup, findPlayer: findPlayer, readLineups: readLineups, ownLineup: ownLineup, lineupNotes: lineupNotes, lineupWhy: lineupWhy, STYLES: STYLES, STYLE_IDS: STYLE_IDS, styleSpecs: styleSpecs, styleMix: styleMix, spreadLimit: spreadLimit, MAX_LINEUPS: MAX_LINEUPS, SPREAD_POOL: SPREAD_POOL, checkLineups: checkLineups, gradeLineup: gradeLineup, pack: pack, unpack: unpack, lineupSalary: lineupSalary, lineupKey: lineupKey, mkLineup: mkLineup, phi: phi };
   if (typeof module !== "undefined") module.exports = api; else root.DFS = api;
 })(this);

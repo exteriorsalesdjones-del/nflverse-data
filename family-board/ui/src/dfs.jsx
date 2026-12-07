@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Autocomplete, Box, Button, Card, CardContent, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, LinearProgress, MenuItem, Slider, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import DFS from "../../artifact/dfs.js";
-import { FB, useStore, state as S, toast, ensureDfs, ensureDfsArchive, loadDfsDoc, saveDfsDoc, saveTextFile, bump, readLineupShots } from "./store.js";
+import { FB, useStore, state as S, toast, ensureDfs, ensureDfsArchive, ensureBets, loadDfsDoc, saveDfsDoc, saveTextFile, bump, readLineupShots } from "./store.js";
 import { Icon, P } from "./icons.jsx";
 
 /* DFS tab. Slates come from the sites' own files (DraftKings also from the hourly import); lineups are built in the
@@ -19,7 +19,7 @@ const TYPE = { aggressive: ["Aggressive", "secondary"], balanced: ["Balanced", "
 // what stacks did on real results (research log, run 11), from the numbers kept in the engine
 export const stackMeasured = () => { const m = DFS.STACK_MEASURED, p = (k) => (100 * m.top1[k]).toFixed(2) + "%";
   return `Measured on real results (${m.weeks} weeks, ${m.seasons}): lineups with the same projection that differ only in the stack reached the top 1% of comparable lineups this often: no stack ${p("none")}, quarterback + 1 ${p("1")}, quarterback + 2 ${p("2")}, + 1 and an opponent ${p("1b")}, + 2 and an opponent ${p("2b")}. That is a place among matched lineups, not in a real contest. Forcing a stack also costs projection (on four test slates ${m.cost["1"][0]} to ${m.cost["1"][1]} points for + 1 and ${m.cost["2"][0]} to ${m.cost["2"][1]} for + 2, about what the stack is worth), so the default lets the builder decide; it already pairs a quarterback with a teammate in most lineups.`; };
-export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, mode: "auto", goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, scoreRule: false, oneRb: true, noDstQb: false, qCut: true, wCut: true, top3: false, ownLim: false, applied: {}, scriptGame: null, script: "spread", result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, mineText: "", mine: null, ctype: "all", csort: "fit", roomOnly: false, styleSet: "same", style: "upside", styleList: null, styleAdj: {} };   // kept while you move between tabs
+export const U = { slate: null, upl: null, src: "app", marks: {}, contest: null, mode: "auto", goal: "mix", stack: "none", n: 5, aggr: 3, risk: 0.6, value: 0.5, maxShared: null, maxExp: null, scoreRule: false, oneRb: true, noDstQb: false, qCut: true, wCut: true, top3: false, ownLim: false, ownField: false, propsOn: true, hv: null, hvTiers: [2, 5, 10, 15], hvSims: 1000, hvTier: "all", hvAll: false, applied: {}, scriptGame: null, script: "spread", result: null, entries: null, doc: null, over: {}, feeLo: null, feeHi: null, mineText: "", mine: null, ctype: "all", csort: "fit", roomOnly: false, styleSet: "same", style: "upside", styleList: null, styleAdj: {} };   // kept while you move between tabs
 const tick = () => new Promise((r) => setTimeout(r, 0));
 // entry fee ranges for the contest finder: [label, lowest fee, highest fee] (null = no limit)
 const FEES = [["Any fee", null, null], ["$5 or less", null, 5], ["$6 to $25", 5.01, 25], ["$26 to $100", 25.01, 100], ["$101 to $500", 100.01, 500], ["Over $500", 500.01, null]];
@@ -68,7 +68,11 @@ export function DfsView() {
   useEffect(() => { ensureDfs(); }, []);
   useEffect(() => { if (store.uid && store.db && !U.doc) loadDfsDoc("dfs").then((d) => { U.doc = d || { contests: {}, lineups: [] }; applyLearned(U.doc.learn && U.doc.learn.applied); re(); }); }, [store.uid, store.db]);
   const proj = store.dfsProj, dk = store.dfsDk, results = store.dfsResults, slate = U.slate, contest = U.contest, rl = rulesFor(slate, contest);
-  const pool = useMemo(() => (slate ? DFS.buildPool(slate, proj || { players: {}, dst: {}, k: {}, model: {} }, { source: U.src, uploaded: U.upl, injuries: { questionable: U.qCut }, weather: { wind: U.wCut } }) : null), [slate, proj, U.upl, U.src, U.qCut, U.wCut]);
+  useEffect(() => { if (U.propsOn) ensureBets(); }, [U.propsOn]);
+  const bets = store.bets, feed = store.oddsFeed;
+  const propIx = useMemo(() => { if (!U.propsOn || !proj || !bets) return null; const wk = proj.week;
+    return { index: DFS.propsIndex(+bets.week === +wk ? bets.props : [], feed && +feed.week === +wk ? feed.rows : []), week: wk }; }, [U.propsOn, proj, bets, feed]);
+  const pool = useMemo(() => (slate ? DFS.buildPool(slate, proj || { players: {}, dst: {}, k: {}, model: {} }, { source: U.src, uploaded: U.upl, injuries: { questionable: U.qCut }, weather: { wind: U.wCut }, props: propIx || undefined }) : null), [slate, proj, U.upl, U.src, U.qCut, U.wCut, propIx]);
   const setSlate = (s) => { U.slate = s; U.marks = {}; U.result = null; if (U.applied.scriptSet && s && s.players.length) { if ((DFS.rules(s.key) || {}).single) U.mode = "script"; else if (U.mode === "script") U.mode = "auto"; } U.contest = s && s.players.length ? newContest(s, DFS.rules(s.key)) : null; setErr(null); re(); };
   const doc = U.doc || { contests: {}, lineups: [] };
   const persist = async (next) => { U.doc = next; re(); return saveDfsDoc("dfs", next); };
@@ -97,7 +101,7 @@ export function DfsView() {
       if (Object.values(U.marks).some((m) => m === "pool")) pool.players.forEach((p) => { if (!U.marks[p.id]) exclude[p.id] = 1; });
       const topG = !rl.single && U.top3 ? DFS.topTotalGames(pool, 3) : [];
       const stack = rl.single || U.stack === "none" ? null : { min: +U.stack[0], bringBack: U.stack.length > 1 };
-      const auto = U.mode === "auto", base = { rules: rl, contest, locks, cptLock: cpt, exclude, existing: myForContest.map((l) => l.saved.key), sims: 1500, useOwnership: pool.hasOwnership, stackGames: topG.length ? topG : undefined, ownLimit: !rl.single && U.ownLim && pool.hasOwnership ? true : undefined, single: rl.single ? { oneRb: U.oneRb, noDstVsQb: U.noDstQb } : undefined };
+      const auto = U.mode === "auto", base = { rules: rl, contest, locks, cptLock: cpt, exclude, existing: myForContest.map((l) => l.saved.key), sims: 1500, useOwnership: pool.hasOwnership, stackGames: topG.length ? topG : undefined, ownLimit: !rl.single && U.ownLim && pool.hasOwnership ? true : undefined, ownField: U.ownField && pool.hasOwnership ? true : undefined, single: rl.single ? { oneRb: U.oneRb, noDstVsQb: U.noDstQb } : undefined };
       const sp = U.mode === "script" ? scriptPick(pool, proj) : null, sty = U.mode === "style" ? DFS.styleSpecs(U.styleSet === "mix" ? styleList() : U.style, U.n, U.styleAdj) : null;
       const res = sty ? await DFS.generate(pool, model, { ...base, specs: sty.specs, risk: sty.risk, valueEmphasis: 0.5 }, (f, t) => setBusy([f, t]), tick)
         : sp ? await DFS.scriptBuild(pool, model, base, U.n, U.script === "spread" ? { spread: sp.game, odds: sp.odds ? { [sp.game]: sp.odds } : null } : { scripts: { [sp.game]: U.script } }, (f, t) => setBusy([f, t]), tick)
@@ -127,6 +131,7 @@ export function DfsView() {
 
       <SlateStep proj={proj} dk={dk} slate={slate} pool={pool} rl={rl} setSlate={setSlate} re={re} />
       {slate && pool && rl && <PoolStep pool={pool} rl={rl} re={re} />}
+      {slate && pool && rl && <HiddenStep pool={pool} rl={rl} model={model} re={re} />}
       {slate && contest && rl && <ContestStep slate={slate} contest={contest} rl={rl} list={dkList} fits={fits} pick={pickContest} re={re} mine={myForContest.length} />}
 
       {slate && contest && rl && (
@@ -142,6 +147,7 @@ export function DfsView() {
           </Stack>
           {!rl.single && <TopGames pool={pool} re={re} />}
           {!rl.single && <OwnLimit pool={pool} re={re} />}
+          <OwnField pool={pool} rl={rl} re={re} />
           {U.mode === "auto" ? <AutoNote contest={contest} n={U.n} rl={rl} /> : U.mode === "style" ? <StyleBox rl={rl} pool={pool} re={re} /> : U.mode === "script" ? <ScriptBox pool={pool} rl={rl} proj={proj} re={re} /> : <>
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
             <Box><Typography id="dfs-value-l" variant="body2">Value emphasis: {U.value < 0.34 ? "low" : U.value < 0.67 ? "medium" : "high"}</Typography>
@@ -224,6 +230,7 @@ function SlateStep({ proj, dk, slate, pool, rl, setSlate, re }) {
         {(pool.warnings || []).map((w, i) => <Alert key={i} severity="warning" sx={{ borderRadius: 2 }} data-testid="dfs-qb-warning">{w}</Alert>)}
         <InjuryLine pool={pool} re={re} />
         <WindLine pool={pool} re={re} />
+        <PropsLine pool={pool} re={re} ready={!U.propsOn || !!S.bets} />
         <BackLine pool={pool} />
         <RulesBox rl={rl} slate={slate} re={re} />
       </>}
@@ -263,9 +270,65 @@ export function WindLine({ pool, re }) {
   const why = (g) => { const bits = []; if (g.mph != null) bits.push(`${g.mph.toFixed(1)} mph wind`); if (g.pct != null) bits.push(`${Math.round(g.pct)}% ${/snow/.test(g.kind) ? "snow" : "rain"}`); else if (/rain|snow/.test(g.kind)) bits.push(`heavy ${/snow/.test(g.kind) ? "snow" : "rain"}`); return `${g.away} at ${g.home}: ${bits.join(" and ")}, ${Math.round(100 * g.keep)}%`; };
   return (<Box sx={{ display: "grid", gap: 0.5 }} data-testid="dfs-wind-line">
     <Typography variant="body2"><b>Bad weather: {inSlate.map(why).join("; ")}.</b> Kickoff forecast, open-air stadiums only. Wind is 15+ mph; rain or snow is a {w.wetPct}%+ chance or a moderate to heavy forecast.</Typography>
-    <FormControlLabel control={<Switch checked={U.wCut} onChange={(e) => { U.wCut = e.target.checked; U.result = null; re(); }} slotProps={{ input: { "data-testid": "dfs-wcut" } }} />} label={`Weather changes: quarterbacks, receivers, tight ends and kickers at ${Math.round(100 * w.keep)}% (${Math.round(100 * w.both)}% when windy and wet), running backs at ${Math.round(100 * w.rb)}%`} />
-    <Est>{U.wCut ? `${cut.length ? `Cut: ${list(cut)}. ` : ""}${up.length ? `Running backs up: ${list(up)}. ` : ""}` : ""}Defenses are left alone. In 2023–2026 open-air games with 15+ mph wind or rain, quarterbacks scored about 8% and receivers about 10% under the app's projections, and running backs about 3% under.</Est>
+    <FormControlLabel control={<Switch checked={U.wCut} onChange={(e) => { U.wCut = e.target.checked; U.result = null; re(); }} slotProps={{ input: { "data-testid": "dfs-wcut" } }} />} label={`Weather changes: quarterbacks, receivers, tight ends and kickers at ${Math.round(100 * w.keep)}% (${Math.round(100 * w.both)}% when windy and wet), running backs at ${Math.round(100 * w.rb)}%, defenses at ${Math.round(100 * (w.dst || 1))}%`} />
+    <Est>{U.wCut ? `${cut.length ? `Cut: ${list(cut)}. ` : ""}${up.length ? `Up: ${list(up)}. ` : ""}` : ""}In 2023–2026 open-air games with 15+ mph wind or rain, quarterbacks scored about 8% and receivers about 10% under the app's projections, running backs about 3% under, and defenses about 7% over (mostly in 2023).</Est>
   </Box>);
+}
+/* Sportsbook prop lines in the projection (his "Actually 1", Dec 7 2026). Off by default; on, each player with this
+   week's prop lines is counted half the app's own number and half the market's (artifact/dfs.js propBlend). Only the
+   app's own projection changes: a number from your file is used as it is. */
+export function PropsLine({ pool, re, ready }) {
+  const used = pool.players.filter((p) => p.propsUsed && p.src === "app" && p.appOwn != null), w = Math.round(100 * DFS.PROPS.w);
+  const up = used.filter((p) => p.app - p.appOwn >= 1).sort((a, b) => (b.app - b.appOwn) - (a.app - a.appOwn)), dn = used.filter((p) => p.appOwn - p.app >= 1).sort((a, b) => (a.app - a.appOwn) - (b.app - b.appOwn));
+  const list = (ps) => ps.slice(0, 5).map((p) => `${p.name} ${p.appOwn >= p.app ? "" : "+"}${(p.app - p.appOwn).toFixed(1)}`).join(", ") + (ps.length > 5 ? ` and ${ps.length - 5} more` : "");
+  return (<Box sx={{ display: "grid", gap: 0.5 }} data-testid="dfs-props-line">
+    <FormControlLabel control={<Switch checked={!!U.propsOn} onChange={(e) => { U.propsOn = e.target.checked; U.result = null; re(); }} slotProps={{ input: { "data-testid": "dfs-props-switch" } }} />} label={`Prop lines in projections: ${w}% sportsbook props, ${100 - w}% the app's own (on by default)`} />
+    {U.propsOn ? <Est>{!ready ? "Loading this week's prop lines…" : used.length ? `${used.length} players changed. ${up.length ? `Up: ${list(up)}. ` : ""}${dn.length ? `Down: ${list(dn)}. ` : ""}` : "No prop lines for this slate's players this week, so nothing changed. "}Uses FanDuel and DraftKings yards, catches and passing TD lines with the margin taken out, plus anytime TD prices. In Weeks 12 and 13 this cut the big misses a little and helped builder lineups in 14 of 22 Showdowns.</Est> : null}
+  </Box>);
+}
+/* Hidden value picks (his spec section 5, Dec 7 2026). Runs the simulated slates, finds the best lineup in each, and
+   lists players in few of those best lineups who still have real upside, in four tiers he can change. */
+const pct = (v, d = 0) => (v == null || !isFinite(v) ? "–" : `${(100 * v).toFixed(d)}%`);
+export function HiddenStep({ pool, rl, model, re }) {
+  const [busy, setBusy] = useState(null); const [err, setErr] = useState(null);
+  const h = U.hv && U.hv.pool === pool ? U.hv.res : null;
+  const run = async () => { setErr(null); setBusy(0); await tick();
+    const t = U.hvTiers.map((x) => +x / 100), names = DFS.HIDDEN.tiers.map((x) => x[1]);
+    if (t.some((x, i) => !(x > 0 && x < 1) || (i && x <= t[i - 1]))) { setBusy(null); setErr("Tiers need four rising numbers between 0 and 100."); return; }
+    try { const res = await DFS.hiddenValue(pool, model, rl, { sims: U.hvSims, tiers: t.map((x, i) => [x, names[i]]), single: rl.single ? { oneRb: U.oneRb } : undefined }, (d, n) => { setBusy(d / n); return tick(); });
+      if (res.error) setErr(res.error); else { U.hv = { pool, res }; } } catch (e) { setErr(String(e && e.message || e)); }
+    setBusy(null); re(); };
+  const tiers = h ? h.tiers : null, list = h ? h.hidden.filter((r) => U.hvTier === "all" || r.tier === U.hvTier) : [];
+  const line = (r, i) => (<Box key={r.id} sx={{ borderTop: i ? 1 : 0, borderColor: "divider", py: 0.75 }} data-testid="dfs-hv-row">
+    <Typography variant="body2"><b>{i + 1}. {r.name}</b> {r.pos} {r.team}, ${r.salary.toLocaleString()} · {r.tier}</Typography>
+    <Est>In {pct(r.share, 1)} of the best simulated lineups. {pct(r.x[2])} chance of 4x value, {pct(r.x[3])} of 5x, {pct(r.x[4])} of 6x. 90th percentile {r.p90.toFixed(1)} points ({r.ceilK.toFixed(1)}x salary), median {r.median.toFixed(1)}.{r.own != null ? ` Ownership ${pct(r.own, 1)} in your file, leverage ${r.lev >= 0 ? "+" : ""}${(100 * r.lev).toFixed(1)} points.` : ""}{r.q ? " Questionable." : ""}</Est>
+  </Box>);
+  return (
+    <Sec id="hidden" title="Hidden value picks" sub="Players in under 15% of the best simulated lineups who still have a real chance at a big game. A low share alone isn't value: players with no clear role or under a 5% chance of 4x value are left off.">
+      <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}>
+        <TextField select size="small" label="Simulations" value={U.hvSims} onChange={(e) => { U.hvSims = +e.target.value; re(); }} sx={{ minWidth: 140 }} slotProps={{ htmlInput: { "data-testid": "dfs-hv-sims" } }}>
+          {[1000, 2500, 5000].map((n) => <MenuItem key={n} value={n}>{n.toLocaleString()}</MenuItem>)}</TextField>
+        {U.hvTiers.map((v, i) => <TextField key={i} size="small" type="number" label={`${DFS.HIDDEN.tiers[i][1]} under %`} value={v} onChange={(e) => { U.hvTiers[i] = e.target.value; re(); }} sx={{ width: 150 }} />)}
+        <Button variant="contained" onClick={run} disabled={busy !== null} data-testid="dfs-hv-run">{h ? "Run again" : "Find hidden value"}</Button>
+      </Stack>
+      {busy !== null && <LinearProgress variant="determinate" value={100 * busy} />}
+      {err && <Alert severity="error" sx={{ borderRadius: 2 }}>{err}</Alert>}
+      {h && <>
+        <Est>{h.solved.toLocaleString()} simulated slates. The biggest change in any player's share between the first half of them and all of them was {(100 * h.drift).toFixed(1)} points{h.drift > 0.03 ? ", so more simulations would steady the list" : ""}. {h.left} more low-share players were left off for a small role or little upside.</Est>
+        <ToggleButtonGroup size="small" exclusive value={U.hvTier} onChange={(e, v) => { if (v) { U.hvTier = v; re(); } }} sx={{ flexWrap: "wrap" }}>
+          <ToggleButton value="all">All ({h.hidden.length})</ToggleButton>
+          {tiers.map((t) => <ToggleButton key={t[1]} value={t[1]}>{t[1]} ({h.hidden.filter((r) => r.tier === t[1]).length})</ToggleButton>)}
+        </ToggleButtonGroup>
+        <Box data-testid="dfs-hv-list">{list.length ? list.slice(0, 25).map(line) : <Est>No player in this tier.</Est>}</Box>
+        <Est>Ranked by a Hidden Value Score: mostly the 90th-percentile score per $1,000, plus a little for the share of best lineups. On 23 past Showdowns, the top 3 by this score scored {DFS.HIDDEN.test.top} points per $1,000 of salary against {DFS.HIDDEN.test.base} for all the low-share players with upside, but {DFS.HIDDEN.test.zero} of them scored nothing. These are long shots. Ownership isn't in the score, because there are no past ownership files to test it on.{h.withOwnership ? " Leverage is the share of best lineups minus your file's ownership." : " Load a file with ownership to see leverage."}</Est>
+        <FormControlLabel control={<Switch checked={U.hvAll} onChange={(e) => { U.hvAll = e.target.checked; re(); }} />} label="Show every player's simulation numbers" />
+        {U.hvAll && <Box sx={{ overflowX: "auto" }} data-testid="dfs-hv-table"><table style={{ borderCollapse: "collapse", fontSize: 12, whiteSpace: "nowrap" }}>
+          <thead><tr>{["Player", "Salary", "Best lineups", "Own", "Leverage", "Average", "Median", "90th", "2x", "3x", "4x", "5x", "6x"].map((x) => <th key={x} style={{ textAlign: "left", padding: "2px 6px" }}>{x}</th>)}</tr></thead>
+          <tbody>{h.rows.map((r) => <tr key={r.id}><td style={{ padding: "2px 6px" }}>{r.name} {r.pos}</td><td style={{ padding: "2px 6px" }}>${r.salary.toLocaleString()}</td><td style={{ padding: "2px 6px" }}>{pct(r.share, 1)}</td><td style={{ padding: "2px 6px" }}>{pct(r.own, 1)}</td>
+            <td style={{ padding: "2px 6px" }}>{r.lev == null ? "–" : `${r.lev >= 0 ? "+" : ""}${(100 * r.lev).toFixed(1)}`}</td><td style={{ padding: "2px 6px" }}>{r.avg.toFixed(1)}</td><td style={{ padding: "2px 6px" }}>{r.median.toFixed(1)}</td><td style={{ padding: "2px 6px" }}>{r.p90.toFixed(1)}</td>
+            {r.x.map((v, j) => <td key={j} style={{ padding: "2px 6px" }}>{pct(v)}</td>)}</tr>)}</tbody></table></Box>}
+      </>}
+    </Sec>);
 }
 function RulesBox({ rl, slate, re }) {
   const [open, setOpen] = useState(slate.key === "fd:single");
@@ -340,6 +403,22 @@ export function OwnLimit({ pool, re }) {
   </Box>);
 }
 
+export function OwnField({ pool, rl, re }) {
+  const n = pool.hasOwnership ? pool.players.filter((p) => p.own != null).length : 0;
+  return (<Box data-testid="dfs-ownfield">
+    <FormControlLabel control={<Switch checked={!!U.ownField && n > 0} disabled={!n} onChange={(e) => { U.ownField = e.target.checked; U.result = null; re(); }} slotProps={{ input: { "data-testid": "dfs-ownfield-switch" } }} />} label="Rival lineups from my ownership file (off by default)" />
+    <Est>{n ? `Your lineups are scored against ${rl.single ? 400 : 150} simulated rival lineups built so each player shows up about as often as your file's ownership says (${n} players have one), in place of rivals built from the app's projections. ${rl.single ? "In Showdown it also estimates how many other entries likely have the same lineup. " : ""}Tested on one slate only (today's Flea Flicker main): it matched the ownership within about 2 points but changed the lineups very little.` : "Needs a projection file with an ownership column (step 1). With none, rivals are built from the app's projections as before."}</Est>
+  </Box>);
+}
+
+export function Leverage({ L }) {
+  const lev = DFS.leverageOf(L).slice(0, 6);
+  if (!lev.length) return null;
+  return (<Box data-testid="dfs-leverage"><Typography variant="body2" sx={{ fontWeight: 700 }}>Leverage (your lineups vs your file's ownership)</Typography>
+    {lev.map((x) => <Typography key={x.id} variant="body2">{x.name} ({x.pos}, {x.team}): in {x.lineups} of {L.length} ({Math.round(x.share * 100)}%), owned {Math.round(x.own * 100)}%, so {x.lev >= 0 ? `${Math.round(x.lev * 100)} points heavier` : `${Math.round(-x.lev * 100)} points lighter`} than the field.</Typography>)}
+  </Box>);
+}
+
 export function TopGames({ pool, re }) {
   const tot = {}; pool.players.forEach((p) => { if (p.game && p.gameTotal != null) tot[p.game] = p.gameTotal; });
   const n = Object.keys(tot).length, top = DFS.topTotalGames(pool, 3);
@@ -411,7 +490,7 @@ function PoolStep({ pool, rl, re }) {
         <FileButton label={U.upl ? "Replace projections file" : "Upload projections file"} onText={onProj} testid="dfs-upload-proj" />
       </Stack>
       {U.upl && <Est>Your file "{U.upl.name}": {U.upl.rows.length} rows, columns used: {Object.values(U.upl.columns).join(", ")}. {st.uploadUnmatched ? `${st.uploadUnmatched} rows matched no player in this slate. ` : ""}{U.src === "app" && U.upl.columns.proj ? "Shown beside the app's numbers for comparison." : ""}{U.upl.kind === "standings" ? " This is a finished contest's standings file: only how often each player was really picked is read, never anyone's score or name. It fits reviewing that slate; before a slate locks nobody knows real ownership." : ""}</Est>}
-      <Est>Floor and ceiling are the 15th and 85th percentile of what past players projected in the same range scored. Ownership: {pool.hasOwnership ? "from your file" : "unavailable (no free reliable source; upload a file with an ownership column to use it)"}. Routes run: unavailable during the season.</Est>
+      <Est>Floor and ceiling are the 15th and 85th percentile of what past players projected in the same range scored. Each player also shows his median, his middle half (25th to 75th) and his 90th and 95th. In Weeks 12 and 13, of {DFS.PCT_CHECK.n} players, {pc(DFS.PCT_CHECK.under.p25)} scored under their 25th, {pc(DFS.PCT_CHECK.under.p50)} under their median, {pc(DFS.PCT_CHECK.under.p75)} under their 75th, {pc(DFS.PCT_CHECK.under.p90)} under their 90th and {pc(DFS.PCT_CHECK.under.p95)} under their 95th. Ownership: {pool.hasOwnership ? "from your file" : "unavailable (no free reliable source; upload a file with an ownership column to use it)"}. Routes run: unavailable during the season.</Est>
       {open && <>
         <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
           <TextField label="Find a player or team" value={q} onChange={(e) => setQ(e.target.value)} size="small" sx={{ flex: 1, minWidth: 180 }} />
@@ -423,6 +502,7 @@ function PoolStep({ pool, rl, re }) {
               <Box sx={{ minWidth: 0 }}>
                 <Typography sx={{ fontWeight: 700 }} noWrap>{p.name} <Typography component="span" variant="body2" color="text.secondary">{p.pos} · {p.team}{p.opp ? ` v ${p.opp}` : ""} · {money(p.salary)}</Typography></Typography>
                 <Typography variant="body2" color="text.secondary">{p.proj === null ? `No projection: ${p.why || "unknown"}` : `Proj ${f1(p.proj)} (${p.src})${U.src === "app" && p.up != null ? ` · your file ${f1(p.up)}` : ""}${U.src === "upload" && p.app != null ? ` · app ${f1(p.app)}` : ""} · floor ${f1(p.floor)} · ceiling ${f1(p.ceil)}${p.own != null ? ` · own ${pc(p.own)}` : ""}`}
+                  {(() => { const t = p.proj === null ? null : DFS.pctiles(p); return t ? ` · median ${f1(t.p50)} · middle half ${f1(t.p25)} to ${f1(t.p75)} · 90th ${f1(t.p90)} · 95th ${f1(t.p95)}${p.fcSrc === "your file" ? " (app's ranges at your projection)" : ""}` : ""; })()}
                   {p.usage && (p.usage.proj_tgt != null || p.usage.proj_car != null) ? ` · ${p.pos === "QB" ? `${f1(p.usage.proj_att)} pass att` : `${f1(p.usage.proj_car)} car, ${f1(p.usage.proj_tgt)} tgt`}${p.usage.snap != null ? `, ${pc(p.usage.snap)} snaps` : ""}` : ""}</Typography>
                 <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap", mt: 0.25 }}>
                   {p.value && <Chip size="small" color="success" label="Value" />}{p.status && <Chip size="small" color={p.out ? "error" : "warning"} label={p.status} />}{p.outBy === "report" && <Chip size="small" color="error" label={p.inj} />}{p.flags.slice(0, 3).map((f) => <Chip key={f} size="small" variant="outlined" label={f} />)}
@@ -554,13 +634,14 @@ export function LineupCard({ lu, i, rl, pool, children }) {
         <Typography sx={{ fontWeight: 700 }}>Lineup {i + 1}</Typography>{lu.spec ? <Chip size="small" color={lu.style === "safe" ? "primary" : lu.style === "allin" ? "secondary" : "warning"} label={lu.spec.label} data-testid="dfs-style-chip" /> : lu.type && TYPE[lu.type] && <Chip size="small" color={TYPE[lu.type][1]} label={TYPE[lu.type][0]} />}
         {scriptText(lu) && <Chip size="small" variant="outlined" color="info" label={`Script: ${scriptText(lu)}`} data-testid="dfs-script-chip" />}
         {lu.edited ? <Chip size="small" variant="outlined" label={`Edited by you${lu.builtAs ? ` (built as ${TYPE[lu.builtAs] ? TYPE[lu.builtAs][0] : lu.builtAs})` : ""}`} data-testid="dfs-edited-chip" /> : null}
-        <Typography variant="body2" color="text.secondary">{money(lu.salary)} used · {money(unused)} left · projected {f1(lu.proj)}{lu.sim ? ` · floor ${f1(lu.sim.p15)} · ceiling ${f1(lu.sim.p85)}` : ""}</Typography>
+        <Typography variant="body2" color="text.secondary">{money(lu.salary)} used · {money(unused)} left · projected {f1(lu.proj)}{lu.sim ? ` · floor ${f1(lu.sim.p15)} · ceiling ${f1(lu.sim.p85)}` : ""}{lu.sim && lu.sim.p75 != null ? ` · median ${f1(lu.sim.p50)} · middle half ${f1(lu.sim.p25)} to ${f1(lu.sim.p75)} · 90th ${f1(lu.sim.p90)} · 95th ${f1(lu.sim.p95)}` : ""}</Typography>
       </Stack>
       <LineupTable lu={lu} />
       {scriptText(lu) && lu.scriptProj != null && <Typography variant="body2" data-testid="dfs-script-line">Built for: <b>{scriptText(lu)}</b>. If that happens this lineup projects {f1(lu.scriptProj)}; with no script it projects {f1(lu.proj)}.</Typography>}
       {why.head ? <Typography variant="body2">{why.head}</Typography> : ex.notes.map((n, k) => <Typography key={k} variant="body2">{n}</Typography>)}
       <Box data-testid="dfs-why"><Typography variant="body2" sx={{ fontWeight: 700 }}>Why each player</Typography>
         {why.players.map((p) => <Typography key={(p.captain ? "c" : "") + p.id} variant="body2"><b>{p.name}</b>{p.captain ? ` (${rl.slots[0][0]})` : ""}: projects {f1(p.proj)}, ceiling {f1(p.ceil)}. {p.role}</Typography>)}</Box>
+      {lu.dup && <Typography variant="body2" data-testid="dfs-dup-line">{lu.dup.seen ? `Duplicates: this exact lineup showed up ${lu.dup.seen} time${lu.dup.seen === 1 ? "" : "s"} in ${lu.dup.of} simulated rival lineups, about ${Math.round(lu.dup.expected)} other entr${Math.round(lu.dup.expected) === 1 ? "y" : "ies"} in a contest this size.` : `Duplicates: not seen in ${lu.dup.of} simulated rival lineups, so probably fewer than about ${Math.max(1, Math.round(lu.dup.under))} other entries in a contest this size.`} An estimate from your file's ownership.</Typography>}
       {lu.ownInfo && <Typography variant="body2" data-testid="dfs-own-line">Ownership (your file): {Math.round(lu.ownInfo.total * 100)}% in total, {lu.ownInfo.high} player{lu.ownInfo.high === 1 ? "" : "s"} over 20%.</Typography>}
       {lu.sim && <Est>On simulated slates against an assumed field: beat its cash line {pc(lu.sim.cash)} of the time, finished in its top {pc(lu.sim.tail)} {pc(lu.sim.top1)} of the time. Unvalidated: use these to compare lineups, not as odds.</Est>}
       {ex.value.length > 0 && <Box><Typography variant="body2" sx={{ fontWeight: 700 }}>Value plays (★)</Typography>
@@ -657,12 +738,13 @@ export function Results({ res, rl, pool, model, contest, slate, onSave, download
       {res.auto && <AutoPicked auto={res.auto} contest={res.contest} />}
       {warn.map((w, i) => <Alert key={i} severity="warning" sx={{ borderRadius: 2 }}>{w}</Alert>)}
       <Est>{res.fieldNote}</Est>
+      {pool.hasOwnership && <Leverage L={L} />}
       {res.contest && (res.contest.siteId || res.contest.name) && (String(res.contest.siteId || "") !== String(contest.siteId || "") || res.contest.name !== contest.name) &&
         <Alert severity="info" sx={{ borderRadius: 2 }} data-testid="dfs-built-for">These lineups were built for {res.contest.name || "the contest you had before"}. Rebuild to tune them for {contest.name || "this contest"}: its paid places and top slice are different.</Alert>}
       <BestContests fits={fits} contest={contest} pick={pick} n={L.length} />
       {L.some((l) => l.edited && !l.sim) && <Alert severity="info" sx={{ borderRadius: 2 }} data-testid="dfs-edited-note" action={<Button color="inherit" size="small" disabled={rescoring} onClick={async () => {
           setRescoring(true);
-          try { const r = await DFS.checkLineups(pool, model, L, { rules: rl, contest: res.contest || contest, useOwnership: pool.hasOwnership }, () => {}, tick);
+          try { const r = await DFS.checkLineups(pool, model, L, { rules: rl, contest: res.contest || contest, useOwnership: pool.hasOwnership, ownField: U.ownField && pool.hasOwnership ? true : undefined }, () => {}, tick);
             if (r.error) toast(r.error); else { res.set = { anyTop: r.set.anyTop, anyCash: r.set.anyCash, tail: r.tail, paid: r.paid }; res.rescored = { at: new Date().toISOString(), sims: r.sims }; } }
           catch (e) { toast("Scoring stopped: " + ((e && e.message) || e)); }
           setRescoring(false); re(); }} data-testid="dfs-rescore">{rescoring ? "Scoring…" : "Score the set again"}</Button>}>

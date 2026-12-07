@@ -864,7 +864,9 @@ test("high wind: QB, WR, TE and K in an open-air game with 15+ mph forecast wind
   ["Qb Windy", "Wr Windy", "Te Windy", "Kick One"].forEach((n) => { const a = P2(on, n), b = P2(off, n);
     assert.ok(Math.abs(a.proj - 0.85 * b.proj) < 1e-9, n); assert.strictEqual(a.windMph, 18.2); assert.ok(/^High wind \(18\.2 mph forecast at kickoff\): counted at 85% \(\d+\.\d before\)$/.test(a.flags[0]), a.flags[0]);
     assert.ok(/not changed \(the switch is off\)/.test(b.flags[0])); });
-  ["Browns", "Qb Calm", "Qb Roof", "Kick Two"].forEach((n) => { assert.strictEqual(P2(on, n).proj, P2(off, n).proj, n); assert.ok(!P2(on, n).windCut, n); });
+  ["Qb Calm", "Qb Roof", "Kick Two"].forEach((n) => { assert.strictEqual(P2(on, n).proj, P2(off, n).proj, n); assert.ok(!P2(on, n).windCut, n); });
+  assert.ok(Math.abs(P2(on, "Browns").proj - 1.05 * P2(off, "Browns").proj) < 1e-9); assert.strictEqual(on.stats.dstBoost, 1);
+  assert.ok(/^High wind \(18\.2 mph forecast at kickoff\): defenses counted at 105%/.test(P2(on, "Browns").flags[0]), P2(on, "Browns").flags[0]);
   assert.ok(Math.abs(P2(on, "Rb Windy").proj - 1.1 * P2(off, "Rb Windy").proj) < 1e-9); assert.strictEqual(P2(on, "Rb Windy").wxBoost, 1.1);
   assert.ok(/^High wind \(18\.2 mph forecast at kickoff\): running backs counted at 110%/.test(P2(on, "Rb Windy").flags[0]), P2(on, "Rb Windy").flags[0]);
   assert.strictEqual(on.stats.wind, 4); assert.strictEqual(on.stats.rbBoost, 1); assert.strictEqual(off.stats.wind, 0); assert.strictEqual(on.wind.on, true); assert.strictEqual(off.wind.on, false);
@@ -909,4 +911,75 @@ test("editing a built lineup: any spot swapped for an eligible player; cap, posi
   const sp = poolOf(sd), rs = D.rules("dk:showdown"), g = await D.generate(sp, M, { rules: rs, genSims: 200, sims: 300, reportSims: 300, seed: 3, plan: ["aggressive"] });
   const c = g.lineups[0], co = D.swapOptions(c, 0, rs, sp).filter((o) => o.fits)[0], cn = D.swapPlayer(c, 0, co.player, rs, sp);
   assert.ok(!cn.error, cn.error); assert.strictEqual(cn.slots[0].captain, true); assert.strictEqual(co.salary, co.player.cptSalary || Math.round(co.player.salary * 1.5), "a new captain pays the captain's salary");
+});
+
+test("rival lineups from ownership: the field matches the file's ownership; leverage per player; Showdown duplicate estimates", async () => {
+  const up = upOf(main), ranked = up.rows.filter((r) => r.proj).sort((a, b) => b.proj - a.proj);
+  ranked.forEach((r, i) => { r.own = i < 6 ? 0.45 - 0.04 * i : i < 40 ? 0.12 : 0.01; });
+  const pool = D.buildPool(main, { model: M, players: {}, dst: {}, k: {} }, { source: "upload", uploaded: up }), rl = D.rules("dk:classic"), base = { rules: rl, genSims: 300, sims: 500, reportSims: 500, seed: 9 };
+  const on = await D.generate(pool, M, { ...base, plan: ["aggressive", "balanced", "aggressive"], ownField: true, debugField: true });
+  assert.strictEqual(on.lineups.length, 3); assert.ok(on.ownField && on.ownField.lineups === 150, "a 150-lineup field");
+  assert.ok(on.ownField.avgMiss < 0.05, "field shares within 5 points of the file on average: " + on.ownField.avgMiss);
+  assert.strictEqual(new Set(on.fieldLineups.map((l) => l.key)).size, on.fieldLineups.length, "Classic field: no two the same");
+  assert.match(on.fieldNote, /built to match your file's ownership/);
+  assert.ok(on.leverage.length > 0 && on.leverage.every((x) => Math.abs(x.lev - (x.share - x.own)) < 2e-3 && x.lineups >= 1));
+  assert.ok(on.lineups.every((l) => !l.dup), "no duplicate estimate in Classic");
+  const off = await D.generate(pool, M, { ...base, plan: ["aggressive"] });
+  assert.strictEqual(off.ownField, null); assert.ok(off.leverage && off.leverage.length, "leverage shows whenever the file has ownership");
+  const none = await D.generate(poolOf(main), M, { ...base, plan: ["aggressive"], ownField: true });
+  assert.strictEqual(none.ownField, null); assert.strictEqual(none.leverage, null, "no ownership: built as before, no leverage");
+  // Showdown: a bigger field that keeps duplicates, and a duplicate estimate per lineup
+  const sUp = upOf(sd), sRank = sUp.rows.filter((r) => r.proj).sort((a, b) => b.proj - a.proj);
+  sRank.forEach((r, i) => { r.own = i < 4 ? 0.7 - 0.1 * i : i < 12 ? 0.25 : 0.03; });
+  const sPool = D.buildPool(sd, { model: M, players: {}, dst: {}, k: {} }, { source: "upload", uploaded: sUp }), srl = D.rules("dk:showdown");
+  const s = await D.generate(sPool, M, { rules: srl, genSims: 300, sims: 500, reportSims: 500, seed: 4, plan: ["aggressive", "balanced"], ownField: true, contest: { kind: "tournament", field: 5000 } });
+  assert.ok(s.ownField && s.ownField.lineups === 400 && s.ownField.dupes, "a 400-lineup Showdown field");
+  s.lineups.forEach((l) => { assert.ok(l.dup && l.dup.of === 400 && l.dup.seen >= 0); if (l.dup.seen) assert.ok(Math.abs(l.dup.expected - l.dup.seen / 400 * 4999) < 0.1); else assert.ok(l.dup.under > 0); });
+});
+
+test("prop lines in projections: line -> average, margin removed, half blend, TDs split, off by default, week must match", () => {
+  assert.ok(Math.abs(D.devigOver(-110, -110) - 0.5) < 1e-9);
+  const m = D.meanFromLine("rec_yds", 45.5, 0.5); assert.ok(m > 45.5 && m < 60, "a yardage line's average sits above the line: " + m);
+  assert.ok(Math.abs(D.meanFromLine("rec", 3.5, 0.5) - 3.67) < 0.02, "catches as counts");
+  const ix = D.propsIndex([{ id: "A", s: "rec_yds", l: 45.5, f: 0.5 }, { id: "A", s: "rec_yds", l: 47.5, over: { a: -110 }, under: { a: -110 } }, { id: "A", s: "rush_att", l: 3.5, f: 0.5 }, { id: "B", s: "rec", l: 2.5, f: 0.99 }],
+    [{ market: "anytime_td", gsis_id: "A", fair_p: 0.4 }, { market: "2plus_td", gsis_id: "A", fair_p: 0.1 }]);
+  assert.ok(ix.A.rec_yds > 46 && ix.A.rush_att === undefined && ix.A.n === 3, "two lines averaged; no stat the projection doesn't use");
+  assert.ok(Math.abs(ix.A.td - -Math.log(0.6)) < 1e-9 && !ix.B, "anytime TD only; a one-sided 99% line is skipped");
+  const c = { rec: 4, rec_yds: 40, rec_td: 0.3, rush_yds: 2, rush_td: 0.1 }, b = D.propBlend(c, ix.A, "WR");
+  assert.ok(Math.abs(b.c.rec_yds - (20 + ix.A.rec_yds / 2)) < 1e-9 && b.c.rec === 4 && b.used.join() === "rec_yds,td");
+  assert.ok(Math.abs(b.c.rec_td + b.c.rush_td - (0.2 + ix.A.td / 2)) < 1e-9 && Math.abs(b.c.rec_td / b.c.rush_td - 3) < 1e-9, "TDs split as the app splits them");
+  assert.strictEqual(D.propBlend(c, ix.A, "QB").used.indexOf("td"), -1, "no anytime TD for quarterbacks");
+  const sp = { site: "dk", players: [{ id: "1", name: "Pat Example", pos: "WR", team: "KC", opp: "LV", game: "KC@LV", salary: 5000 }] };
+  const proj = { week: 14, model: { dist: M.dist, yard_cv: { rec_yds: 0.715 } }, players: { A: { n: "Pat Example", t: "KC", p: "WR", c: c } }, dst: {}, k: {} };
+  const off = D.buildPool(sp, proj, {}).players[0], on = D.buildPool(sp, proj, { props: { index: ix, week: 14 } }).players[0], wrong = D.buildPool(sp, proj, { props: { index: ix, week: 13 } }).players[0];
+  assert.ok(!off.propsUsed && on.propsUsed && on.app > off.app && Math.abs(on.appOwn - off.app) < 1e-9, "on: the blend; off: as before");
+  assert.ok(/prop lines/.test(on.flags.join()), "the player's reasons say so"); assert.ok(!wrong.propsUsed, "another week's lines are not used");
+});
+
+test("hidden value picks: share of best simulated lineups, value chances, four tiers, upside filter, stability check", async () => {
+  const pool = poolOf(sd), rl = D.rules("dk:showdown");
+  const h = await D.hiddenValue(pool, M, rl, { sims: 400, seed: 3 });
+  assert.ok(!h.error && h.solved === 400, "every simulated slate solved");
+  const tot = h.rows.reduce((a, r) => a + r.share, 0); assert.ok(Math.abs(tot - rl.slots.length) < 1e-6, "shares add up to the roster size: " + tot);
+  h.rows.forEach((r) => { for (let k = 1; k < 5; k++) assert.ok(r.x[k] <= r.x[k - 1] + 1e-12, "6x never likelier than 5x"); assert.ok(r.median <= r.p90 + 1e-9); });
+  assert.ok(h.drift >= 0 && h.drift < 0.2, "first half vs all: " + h.drift);
+  assert.ok(h.hidden.length > 0 && h.hidden.every((r) => r.share < 0.15 && r.x[2] >= D.HIDDEN.minP4 && r.pos !== "K" && !r.out), "only low-share players with a 5%+ chance of 4x");
+  h.hidden.forEach((r) => assert.strictEqual(r.tier, D.hiddenTier(r.share, h.tiers)));
+  for (let i = 1; i < h.hidden.length; i++) assert.ok(h.hidden[i - 1].score >= h.hidden[i].score, "ranked by score");
+  assert.strictEqual(D.hiddenTier(0.01, D.HIDDEN.tiers), "Deep Sleeper"); assert.strictEqual(D.hiddenTier(0.12, D.HIDDEN.tiers), "Underutilized Value"); assert.strictEqual(D.hiddenTier(0.2, D.HIDDEN.tiers), null);
+  assert.ok(!h.withOwnership && h.rows.every((r) => r.own == null && r.lev == null), "no ownership file: none made up");
+  const t = await D.hiddenValue(pool, M, rl, { sims: 400, seed: 3, tiers: [[0.01, "Deep Sleeper"], [0.03, "High-Risk Sleeper"], [0.06, "Contrarian Value"], [0.08, "Underutilized Value"]] });
+  assert.ok(t.hidden.every((r) => r.share < 0.08), "his own tier limits are used");
+  const pick = pool.players.find((p) => p.id === h.hidden[0].id); pick.roleKnown = true; pick.role = false;
+  const r2 = await D.hiddenValue(pool, M, rl, { sims: 400, seed: 3 }); assert.ok(!r2.hidden.some((r) => r.id === pick.id), "a small role in the usage data keeps a player off");
+});
+
+test("fuller percentiles: each player's median, middle half, 90th and 95th from his outcome curve; lineups get them too", async () => {
+  const pool = poolOf(sd), p = pool.players.filter((x) => x.proj !== null).sort((a, b) => b.proj - a.proj)[0], t = D.pctiles(p);
+  assert.ok(t && t.p15 === p.floor && t.p85 === p.ceil, "floor and ceiling are the same 15th and 85th as before");
+  const order = ["p10", "p15", "p25", "p50", "p75", "p85", "p90", "p95", "p99"]; for (let i = 1; i < order.length; i++) assert.ok(t[order[i]] >= t[order[i - 1]], order[i] + " >= " + order[i - 1]);
+  assert.strictEqual(D.pctiles({ curve: null }), null, "no curve, no percentiles");
+  const u = D.PCT_CHECK.under; assert.ok(u.p25 < u.p50 && u.p50 < u.p75 && u.p75 < u.p90 && u.p90 < u.p95);
+  const r = await D.generate(pool, M, { rules: D.rules("dk:showdown"), genSims: 200, sims: 300, reportSims: 300, seed: 2, plan: ["aggressive"] });
+  const s = r.lineups[0].sim; assert.ok(s.p15 <= s.p25 && s.p25 <= s.p50 && s.p50 <= s.p75 && s.p75 <= s.p85 && s.p85 <= s.p90 && s.p90 <= s.p95, "lineup percentiles in order");
 });

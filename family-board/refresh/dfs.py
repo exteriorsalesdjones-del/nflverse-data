@@ -683,9 +683,9 @@ def curve(tab: dict, mu: float) -> list:
 
 # Bad weather (Derek's rules, Dec 6 2026; same as artifact/dfs.js WIND): an open-air game is flagged when its kickoff
 # forecast has 15+ mph wind, or steady rain or snow (a 70%+ chance, or a moderate or heavy rain or snow forecast).
-# QB, WR, TE and K there are counted at 85%, or 75% when windy and wet; RBs at 110%. The archive keeps the projection
+# QB, WR, TE and K there are counted at 85%, or 75% when windy and wet; RBs at 110%; defenses at 105%. The archive keeps the projection
 # as the page showed it.
-WIND = {"mph": 15.0, "wet_pct": 70.0, "keep": 0.85, "both": 0.75, "rb": 1.10, "positions": ("QB", "WR", "TE", "K")}
+WIND = {"mph": 15.0, "wet_pct": 70.0, "keep": 0.85, "both": 0.75, "rb": 1.10, "dst": 1.05, "positions": ("QB", "WR", "TE", "K")}
 
 
 def wind_keep(game: dict | None, pos: str) -> float:
@@ -700,6 +700,8 @@ def wind_keep(game: dict | None, pos: str) -> float:
         return 1.0
     if pos == "RB":
         return WIND["rb"]
+    if pos == "DST":
+        return WIND["dst"]
     if pos in WIND["positions"]:
         return WIND["both"] if windy and wet else WIND["keep"]
     return 1.0
@@ -747,7 +749,8 @@ def archive(outdir: Path = OUT, now: datetime | None = None) -> dict | None:
                 wk["players"][pid] = [v["n"], v["t"], v["p"], v["g"]] + fc(kw * mean_points(v["c"], "dk", cv), "dk", v["p"]) + fc(kw * mean_points(v["c"], "fd", cv), "fd", v["p"])
         for team, v in (proj.get("dst") or {}).items():
             if v.get("g") in fresh and v.get("mean") is not None:
-                wk["players"]["DST:" + team] = [team, team, "DST", v["g"]] + fc(v["mean"], "dk", "DST") + fc(v["mean"], "fd", "DST")
+                kw = wind_keep(gby.get(v["g"]), "DST")
+                wk["players"]["DST:" + team] = [team, team, "DST", v["g"]] + fc(kw * v["mean"], "dk", "DST") + fc(kw * v["mean"], "fd", "DST")
         for pid, v in (proj.get("k") or {}).items():
             if v.get("g") in fresh and v.get("mean") is not None:
                 kw = wind_keep(gby.get(v["g"]), "K")
