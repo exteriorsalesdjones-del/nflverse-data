@@ -3,6 +3,7 @@ import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, LinearProgress, M
 import DFS from "../../artifact/dfs.js";
 import { FB, toast, readContestShots } from "./store.js";
 import { U, Sec, Est, FileButton, money, f1, pc, shortContest, fromDk, newContest, scriptPick, tick } from "./dfs.jsx";
+import { stampCfg } from "./tracker.jsx";   // results tracker (Dec 7 2026)
 
 /* "Your contests tonight" (Dec 7 2026, Derek's "All five"). The work done by hand in chat that day, in the app:
    1. load every contest he entered on this slate (entries file, a screenshot of his Upcoming list, or the lobby list),
@@ -143,7 +144,7 @@ function NightPlan({ night, rows, rl, pool, model, slate, doc, persist, download
   async function saveAll() { const now = new Date().toISOString(); let next = doc, n = 0;
     groups.forEach((g) => { const cid = "dk" + g.row.id; g.items.forEach((it, i) => { if (next.lineups.some((x) => x.cid === cid && x.saved.key === it.lu.key)) return; n++;
       next = { ...next, contests: { ...next.contests, [cid]: { ...newContest(slate, rl), ...fromDk(g.row.c), table: g.row.table || null, id: cid, slateKey: slate.key, slateLabel: slate.label || rl.name, slateId: slate.slateId || null } },
-        lineups: next.lineups.concat([{ id: "l" + Date.now() + "n" + n, cid, saved: DFS.pack(it.lu), savedAt: now, entered: false }]) }; }); });
+        lineups: next.lineups.concat([{ id: "l" + Date.now() + "n" + n, cid, saved: DFS.pack(it.lu), savedAt: now, entered: false, cfg: stampCfg(pool, rl, it.lu, "tonight") }]) }; }); });
     if (!n) { toast("Already saved."); return; } if (await persist(next)) toast(`${n} lineup${n > 1 ? "s" : ""} saved in the app under their contests. Not entered on DraftKings until you upload or type them there.`); }
   const text = () => groups.map((g) => `${shortContest(g.row.c.name)} (${money(g.row.c.fee)})\n` + g.items.map((it) => "  " + lineText(it.lu, rl)).join("\n")).join("\n\n");
 

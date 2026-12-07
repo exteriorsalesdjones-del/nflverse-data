@@ -8,6 +8,7 @@ import { Why, loadPrefs, savePrefs, pickSlate, Spotlight, BuildBar } from "./dfs
 import { LM, lineAdjFor, LineMoveLine } from "./linemoves.jsx";   // Dec 7: game line moves (new file)
 import { NightSection } from "./tonight.jsx";
 import { LimitsBox, limitsArg } from "./limits.jsx";
+import { DfsTracker, stampCfg } from "./tracker.jsx";   // results tracker (Dec 7 2026)
 
 /* DFS tab. Slates come from the sites' own files (DraftKings also from the hourly import); lineups are built in the
    browser by artifact/dfs.js and go back to the sites as files. The app never logs in to a DFS site, so "saved here"
@@ -174,13 +175,13 @@ export function DfsView({ page = "dfs" }) {
       lus.forEach((l, i) => { const fc = l.forContest; if (!fc) return; const c = multiList.find((x) => String(x.id) === String(fc.siteId)); if (!c) return; const cid = "dk" + c.id;
         if (next.lineups.some((x) => x.cid === cid && x.saved.key === l.key)) return; n++;
         next = { ...next, contests: { ...next.contests, [cid]: { ...newContest(slate, rl), ...fromDk(c), id: cid, slateKey: slate.key, slateLabel: slate.label || `${SITE[slate.site]} ${rl.name}`, slateId: slate.slateId || null } },
-          lineups: next.lineups.concat([{ id: "l" + Date.now() + i, cid, saved: DFS.pack(l), savedAt: now, entered: false }]) }; });
+          lineups: next.lineups.concat([{ id: "l" + Date.now() + i, cid, saved: DFS.pack(l), savedAt: now, entered: false, cfg: stampCfg(pool, rl, l) }]) }; });
       if (!n) { toast("Already saved."); return; }
       if (await persist(next)) toast(`${n} lineup${n > 1 ? "s" : ""} saved in the app, each under its contest. Not entered on ${SITE[slate.site]} until you upload or type them there.`);
       return; } const have = new Set(doc.lineups.filter((l) => l.cid === contest.id).map((l) => l.saved.key)); const add = lus.filter((l) => !have.has(l.key));
     if (!add.length) { toast("Already saved."); return; }
     const next = { ...doc, contests: { ...doc.contests, [contest.id]: { ...contest, table: contest.table || null, slateKey: slate.key, slateLabel: slate.label || `${SITE[slate.site]} ${rl.name}`, slateId: slate.slateId || null } },
-      lineups: doc.lineups.concat(add.map((l, i) => ({ id: "l" + Date.now() + i, cid: contest.id, saved: DFS.pack(l), savedAt: now, entered: false }))) };
+      lineups: doc.lineups.concat(add.map((l, i) => ({ id: "l" + Date.now() + i, cid: contest.id, saved: DFS.pack(l), savedAt: now, entered: false, cfg: stampCfg(pool, rl, l) }))) };
     if (await persist(next)) toast(`${add.length} lineup${add.length > 1 ? "s" : ""} saved in the app. Not entered on ${SITE[slate.site]} until you upload or type them there.`);
   }
   async function download(name, text) { const left = await saveTextFile(name, text); if (left) setCopy({ name, text: left }); }
@@ -261,6 +262,7 @@ export function DfsView({ page = "dfs" }) {
       {page === "dfs-mine" && <Saved doc={doc} persist={persist} slate={slate} pool={pool} dk={dk} results={results} setSlate={setSlate} download={download} re={re} />}
       {page === "dfs-mine" && !doc.lineups.length && <Alert severity="info" sx={{ borderRadius: 2 }} data-testid="dfs-mine-empty">No saved lineups yet. Build some on the Build page and tap "Save in the app" to keep them here for news and late swaps.</Alert>}
       {page === "dfs-mine" && slate && contest && rl && pool && <CheckMine slate={slate} pool={pool} rl={rl} contest={contest} model={model} re={re} />}
+      {page === "dfs-results" && <DfsTracker doc={doc} persist={persist} results={results} download={download} />}
       {page === "dfs-results" && <ReportCard results={results} site={slate ? slate.site : "dk"} />}
       {page === "dfs-results" && <LearnBox doc={doc} persist={persist} model={model} />}
       {(page === "dfs" || page === "dfs-players") && slate && contest && rl && pool && <BuildBar busy={busy} always={page === "dfs-players"} disabled={pool.stats.matched < rl.slots.length || (U.mode === "multi" ? nGo < 2 || nGo > DFS.MULTI.max : room && !room.ok)}

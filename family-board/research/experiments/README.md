@@ -125,3 +125,11 @@ Queue entry 4, late swap for all lineups (Dec 7):
 - `late_swap_engine_check.js`: the changed `lateSwap` against the one in the live app, one lineup at a time, and
   the set rules, on the three finished Classic slates of the entry's replay (arguments: a folder holding the live
   app's `artifact/dfs.js`, this folder, the archive). It compares the number each lineup aims at, not real points.
+
+Queue entry 5, results tracker (Dec 7):
+- `browser_tracker_check.js`: the tracker on DFS > Results and the box on Pick Hub > Results. It makes saved lineups
+  from real Week 12 players and points in the results file under `DIR`, and a made-up DraftKings history file, and
+  works out every number the page should show itself. Also the settings record on newly saved lineups, the refusal
+  of a file that is too big, and where each write goes. No real DraftKings history file is involved. Needs `ROOT`
+  and `DIR` like the merge check.
+

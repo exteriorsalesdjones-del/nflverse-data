@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Alert, Box, Button, Card, CardContent, Chip, MenuItem, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   TextField, ToggleButton, ToggleButtonGroup, Typography, useTheme } from "@mui/material";
 import { FB, useStore, nameOf, resultRows, scoreRows, toast } from "./store.js";
+import { TrackerGlance } from "./tracker.jsx";   // results tracker (Dec 7 2026)
 
 const pct1 = (x) => (x == null || isNaN(x) ? "—" : (x * 100).toFixed(1) + "%");
 const OUT = { hit: "Hit", miss: "Miss", void: "Void", pending: "Pending", review: "Needs review" };
@@ -170,6 +171,7 @@ export function ResultsDashboard() {
   if (!all.length) {
     return (
       <Stack spacing={1.5}>
+        <TrackerGlance />
         <Scoreboard />
         <Alert severity="info" sx={{ borderRadius: 2 }}>
           <b>No submitted picks yet.</b> The results dashboard fills in as picks are made and games are graded.{drafts ? ` ${drafts} draft pick${drafts > 1 ? "s are" : " is"} saved but not submitted, so not counted.` : ""} Model backtest results are on the TDs tab ("How this works"), kept separate from family picks.
@@ -179,6 +181,7 @@ export function ResultsDashboard() {
   }
   return (
     <Stack spacing={1.5}>
+      <TrackerGlance />
       <Scoreboard />
       <Typography variant="h6" component="h3">TD picks in detail</Typography>
       {/* 1. scope, filters, freshness */}

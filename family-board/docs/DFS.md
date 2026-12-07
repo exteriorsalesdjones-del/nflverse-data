@@ -65,7 +65,7 @@ next steps: `docs/UX_AUDIT_DEC7.md`.
 | Fitting and testing the projection model | `research/dfs_model.py` → `research/dfs_model_results.json` |
 | Lineup engine (rules, file readers, optimizer, simulation, late swap, export) | `artifact/dfs.js` |
 | Screen | `ui/src/dfs.jsx`; layout pieces (folds, remembered settings, slate pick, Players to know, Build bar) in `ui/src/dfs_ux.jsx`; the four pages in `ui/src/main.jsx`; storage helpers in `ui/src/store.js` |
-| Tests | `tests/dfs.test.js` (67), `tests/line_moves.test.js` (3), `tests/limits.test.js` (6), `tests/late_swap_set.test.js` (5), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` (run on the four-page layout through `research/experiments/dfs_subpages.js`), `research/experiments/browser_ux_dec7_check.js` (layout) and `research/experiments/browser_merge_dec7_check.js` (the Dec 7 merge) |
+| Tests | `tests/dfs.test.js` (67), `tests/line_moves.test.js` (3), `tests/limits.test.js` (6), `tests/late_swap_set.test.js` (5), `tests/tracker.test.js` (5), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` (run on the four-page layout through `research/experiments/dfs_subpages.js`), `research/experiments/browser_ux_dec7_check.js` (layout) and `research/experiments/browser_merge_dec7_check.js` (the Dec 7 merge) |
 | Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests), `data/dfs_results.json` (graded results, recent weeks) |
 | The weekly archive (the page never loads it) | `data/dfs_archive.json`: written by `archive()` and `grade()` in `refresh/dfs.py` |
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
@@ -641,3 +641,65 @@ The building session's notes are kept as written in `research/late_swap/NOTES.md
   - `scoresSoFar` is computed on every check and only the unoffered chase way uses it.
 - **Not tested.** A real DraftKings entries file with a real late swap (the entries file here is made up on the real
   salary file); an upload of the changed file to DraftKings; the page inside claude.ai.
+
+## Results tracker (Dec 7 2026, queue entry 5 from the building session; merged, waiting for the owner)
+The building session's notes are kept as written in `research/results_tracker/NOTES.md`. In short:
+- **What it does.** A "Results tracker" section at the top of DFS > Results (`ui/src/tracker.jsx`, engine
+  `artifact/tracker.js`). Every lineup saved in the app is graded with real points from `dfs_results.json` (the
+  existing `DFS.gradeLineup`), and money is added from the DraftKings contest history file (My Contests, History,
+  Download) or typed in for one contest at a time. It shows a money line (entries, contests, in, back, net, return,
+  share of entries that won something), a lineups line (saved, final, average points, gap to projection, share that
+  beat projection), week by week, setting by setting, by how the lineup was built, by slate type, and each contest.
+  "Export every lineup (CSV)" gives one row for each saved lineup. A short box on Pick Hub > Results gives the app's
+  value-tag record and the DFS lineups in one line each, with buttons to DFS > Results and the Lines tab.
+- **How money is matched.** A history row belongs to an app contest when its contest number equals the contest ID
+  saved with that contest (the contest finder and "Your contests tonight" fill it). Inside a contest, an entry is
+  matched to the saved lineup whose real points are within 0.51 of the entry's, one to one. Entries that match no
+  saved lineup still count in the contest's money. Contests the app has no record of count in the money total and are
+  named apart. A typed amount counts the contest's fee once for each lineup marked entered (or each saved lineup when
+  none is marked) and is spread evenly over them.
+- **The settings record.** Each lineup saved from now on carries `cfg`: how it was built (mode, style, how many) and
+  on, off or "did not apply to this slate" for weather, prop lines, questionable players, the missed-games rule, a
+  moved game line, player limits, top-3 totals, the popular-player limit, rival lineups and the one-running-back rule.
+  It is written by both save paths on the Build page and by "Save all in the app" on tonight's plan. Lineups saved
+  earlier have none and count in the totals only. A comparison is shown only when there are saved lineups on both
+  sides, and says "Too few lineups to read much into yet" under 20 final lineups on either side.
+- **What is saved, and where.** In the person's own lineups document (`data/users/<id>/dfs`), nowhere else: `cfg` on
+  each newly saved lineup, and `track` = `{ history, historyAt, won }` (the NFL rows of the history file, when it was
+  read, typed winnings by contest). No database rule changed. Lineups already saved are not rewritten. Nothing is
+  sent to DraftKings.
+- **Changed at the merge.** The history rows live in the same document as the saved lineups, and one document holds at
+  most 256 KB (about 250 bytes a row). A history file that would take the document past 200 KB is now refused whole,
+  in plain words, before anything is saved, so a big file cannot block saving lineups. About 790 entries fit beside
+  no saved lineups, fewer beside many.
+- **Left out.** The entry's two headless browser checks and their seed files (written for the building session's
+  sandbox). Replaced by `research/experiments/browser_tracker_check.js`.
+- **Checked at the merge** (`research/experiments/browser_tracker_check.js`, 48). Five saved lineups made from real
+  Week 12 players and points in the app's results file, one for tonight's DAL @ SEA, and a made-up history file.
+  Every number the page shows is worked out by the script from the results file and the history rows, not by the
+  tracker: average points, gap to projection, weeks, both sides of each setting with their money, builds, contests,
+  typed winnings, the export, removing the history. Reading a file again does not double entries. A file that is
+  not a history file and a file that is too big are refused with nothing written. Every write went to the one
+  document, and the saved lineups in it were byte for byte unchanged by the history. The settings record is checked
+  on the Build page (with and without a player limit) and on tonight's plan. 390 and 1280 px, signed out, no page
+  errors.
+- **Not verified: the DraftKings history file itself.** The column names (`Sport`, `Game_Type`, `Entry_Key`, `Entry`,
+  `Contest_Key`, `Contest_Date_EST`, `Place`, `Points`, `Winnings_Non_Ticket`, `Winnings_Ticket`, `Contest_Entries`,
+  `Entry_Fee`, `Prize_Pool`, `Places_Paid`) are from memory of DraftKings' download. No real file was read by either
+  session. A file without a contest number, entry fee and winnings column is refused in plain words. A real file
+  should be read once and its money line checked against DraftKings before the numbers are relied on.
+- **Open points for the building session (not changed).**
+  - Keep the history in a document of its own, or keep this season only: the refusal above is a guard, not a fix.
+  - The settings record reads the switches when "Save" is tapped, not when the lineups were built. A player limit
+    changed after a build leaves the old lineups on the page, and saving them then records the new state. Tonight's
+    plan records the Build page's popular-player and rival-lineup switches, which that plan does not use (only with
+    an ownership file loaded).
+  - "N% of entries won something" counts history entries only, while the entries count beside it includes typed
+    contests.
+  - On a phone the week and build tables scroll sideways inside their own box: the points columns are off screen
+    until swiped.
+  - An average is rounded twice and can be 0.1 off in the last digit.
+  - Only the first 8 contests without money get a box to type what they paid.
+  - Pick Hub > Results now loads the three DFS data files (about 280 KB together) the first time it is opened.
+- **Not tested.** A real DraftKings history file; real money results; the page inside claude.ai.
+
