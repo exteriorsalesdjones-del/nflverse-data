@@ -873,3 +873,40 @@ test("high wind: QB, WR, TE and K in an open-air game with 15+ mph forecast wind
   const up = D.buildPool(sl, proj, { source: "upload", uploaded: { rows: [{ id: "1", name: "Qb Windy", team: "CLE", pos: "QB", proj: 20, floor: null, ceil: null, own: null }] } });
   assert.strictEqual(P2(up, "Qb Windy").proj, 20); assert.ok(!P2(up, "Qb Windy").windCut);
 });
+
+test("ownership limit (Medium): at most 1 player over 20% owned and a total under the field's, from the file's ownership only", async () => {
+  const up = upOf(main), ranked = up.rows.filter((r) => r.proj).sort((a, b) => b.proj - a.proj);
+  ranked.forEach((r, i) => { r.own = i < 14 ? 0.22 + 0.01 * i : 0.04; });
+  const pool = D.buildPool(main, { model: M, players: {}, dst: {}, k: {} }, { source: "upload", uploaded: up }), rl = D.rules("dk:classic"), base = { rules: rl, genSims: 300, sims: 500, reportSims: 500, seed: 6 };
+  const info = D.ownLimitInfo(pool); assert.strictEqual(info.highAt, 0.2); assert.strictEqual(info.maxHigh, 1);
+  const f = pool.players.reduce((t, p) => t + (p.own || 0) * (p.own || 0), 0); assert.ok(Math.abs(info.fieldTotal - f) < 1e-3, "the field's usual total is the sum of ownership squared");
+  const plan = ["aggressive", "aggressive", "aggressive", "ceiling", "balanced"], off = await D.generate(pool, M, { ...base, plan });
+  assert.ok(off.lineups.some((l) => D.lineupOwn(l, info).high > 1), "without the limit the builder uses several popular players");
+  const on = await D.generate(pool, M, { ...base, plan, ownLimit: true });
+  assert.strictEqual(on.lineups.length, 5); assert.ok(on.ownLimit && on.ownLimit.fieldTotal === info.fieldTotal);
+  on.lineups.forEach((l) => { const o = D.lineupOwn(l, info); assert.ok(o.high <= 1, "over 20%: " + o.high); assert.ok(o.total < info.fieldTotal, "total " + o.total); assert.deepStrictEqual(l.ownInfo, o); });
+  assert.ok(!on.warnings.some((w) => /ownership limit/.test(w)));
+  const none = await D.generate(poolOf(main), M, { ...base, plan: ["aggressive", "balanced"], ownLimit: true });
+  assert.strictEqual(none.lineups.length, 2); assert.strictEqual(none.ownLimit, null); assert.ok(none.warnings.some((w) => /no projection file with an ownership column/.test(w)), "no ownership: built as before, and it says so");
+  assert.strictEqual(D.ownLimitInfo(poolOf(main)), null, "ownership is never invented");
+});
+
+test("editing a built lineup: any spot swapped for an eligible player; cap, positions and team limits checked; numbers redone", async () => {
+  const pool = poolOf(main), rl = D.rules("dk:classic"), base = { rules: rl, genSims: 300, sims: 500, reportSims: 500, seed: 8 };
+  const r = await D.generate(pool, M, { ...base, plan: ["aggressive", "balanced"] }), lu = r.lineups[0];
+  const rbAt = lu.slots.findIndex((x) => x.slot === "RB"), opts = D.swapOptions(lu, rbAt, rl, pool);
+  assert.ok(opts.length > 5 && opts.every((o) => o.player.pos === "RB" && !lu.slots.some((x) => x.player.id === o.player.id) && !o.player.out), "only running backs not already in it");
+  const cheap = opts.filter((o) => o.fits).sort((a, b) => a.salary - b.salary)[0], nl = D.swapPlayer(lu, rbAt, cheap.player, rl, pool);
+  assert.ok(!nl.error, nl.error); assert.strictEqual(nl.slots[rbAt].player.id, cheap.player.id); assert.deepStrictEqual(D.validateLineup(nl, rl), []);
+  assert.strictEqual(nl.salary, lu.salary - lu.slots[rbAt].player.salary + cheap.player.salary);
+  assert.ok(Math.abs(nl.proj - (lu.proj - lu.slots[rbAt].player.proj + cheap.player.proj)) < 1e-6, "projection redone");
+  assert.strictEqual(nl.sim, null, "the build's simulated numbers no longer apply"); assert.strictEqual(nl.edited, 1); assert.strictEqual(lu.slots[rbAt].player.id !== cheap.player.id, true, "the original is left alone");
+  const over = opts.find((o) => !o.fits); if (over) assert.match(D.swapPlayer(lu, rbAt, over.player, rl, pool).error, /over the .* cap/);
+  const qb = pool.players.find((p) => p.pos === "QB" && !p.out && !lu.slots.some((x) => x.player.id === p.id));
+  assert.match(D.swapPlayer(lu, rbAt, qb, rl, pool).error, /cannot fill RB/, "a quarterback cannot take a running back's spot");
+  const rescored = await D.checkLineups(pool, M, [nl, r.lineups[1]], { rules: rl, sims: 300 });
+  assert.ok(nl.sim && nl.sim.p85 > 0 && rescored.set, "an edited set can be scored again");
+  const sp = poolOf(sd), rs = D.rules("dk:showdown"), g = await D.generate(sp, M, { rules: rs, genSims: 200, sims: 300, reportSims: 300, seed: 3, plan: ["aggressive"] });
+  const c = g.lineups[0], co = D.swapOptions(c, 0, rs, sp).filter((o) => o.fits)[0], cn = D.swapPlayer(c, 0, co.player, rs, sp);
+  assert.ok(!cn.error, cn.error); assert.strictEqual(cn.slots[0].captain, true); assert.strictEqual(co.salary, co.player.cptSalary || Math.round(co.player.salary * 1.5), "a new captain pays the captain's salary");
+});

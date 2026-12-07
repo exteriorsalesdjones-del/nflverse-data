@@ -48,7 +48,7 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
 | Fitting and testing the projection model | `research/dfs_model.py` → `research/dfs_model_results.json` |
 | Lineup engine (rules, file readers, optimizer, simulation, late swap, export) | `artifact/dfs.js` |
 | Screen | `ui/src/dfs.jsx`; storage helpers in `ui/src/store.js` |
-| Tests | `tests/dfs.test.js` (54), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` |
+| Tests | `tests/dfs.test.js` (56), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` |
 | Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests), `data/dfs_results.json` (graded results, recent weeks) |
 | The weekly archive (the page never loads it) | `data/dfs_archive.json`: written by `archive()` and `grade()` in `refresh/dfs.py` |
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
@@ -301,3 +301,27 @@ snow or both), who was cut and which running backs went up, and one switch that 
 "High wind (16.8 mph) and rain (99% chance) forecast at kickoff: counted at 75% (Y before)". The weekly archive keeps
 the changed projection (refresh/dfs.py wind_keep), so the results page grades what the page showed.
 Code: artifact/dfs.js WIND and buildPool, ui/src/dfs.jsx WindLine, research/patch_wind.py (applied to the bundle).
+
+## Ownership limit (Dec 7 2026, Derek's "Medium" pick, test copy)
+
+A switch in step 3, off by default, Classic only: each lineup holds at most 1 player over 20% projected ownership and a
+total ownership below the field's usual total (the sum over players of ownership squared: what a random field lineup
+holds on average). Ownership comes only from the ownership column of an uploaded projection file; players with none
+count 0. With no such file the switch is greyed out and the builder builds as before (the engine also warns if asked).
+Half the candidates are built with all but one random popular player left out, so the limit is met by strong lineups;
+if nothing inside it fits the locks, that lineup is built without it and a warning names it. Each lineup card shows
+its total ownership. Look-back on Dec 6's 11-game Main (real % drafted from his screenshots standing in for a file,
+80 lineups each): average real score 91 off vs 83 on; best known score 132.9 off vs 116.3 on; best possible
+(unknown afternoon players at a 20.5 cap) 153 off vs 163 on; with the top-3 totals switch too, best known 145.6 and
+best possible 166. One slate: no verdict.
+
+## Editing built lineups (Dec 7 2026, his ask, test copy)
+
+Under each built lineup, "Edit this lineup" opens one list per spot: every player who fits that spot (right position,
+not already in the lineup, not listed out), best projection first, with the salary left after the swap; players over
+the cap are greyed out. `swapPlayer` checks the cap, positions, team limits and games and refuses a swap that breaks
+one, naming the rule. Salary, projection, stack, ownership and reasons are worked out again at once; the build's
+simulated floors, ceilings and finish rates no longer apply, so a note offers "Score the set again", which measures
+every lineup in the set together with `checkLineups` (the own-lineup checker's scoring). "Undo my changes" restores
+the built lineup. Edited lineups are saved, downloaded and filled into an entries file like built ones. Classic and
+Showdown (a new captain pays the captain's salary).

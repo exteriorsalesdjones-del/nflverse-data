@@ -1819,24 +1819,29 @@ its own guide, `docs/DFS.md`):
   at 110%, with one switch on the slate step. The guide records that its own check of 2023-2026 found running backs
   about 3% *under* projection in such games, and that the owner chose the 110% knowing this. Not tested here.
 - The refresh's weekly archive now keeps the weather-adjusted projection, so results grade what the page showed.
+- **Published again while this merge was being checked** (labeled "test copy" in its guide, but live in the app):
+  an **ownership limit** for Classic builds (a switch, off by default, usable only with an uploaded projection file
+  that has ownership; its own look-back on one slate: "no verdict"), and **editing built lineups** (swap a player
+  per spot, with the cap and roster rules checked, and "Score the set again"). Not tested here beyond the checks
+  below. That second publish was merged the same way: its four changed files were built on the first.
 
 **The merge.** The other session built on Version 208: every addition of this session (score rule, stack numbers,
 missed-games flag, archive column, injury lines) is still in its files, so its six changed files and its new
-`research/patch_wind.py` were taken as published. Nothing to resolve.
+`research/patch_wind.py` were taken as published, then its next four. Nothing to resolve.
 
 **Checks on the merged repository.**
 
 | Suite | Result |
 |---|---|
-| Engine and page unit tests (`tests/dfs.test.js` 54, `tests/lib.test.js` 52) | 106 of 106 |
+| Engine and page unit tests (`tests/dfs.test.js` 56, `tests/lib.test.js` 52) | 108 of 108 |
 | Refresh tests (`tests/test_dfs.py`) | 48 of 48 |
-| Bets 23, blend switch 13, grading, live feed 19, live touchdowns 24, odds feed 64 | all pass |
-| Browser, phone width: game scripts 16, DFS regressions 25, learning 25, injuries 12, run 14's 16, merge 8, Week 13 11, styles 12, statuses 11 (two data sets) | 147 of 147 |
+| Bets 23, blend switch 13, grading, live feed 19, live touchdowns 24, odds feed 64 | all pass (their code did not change in the second publish) |
+| Browser, phone width: game scripts 16, DFS regressions 25, learning 25, injuries 12, run 14's 16, merge 8, Week 13 11, styles 12, statuses 11 (two data sets) | 147 of 147 after the first merge; 147 of 147 after the second |
 
 - **The page built from the repository has the same app code as the live page.** Compared with the minifier's names
   neutralised, the only differences are the same 29 inside the UI library as this morning: the other session's
   machine has a different build of the MUI packages than the repository's lockfile pins.
-- `docs/DFS.md`'s tests row said 51 and 47; the files hold 54 and 48. Corrected.
+- `docs/DFS.md`'s tests row said 51 and 47; the files hold 56 and 48. Corrected.
 
 **Published:** the page built from the repository (pinned UI library, as this morning), this log and the corrected
 guide. Every other published file already matched the repository. Data files, the database and its 11 rules, the
