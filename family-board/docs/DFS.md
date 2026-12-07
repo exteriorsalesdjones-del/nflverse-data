@@ -580,7 +580,7 @@ The building session's notes are kept as written in `research/exposure/NOTES.md`
   - `zeroLimits` is unused.
 - **Not tested.** Limits against real contest results beyond the replay above; the page inside claude.ai.
 
-## Late swap for all your lineups (Dec 7 2026, queue entry 4 from the building session; merged, waiting for the owner)
+## Late swap for all your lineups (Dec 7 2026, queue entry 4 from the building session; live as Version 235)
 The building session's notes are kept as written in `research/late_swap/NOTES.md`. In short:
 - **What it does.** A "Late swap for all your lineups" box on DFS > My lineups (`ui/src/lateswap.jsx`), on Classic
   slates only (a Showdown locks at kickoff). The lineups are the ones in the DraftKings entries file (My Contests,
@@ -642,7 +642,7 @@ The building session's notes are kept as written in `research/late_swap/NOTES.md
 - **Not tested.** A real DraftKings entries file with a real late swap (the entries file here is made up on the real
   salary file); an upload of the changed file to DraftKings; the page inside claude.ai.
 
-## Results tracker (Dec 7 2026, queue entry 5 from the building session; merged, waiting for the owner)
+## Results tracker (Dec 7 2026, queue entry 5 from the building session; live as Version 235)
 The building session's notes are kept as written in `research/results_tracker/NOTES.md`. In short:
 - **What it does.** A "Results tracker" section at the top of DFS > Results (`ui/src/tracker.jsx`, engine
   `artifact/tracker.js`). Every lineup saved in the app is graded with real points from `dfs_results.json` (the

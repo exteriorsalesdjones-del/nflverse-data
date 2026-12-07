@@ -44,7 +44,7 @@ Statuses: **Queued** (seen, not started) · **Merged and tested, waiting for the
 
 ## Live now
 
-Version 234, published Dec 7 2026, about 2:57 PM ET, built from commit `ab534b7`. It holds entries 1 to 3 below.
+Version 235, published Dec 7 2026, about 5:18 PM ET, built from commit `5e9b179`. It holds entries 1 to 5 below.
 
 ## Entries
 
@@ -157,7 +157,7 @@ Version 234, published Dec 7 2026, about 2:57 PM ET, built from commit `ab534b7`
 - **Published:** Version 234 on Dec 7 2026, on the owner's "Push and publish". The live page is byte for byte the
   tested build; the 21 data files, the database's 11 rules and the page's permissions were not touched.
 
-### 4. `queue/late-swap` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+### 4. `queue/late-swap` (notes: `NOTES.md`) — Published
 
 - **Read from:** test copy version `1796671520-d885`, folder `queue/late-swap` (notes, a 125-line patch file, 8 files).
 - **What it holds:** late swap for every lineup at once, on Classic slates. A "Late swap for all your lineups" box on
@@ -192,7 +192,7 @@ Version 234, published Dec 7 2026, about 2:57 PM ET, built from commit `ab534b7`
     finished Classic slates) the changed one was never lower than the live app's by the number each lineup aims at.
     The live app's "Re-optimize open spots" suggested a swap that lowered a healthy lineup's own number in 20 of the
     60; the changed one in none.
-- **To tell the owner before publishing:**
+- **Told to the owner before publishing:**
   1. By the building session's own replay, fixing players who are out helped (average lineup +1.3 points, best
      lineup +0.5, on three slates) and re-picking open spots did not raise the best lineup (average +1.8, best
      -0.1). The "news" in that replay is a stand-in made from who turned out not to play. Three slates is a small
@@ -206,8 +206,11 @@ Version 234, published Dec 7 2026, about 2:57 PM ET, built from commit `ab534b7`
   time and is not re-checked as games start; `scoresSoFar` is computed on every check and only the unoffered "chase"
   way uses it; with one changed lineup the second button reads "Download the 1 new lineups".
 - **Not tested in the real app:** the page inside claude.ai; an upload of the changed file to DraftKings.
+- **Published:** Version 235 on Dec 7 2026, on the owner's "Push and publish", together with entry 5. The live page
+  is byte for byte the tested build; the 21 data files, the database's 11 rules and the page's permissions were not
+  touched.
 
-### 5. `queue/results-tracker` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+### 5. `queue/results-tracker` (notes: `NOTES.md`) — Published
 
 - **Read from:** test copy version `1796671520-d885`, folder `queue/results-tracker` (notes, a 79-line patch file,
   8 files).
@@ -241,7 +244,7 @@ Version 234, published Dec 7 2026, about 2:57 PM ET, built from commit `ab534b7`
     are byte for byte unchanged. Opening either page writes nothing. Reading the same file twice does not double it.
   - A newly saved lineup has the same fields as before plus the settings record, from both save paths on the Build
     page and from tonight's plan.
-- **To tell the owner before publishing:**
+- **Told to the owner before publishing:**
   1. No real DraftKings history file has been read by either session. The column names are from memory of
      DraftKings' download, and every money test used a made-up file. A file that lacks the columns is refused in
      plain words. The first real file should be checked against DraftKings before the money numbers are relied on.
@@ -257,3 +260,6 @@ Version 234, published Dec 7 2026, about 2:57 PM ET, built from commit `ab534b7`
   box; an average can be 0.1 off in the last digit (rounded twice); only the first 8 contests without money get a box
   to type in; Pick Hub > Results now loads the three DFS data files (about 280 KB) on first open.
 - **Not tested in the real app:** the page inside claude.ai; a real DraftKings history file.
+- **Published:** Version 235 on Dec 7 2026, on the owner's "Push and publish", together with entry 4. The live page
+  is byte for byte the tested build; the 21 data files, the database's 11 rules and the page's permissions were not
+  touched.
