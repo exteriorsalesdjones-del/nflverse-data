@@ -10,6 +10,15 @@ const ROOT = process.env.ROOT, DIR = process.env.DIR || "ux1", OUT = process.env
 const serve = (ctx) => ctx.route("http://app.local/**", (route) => { const f = path.join(ROOT, decodeURIComponent(new URL(route.request().url()).pathname)); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return route.fulfill({ status: 404, body: "" }); return route.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }); });
 const res = []; const check = (n, ok, d = "") => { res.push(!!ok); console.log((ok ? "PASS " : "FAIL ") + n + (d ? " — " + String(d).slice(0, 400) : "")); };
 const URL0 = `http://app.local/${DIR}/index.html`;
+const FB = require(path.join(__dirname, "../../artifact/lib.js"));
+// The slate the page should open with on a first visit, worked out here from the import by the written rule (not
+// with the page's code): the next Main classic slate, else the upcoming classic slate with the most games, else the
+// Main classic slate, else the latest classic slate.
+function expectedSlate() {
+  const dk = JSON.parse(fs.readFileSync(path.join(ROOT, DIR, "data/dfs_dk.json"), "utf8")), now = Date.now(), start = (x) => FB.etToUtcMs(x.start_et) || 0;
+  const classic = dk.slates.filter((x) => x.format !== "showdown"), up = classic.filter((x) => start(x) > now), main = (a) => a.find((x) => /^main$/i.test(x.label));
+  return main(up) || up.slice().sort((a, b) => b.games - a.games)[0] || main(classic) || classic.slice().sort((a, b) => start(b) - start(a) || b.games - a.games)[0] || dk.slates[0];
+}
 const PAGES = [["dfs", "Build"], ["dfs-players", "Players"], ["dfs-mine", "My lineups"], ["dfs-results", "Results"]];
 const sub = async (p, name) => { await p.click(`nav[aria-label='DFS pages'] a:has-text('${name}')`); await p.waitForTimeout(300); };
 const visible = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden"; }, sel);
@@ -54,7 +63,8 @@ const contrast = (p) => p.evaluate(() => {
   await p.goto(URL0 + "#home"); await p.waitForSelector("#main-nav button");
   let t = Date.now(); await p.click("#main-nav button:has-text('DFS')"); await p.waitForSelector("[data-testid=dfs-slate-summary]", { timeout: 20000 }).catch(() => {}); const readyMs = Date.now() - t;
   const picked = await p.textContent("[data-testid=dfs-slate] [role=combobox]").catch(() => "");
-  check("first visit: a slate is picked with no tap (the Main classic slate)", /Classic · Main/.test(picked) && (await visible(p, "[data-testid=dfs-slate-summary]")), `${picked} · ready in ${readyMs} ms`);
+  const want = expectedSlate(), wantText = `${want.format === "showdown" ? "Showdown" : "Classic"} · ${want.label} · ${want.games} game`;
+  check("first visit: a slate is picked with no tap (the next Main slate, else the next classic slate)", picked.startsWith(wantText) && (await visible(p, "[data-testid=dfs-slate-summary]")), `${picked} · expected ${wantText}… · ready in ${readyMs} ms`);
   const tabs = await p.$$eval("nav[aria-label='DFS pages'] a", (a) => a.map((x) => [x.textContent, x.getAttribute("aria-current")]));
   check("DFS sub-pages: Build, Players, My lineups, Results, with Build marked as the current page", tabs.map((x) => x[0]).join("|") === "Build|Players|My lineups|Results" && tabs[0][1] === "page" && tabs.slice(1).every((x) => !x[1]), JSON.stringify(tabs));
   const intro = await p.textContent("[data-testid=dfs-intro]");
