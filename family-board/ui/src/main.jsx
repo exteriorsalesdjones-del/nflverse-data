@@ -13,13 +13,15 @@ import { WeekView, TouchdownsView, BoardView, AdminView, ParlaysView, LinesView,
 /* Five destinations. Every older page still has its own address (#parlays, #uploads, #touchdowns, ...) and now lives
    inside one of them: SECTION says which tab a page belongs to, SUBNAV lists the pages inside a tab. */
 const TABS = [["home", "Home", P.home], ["week", "TD Picks", P.week], ["gamelines", "Lines", P.lines], ["board", "Pick Hub", P.board], ["research", "Research", P.analysis], ["dfs", "DFS", P.dfs]];
-const ROUTES = ["home", "week", "parlays", "slip", "props", "uploads", "lines", "defense", "touchdowns", "board", "picks", "admin", "analysis", "research", "gamelines", "dfs"];
+const ROUTES = ["home", "week", "parlays", "slip", "props", "uploads", "lines", "defense", "touchdowns", "board", "picks", "admin", "analysis", "research", "gamelines", "dfs", "dfs-players", "dfs-mine", "dfs-results"];
 const SECTION = { home: "home", week: "week", parlays: "board", slip: "board", uploads: "week", lines: "week", gamelines: "gamelines", props: "gamelines", board: "board", picks: "board",
-  research: "research", analysis: "research", touchdowns: "research", defense: "research", dfs: "dfs" };
+  research: "research", analysis: "research", touchdowns: "research", defense: "research", dfs: "dfs", "dfs-players": "dfs", "dfs-mine": "dfs", "dfs-results": "dfs" };
 const SUBNAV = { week: ["TD Picks pages", [["week", "Players"], ["uploads", "Prices"]]],
   gamelines: ["Lines pages", [["gamelines", "Games"], ["props", "Props"]]],
   board: ["Pick Hub pages", [["board", "Picks"], ["slip", "Bet slip"]]],
-  research: ["Research pages", [["research", "Stats & tests"], ["touchdowns", "TD Log"], ["defense", "Defense"]]] };
+  research: ["Research pages", [["research", "Stats & tests"], ["touchdowns", "TD Log"], ["defense", "Defense"]]],
+  // DFS (UX pass, Dec 7 2026): the one long page split by job; the slate, locks and lineups carry across all four
+  dfs: ["DFS pages", [["dfs", "Build"], ["dfs-players", "Players"], ["dfs-mine", "My lineups"], ["dfs-results", "Results"]]] };
 const PAGE = { lines: "uploads", analysis: "research", parlays: "slip", picks: "board" };   // older addresses for the same page
 
 /* Pages inside a tab: plain links styled as underlined tabs (the current one is marked for screen readers). */
@@ -151,11 +153,11 @@ function App() {
           {S.isAdmin && <Button color="inherit" startIcon={<Icon d={P.admin} />} onClick={() => { location.hash = "admin"; }} sx={{ minHeight: 44 }}>Admin</Button>}
         </Toolbar>
       </AppBar>
-      <Container component="main" maxWidth="md" sx={{ pt: 2, pb: "calc(150px + env(safe-area-inset-bottom, 0px))", px: "max(16px, env(safe-area-inset-left, 0px))" }}>
+      <Container component="main" maxWidth={navValue === "dfs" ? "lg" : "md"} sx={{ pt: 2, pb: "calc(150px + env(safe-area-inset-bottom, 0px))", px: "max(16px, env(safe-area-inset-left, 0px))" }}>
         {S.meta && S.meta.health && !S.meta.health.ok && <Alert severity="warning" sx={{ mb: 1.5, borderRadius: 2 }}>The last data refresh had a problem: {S.meta.health.problems.join(" ")}</Alert>}
         {S.loadError ? <Alert severity="error">The season data didn't load. Reload the page; if it keeps failing, the last refresh may be incomplete.</Alert>
           : !S.meta ? <Box sx={{ p: 2, color: "text.secondary" }}>Loading the 2026 season…</Box>
-          : <>{sub && <SubNav label={sub[0]} items={sub[1]} value={page} notes={subNotes} />}<View /></>}
+          : <>{sub && <SubNav label={sub[0]} items={sub[1]} value={page} notes={subNotes} />}{navValue === "dfs" ? <DfsView page={tab} /> : <View />}</>}
         {S.meta && <Typography variant="caption" color="text.secondary" sx={{ display: { xs: "block", sm: "none" }, mt: 3, textAlign: "center" }}>{fresh}</Typography>}
       </Container>
       <Box component="nav" aria-label="Main" id="main-nav" sx={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 1100 }}>

@@ -3,11 +3,14 @@
 Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); projection model v2 since Nov 30.
 
 ## How to use it
-1. **Slate and salaries.** Pick a DraftKings slate from the list the app imported, or upload the salary file from
+Since Dec 7 2026 the tab has four pages: **Build**, **Players**, **My lineups**, **Results** (see "Page layout" below).
+
+1. **Slate and salaries.** The app picks the slate (the one you used last, else the next Main slate). Change it from the list the app imported, or upload the salary file from
    DraftKings ("Export to CSV" on the lineup page) or the player list from FanDuel. The page shows the format, the cap,
    how many players it matched to a projection, the games, and when the salaries and projections were made.
-2. **Players and projections.** Open "Review" to see every player's projection, floor, ceiling, usage and status, and
-   to lock a player into every lineup or exclude him. Upload a projections file (any CSV with a player column and a
+2. **Players and projections.** "Players to know" on the Build page has short lists with Lock and Out on each row;
+   the **Players** page shows every player's projection, floor, ceiling, usage and status, sortable, to lock a player
+   into every lineup or exclude him. Upload a projections file (any CSV with a player column and a
    projection and/or ownership column) to compare it with the app's numbers or to build from it.
 3. **Contest.** Find an imported DraftKings contest with the contest finder (entry fee range, cash games or
    tournaments, "takes all my lineups", sorted by house cut, field, fee or prize pool) or type the details: fee, field size, entries per person, prize
@@ -27,7 +30,7 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
    the file the site's upload page takes; "Fill my entries file" writes lineups into your own entries file. After a
    site confirms an entry, tick "I entered this on the site". "Check swaps for news" proposes replacements for players
    who are out, only in spots whose game has not started; "Re-optimize open spots" improves every open spot.
-7. **Check my own lineups** (added Dec 3 2026). Paste or type lineups you made (one per line or a blank line between
+7. **Check my own lineups** (added Dec 3 2026; on the **My lineups** page). Paste or type lineups you made (one per line or a blank line between
    them; CPT or MVP before the captain; full names, "P. Mahomes" or a team name for the defense), or read them from a
    DraftKings or FanDuel entries file, or from a photo or screenshot ("Read a photo or screenshot": Claude, through
    the page's sample capability, transcribes the names into the box, and the usual name matching checks them). Each is scored like the builder's: projection, floor, ceiling and finish rates
@@ -35,11 +38,24 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
    that fits, two backs from one team, no quarterback, unused salary, players out or without a projection, who count
    as 0). The set shows how often at least one cashes or reaches the top slice, the overlap and the exposure, next to
    the builder's lineups when there are some for the slate. Nothing goes to the site.
-8. **After the games.** Once a game's official stats are posted, every saved lineup shows what its players scored
+8. **After the games** (saved lineups on **My lineups**, the report and past slates on **Results**). Once a game's official stats are posted, every saved lineup shows what its players scored
    under that site's rules, spot by spot, and each set shows its best and average score. "How the projections did"
    shows the week's projections against the results: typical miss, and how often players finished above their
    ceiling or below their floor (each is meant to be about 15%). The app never sees contest results, so a score
    never says whether an entry won or cashed.
+
+## Page layout (Dec 7 2026 layout pass, test copy)
+The research and measurements are unchanged; only the arrangement is. Full audit, before and after numbers and the
+next steps: `docs/UX_AUDIT_DEC7.md`.
+- **Four pages** under the DFS tab, each a link (#dfs, #dfs-players, #dfs-mine, #dfs-results). Locks, outs, settings
+  and built lineups carry between them.
+- **Build:** Slate, Contest (type and field size up front; fee, entries and payouts, and the DraftKings contest finder,
+  fold open), Players to know, Build lineups (rarely changed switches under "More settings", which says how many are
+  changed and opens by itself then), Lineups. Two columns from 1200 px wide.
+- **Research notes fold** behind "Why?" or "Details" links; the result stays on screen and the text stays in the page.
+- **Build bar** at the bottom while the Build button is out of sight (always on Players); builds from anywhere.
+- **Remembered on this device:** lineup count, how to build, the switches, the slate, list and sort choices (browser
+  storage, key `fb.dfs.prefs.v1`; never lineups, locks or names). A private window starts from the defaults.
 
 ## What is where
 | Piece | File |
@@ -47,8 +63,8 @@ Built Nov 29 2026. Status: live in the app since Version 154 (Nov 29 2026); proj
 | Projections for the week, DraftKings import | `refresh/dfs.py` (run from `build_data.py`), coefficients and test results in `refresh/dfs_model.json` |
 | Fitting and testing the projection model | `research/dfs_model.py` → `research/dfs_model_results.json` |
 | Lineup engine (rules, file readers, optimizer, simulation, late swap, export) | `artifact/dfs.js` |
-| Screen | `ui/src/dfs.jsx`; storage helpers in `ui/src/store.js` |
-| Tests | `tests/dfs.test.js` (60), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` |
+| Screen | `ui/src/dfs.jsx`; layout pieces (folds, remembered settings, slate pick, Players to know, Build bar) in `ui/src/dfs_ux.jsx`; the four pages in `ui/src/main.jsx`; storage helpers in `ui/src/store.js` |
+| Tests | `tests/dfs.test.js` (60), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` (run on the four-page layout through `research/experiments/dfs_subpages.js`) and `research/experiments/browser_ux_dec7_check.js` (layout) |
 | Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests), `data/dfs_results.json` (graded results, recent weeks) |
 | The weekly archive (the page never loads it) | `data/dfs_archive.json`: written by `archive()` and `grade()` in `refresh/dfs.py` |
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
