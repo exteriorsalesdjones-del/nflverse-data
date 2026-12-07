@@ -44,7 +44,7 @@ Statuses: **Queued** (seen, not started) · **Merged and tested, waiting for the
 
 ## Live now
 
-Version 232, published Dec 7 2026, 12:12 PM ET, built from commit `0884b44`.
+Version 233, published Dec 7 2026, about 1:58 PM ET, built from commit `25bf75c`. It holds entries 1 and 2 below.
 
 ## Entries
 
@@ -74,13 +74,14 @@ Version 232, published Dec 7 2026, 12:12 PM ET, built from commit `0884b44`.
 - **Published:** Version 232 on Dec 7 2026, on the owner's "Push and publish". The live page is byte for byte the
   tested build; the 21 data files, the database's 11 rules and the page's permissions were not touched.
 
-### 2. `queue/line-moves` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+### 2. `queue/line-moves` (notes: `NOTES.md`) — Published
 
 - **Read from:** test copy version `1796668499-952f`, folder `queue/line-moves` (notes, a 63-line patch, 6 files).
 - **What it holds:** game line moves. When a game's total or spread differs from the line the projections were made
   with, that game's players are adjusted at the app model's own rate per point. The newer line comes from the odds
   feed (switch on by default; only a line captured after the projections) or from a total or spread typed for a game.
 - **Built on:** live Version 232 (commit `0884b44`). The patch applied cleanly; nothing to merge by hand.
+- **Merge:** commit `25bf75c`.
 - **Taken as written:** the patch to `artifact/dfs.js` and `ui/src/dfs.jsx`, `artifact/line_moves.js`,
   `ui/src/linemoves.jsx`, `tests/line_moves.test.js`, `research/line_moves/line_moves.py` and its results file, and
   the notes (`research/line_moves/NOTES.md`). No number, rule or default changed.
@@ -95,7 +96,7 @@ Version 232, published Dec 7 2026, 12:12 PM ET, built from commit `0884b44`.
 - **The entry's numbers, checked:** typing total 47.5 on DAL at SEA changes 23 players (Darnold and Prescott -6.3%,
   Smith-Njigba, Lamb and Pickens -3.8%, Charbonnet -3.1%); adding SEA -9.5 gives the Seahawks defense +14.8%. Same
   here. The research script re-run on this session's season data (one week older) gave rates within 0.01.
-- **For the owner before publishing:**
+- **Told to the owner before publishing** (both went live as written):
   1. The feed switch is on by default. The measured gain is small: typical miss 4.86 points with the opening line
      against 4.84 with the closing line, on 456 player-games in two weeks.
   2. Open point, not changed: the adjustment is applied on top of projections that are already half sportsbook
@@ -103,4 +104,6 @@ Version 232, published Dec 7 2026, 12:12 PM ET, built from commit `0884b44`.
      4.0% on average where moving only the app's own half would be 2.2% (0.24 points apart on average, 0.55 at
      most). Neither version is tested against real results. This belongs to the building session to settle.
 - **Not tested in the real app:** the page inside claude.ai (the entry's notes say the same).
-- **Published:** not yet.
+- **Published:** Version 233 on Dec 7 2026, on the owner's "Push and publish". The live page is byte for byte the
+  tested build; the 21 data files, the database's 11 rules and the page's permissions were not touched.
+- **Still open for the building session:** point 2 above (the adjustment on top of the props blend).

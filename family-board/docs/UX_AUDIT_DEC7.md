@@ -1,7 +1,9 @@
 # DFS tab: design audit and layout pass (Mon Dec 7 2026)
 
-Status: built and tested on a test copy, **not published**. Nothing about how projections, simulations or lineups are
-made was changed: this pass only rearranges what the DFS tab already had, folds the long notes, and remembers settings.
+Status: live. Published as Version 230 on Dec 7 2026, replaced 49 minutes later by Version 231 (built on the older
+layout), and live again since Version 232 (the merge of the two; `docs/DFS.md`, last sections). Nothing about how
+projections, simulations or lineups are made was changed: this pass only rearranges what the DFS tab already had,
+folds the long notes, and remembers settings.
 Principle from the brief: simple by default, advanced when needed, actionable by design.
 
 All numbers below were measured in Chromium (Playwright) on the same data (Sunday Dec 6 refresh: Week 13 projections,

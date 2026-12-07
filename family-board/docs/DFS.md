@@ -456,7 +456,7 @@ One place to build for every contest on a slate. In the four-page layout it is o
 ## Missed-games rule narrowed (Dec 7, for the merge)
 The Dec 3 rule was "flag only: no projection is reduced". V231 changed the default to leave out anyone who missed their team's last game or more and was not on that week's injury report. For the merge this is narrowed: only players with no snaps in their team's last 2+ games are left out (61 player-weeks in 2026 Weeks 1-13, 20% played; miss 10.1 -> 2.4 points). One missed game is flagged with no number applied (32 player-weeks, 41% played), so a star with a single absence stays in. Scripts: research/missed_games/.
 
-## The layout and the Dec 7 features in one page (merge, Dec 7 2026; not published)
+## The layout and the Dec 7 features in one page (merge, Dec 7 2026; live as Version 232)
 The four-page layout (commit c23b609, live for 49 minutes as Version 230) and the other session's work of the same day
 (Version 231, built on the older one-page layout, plus its three later changes) were merged by hand: base 84a7f98,
 the layout on one side, the other session's saved source (`src-tonight` in the test copy) on the other.
@@ -492,7 +492,7 @@ the layout on one side, the other session's saved source (`src-tonight` in the t
   now allows "Your contests tonight" in the Build page order; `browser_run14_check.js` expects the narrowed
   missed-games rule (two or more games: left out; one game: flag only).
 
-## Game line moves (Dec 7 2026, queue entry 2 from the building session; merged, not published)
+## Game line moves (Dec 7 2026, queue entry 2 from the building session; live as Version 233)
 The building session's notes are kept as written in `research/line_moves/NOTES.md`. In short:
 - **What it does.** When a game's total or spread differs from the line the projections were made with, that
   game's players are adjusted (`artifact/line_moves.js`, `buildPool` option `lineAdj`, applied after the questionable
