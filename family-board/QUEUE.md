@@ -207,9 +207,53 @@ Version 234, published Dec 7 2026, about 2:57 PM ET, built from commit `ab534b7`
   way uses it.
 - **Not tested in the real app:** the page inside claude.ai; an upload of the changed file to DraftKings.
 
-### 5. `queue/results-tracker` (notes: `NOTES.md`) — Queued
+### 5. `queue/results-tracker` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
 
-- **Seen in:** test copy version `1796671520-d885`. Not read yet, not started.
-- **By the test copy's own list:** every saved DFS lineup graded with real points, money from the DraftKings history
-  file or typed in, what is earning setting by setting, and a short tracker box on Pick Hub > Results. Base: live
-  Version 232 with the line-moves, exposure and late-swap entries applied first. New files and a 79-line patch.
+- **Read from:** test copy version `1796671520-d885`, folder `queue/results-tracker` (notes, a 79-line patch file,
+  8 files).
+- **What it holds:** a "Results tracker" section at the top of DFS > Results. Every lineup saved in the app is graded
+  with real points; money comes from the DraftKings contest history file or is typed in one contest at a time. It
+  shows money, points against projection, week by week, setting by setting, by how the lineup was built, and each
+  contest, with a CSV export. Each lineup saved from now on records which build settings were on. A short box on
+  Pick Hub > Results gives the value-tag record and the DFS lineups in one line each.
+- **Built on:** live Version 232 with entries 2, 3 and 4 applied. The patch applied on top of entry 4 with no offset;
+  nothing to merge by hand.
+- **Merge:** commit `a06d1e0`.
+- **Taken as written:** the patch to `ui/src/dfs.jsx`, `ui/src/tonight.jsx` and `ui/src/results.jsx`,
+  `artifact/tracker.js`, `ui/src/tracker.jsx` (but for the guard below), `tests/tracker.test.js`, and the notes
+  (`research/results_tracker/NOTES.md`). No number or rule changed.
+- **Changed on the way:** the history rows are kept in the same document as the saved lineups, and one document holds
+  at most 256 KB. A history file that would take the document past 200 KB is now refused whole, in plain words,
+  before anything is saved, so a big file cannot block saving lineups. About 790 entries fit beside no saved
+  lineups, fewer beside many.
+- **Left out:** the entry's two headless browser checks and their seed files (written for the building session's
+  sandbox paths). Replaced by `research/experiments/browser_tracker_check.js`.
+- **Added at the merge:** that browser check and a section in `docs/DFS.md`.
+- **Tests on the merged build:** unit tests 5 new (`tracker.test.js`) + 133 JavaScript, 48 refresh, 23 + 13 + 64
+  Python, grading; browser: the new tracker check 48, the late-swap check 57, the limits check 35, the line-moves
+  check 24, the Dec 7 merge check 38, 147 older checks, layout 39 + 39, whole-app run 14, every main tab opens with no
+  page errors.
+- **Checked beyond the entry's tests:**
+  - Every number the page shows was worked out by the check script from the results file and the history rows, not
+    by the tracker: points, gap to projection, weeks, both sides of each setting with their money, builds, contests,
+    typed winnings, the export.
+  - Reading the history writes once, to the person's own lineups document, and the saved lineups and contests in it
+    are byte for byte unchanged. Opening either page writes nothing. Reading the same file twice does not double it.
+  - A newly saved lineup has the same fields as before plus the settings record, from both save paths on the Build
+    page and from tonight's plan.
+- **To tell the owner before publishing:**
+  1. No real DraftKings history file has been read by either session. The column names are from memory of
+     DraftKings' download, and every money test used a made-up file. A file that lacks the columns is refused in
+     plain words. The first real file should be checked against DraftKings before the money numbers are relied on.
+  2. Two new things are saved in each person's own lineups document: a settings record on each newly saved lineup,
+     and the history rows with any typed winnings. No database rule changed, lineups already saved are not
+     rewritten, and nothing is sent to DraftKings.
+  3. A history file with more entries than fit beside the saved lineups is refused (see above).
+  4. The tracker reports; it does not claim any setting earns more. Every comparison with fewer than 20 final
+     lineups on a side says so.
+- **Still open for the building session** (not changed): keep the history in a document of its own or keep this season
+  only; the settings record reads the switches when "Save" is tapped, not when the lineups were built; "N% of entries
+  won something" counts history entries only; on a phone the week and build tables scroll sideways inside their own
+  box; an average can be 0.1 off in the last digit (rounded twice); only the first 8 contests without money get a box
+  to type in; Pick Hub > Results now loads the three DFS data files (about 280 KB) on first open.
+- **Not tested in the real app:** the page inside claude.ai; a real DraftKings history file.
