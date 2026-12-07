@@ -204,7 +204,7 @@ Version 234, published Dec 7 2026, about 2:57 PM ET, built from commit `ab534b7`
   the box says nothing about him; the box reads the late swap setting from the contest picked on the Build page while
   the single-lineup buttons read each saved lineup's own contest; a result stays on the page with its "Checked at"
   time and is not re-checked as games start; `scoresSoFar` is computed on every check and only the unoffered "chase"
-  way uses it.
+  way uses it; with one changed lineup the second button reads "Download the 1 new lineups".
 - **Not tested in the real app:** the page inside claude.ai; an upload of the changed file to DraftKings.
 
 ### 5. `queue/results-tracker` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
