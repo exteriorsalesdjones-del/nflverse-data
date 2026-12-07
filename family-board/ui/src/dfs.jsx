@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Autocomplete, Box, Button, ButtonBase, Card, CardContent, Checkbox, Chip, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, LinearProgress, MenuItem, Slider, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from "@mui/material";
 import DFS from "../../artifact/dfs.js";
-import { FB, useStore, state as S, toast, ensureDfs, ensureDfsArchive, ensureBets, loadDfsDoc, saveDfsDoc, saveTextFile, bump, readLineupShots } from "./store.js";
+import { FB, useStore, state as S, toast, loadOddsFeed, ensureDfs, ensureDfsArchive, ensureBets, loadDfsDoc, saveDfsDoc, saveTextFile, bump, readLineupShots } from "./store.js";
 import { Icon, P } from "./icons.jsx";
 import { Why, loadPrefs, savePrefs, pickSlate, Spotlight, BuildBar } from "./dfs_ux.jsx";
+import { LM, lineAdjFor, LineMoveLine } from "./linemoves.jsx";   // Dec 7: game line moves (new file)
 import { NightSection } from "./tonight.jsx";
 
 /* DFS tab. Slates come from the sites' own files (DraftKings also from the hourly import); lineups are built in the
@@ -105,7 +106,8 @@ export function DfsView({ page = "dfs" }) {
   const bets = store.bets, feed = store.oddsFeed;
   const propIx = useMemo(() => { if (!U.propsOn || !proj || !bets) return null; const wk = proj.week;
     return { index: DFS.propsIndex(+bets.week === +wk ? bets.props : [], feed && +feed.week === +wk ? feed.rows : []), week: wk }; }, [U.propsOn, proj, bets, feed]);
-  const pool = useMemo(() => (slate ? DFS.buildPool(slate, proj || { players: {}, dst: {}, k: {}, model: {} }, { source: U.src, uploaded: U.upl, injuries: { questionable: U.qCut, missed: U.missOut }, weather: { wind: U.wCut }, props: propIx || undefined }) : null), [slate, proj, U.upl, U.src, U.qCut, U.missOut, U.wCut, propIx]);
+  const pool = useMemo(() => (slate ? DFS.buildPool(slate, proj || { players: {}, dst: {}, k: {}, model: {} }, { source: U.src, uploaded: U.upl, injuries: { questionable: U.qCut, missed: U.missOut }, weather: { wind: U.wCut }, props: propIx || undefined, lineAdj: lineAdjFor(proj, feed) || undefined }) : null), [slate, proj, U.upl, U.src, U.qCut, U.missOut, U.wCut, propIx, feed, LM.v]);
+  useEffect(() => { if (S.oddsFeed === undefined) loadOddsFeed(); }, []);
   const setSlate = (s) => { U.slate = s; U.marks = {}; U.result = null; if (U.applied.scriptSet && s && s.players.length) { if ((DFS.rules(s.key) || {}).single) U.mode = "script"; else if (U.mode === "script") U.mode = "auto"; } U.contest = s && s.players.length ? newContest(s, DFS.rules(s.key)) : null; setErr(null); re(); };
   useEffect(() => { if (U.slate || U.autoSlate || !dk || !(dk.slates || []).length) return; U.autoSlate = true; const sl = pickSlate(dk.slates, U.lastSlateId, Date.now()); if (sl) setSlate(slateFromDk(sl, dk.fetched_at)); }, [dk]);
   const doc = U.doc || { contests: {}, lineups: [] };
@@ -306,6 +308,7 @@ function SlateStep({ proj, dk, slate, pool, rl, setSlate, re, compact }) {
         {!compact && <>
         <InjuryLine pool={pool} re={re} />
         <WindLine pool={pool} re={re} />
+        <LineMoveLine pool={pool} proj={proj} feed={S.oddsFeed} re={() => { U.result = null; re(); }} />
         <PropsLine pool={pool} re={re} ready={!U.propsOn || !!S.bets} />
         <BackLine pool={pool} re={re} />
         <RulesBox rl={rl} slate={slate} re={re} />
@@ -320,7 +323,7 @@ const model_name = (proj) => (proj.model && proj.model.name) || "app model";
    week removes or discounts anyone (research log, run 10); last week's is shown as last week's. */
 // Players coming back from missed games: a plain list and what was measured. A flag only; nothing is reduced.
 /* One adjustment on one line (UX pass): what it did, its switch, and the full explanation under Details. */
-function Adj({ testid, head, control, children, label = "Details" }) {
+export function Adj({ testid, head, control, children, label = "Details" }) {
   const [open, setOpen] = useState(false);
   return (<Box data-testid={testid} sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", columnGap: 1, py: 0.25, borderTop: 1, borderColor: "divider" }}>
     <Typography variant="body2" component="div">{head} <ButtonBase onClick={() => setOpen(!open)} aria-expanded={open} sx={{ typography: "body2", color: "primary.main", fontWeight: 700, verticalAlign: "baseline", borderRadius: 1, px: 0.5, minHeight: 32 }}>{open ? "Hide" : label}</ButtonBase></Typography>
@@ -328,7 +331,7 @@ function Adj({ testid, head, control, children, label = "Details" }) {
     <Collapse in={open} sx={{ gridColumn: "1 / -1" }}><Box sx={{ display: "grid", gap: 0.5, pb: 0.75 }}>{children}</Box></Collapse>
   </Box>);
 }
-const sw = (checked, set, testid, label) => <Switch checked={checked} onChange={(e) => set(e.target.checked)} slotProps={{ input: { "data-testid": testid, "aria-label": label } }} />;
+export const sw = (checked, set, testid, label) => <Switch checked={checked} onChange={(e) => set(e.target.checked)} slotProps={{ input: { "data-testid": testid, "aria-label": label } }} />;
 export function BackLine({ pool, re }) {
   const outM = pool.players.filter((p) => p.outBy === "missed").sort((a, b) => (b.app || 0) - (a.app || 0)), notOff = pool.players.some((p) => p.miss && p.flags.some((f) => /switch is off/.test(f))), M = DFS.MISSED;
   const back = pool.players.filter((p) => p.miss && !p.out && p.proj !== null).sort((a, b) => b.proj - a.proj); const B = DFS.BACK;

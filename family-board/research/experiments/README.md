@@ -98,3 +98,12 @@ stack rule in the automatic build and the narrowed missed-games rule):
 - `browser_ux_dec7_check.js`: the Build page order now allows "Your contests tonight" after the slate.
 - `browser_run14_check.js`: its missed-games check now expects the narrowed rule (missed two or more games and not
   on the injury report: left out; missed one: flag only, no number applied).
+
+Queue entry 2, game line moves (Dec 7):
+- `browser_line_moves_check.js`: the feature in the four-page layout. Part 1 on the live data of Dec 7 as it is
+  (its odds feed is older than its projections, so nothing may be applied by itself); part 2 serves the same data
+  with the DraftKings line of the Showdown's game changed and stamped after the projections, so the feed path runs
+  on the real file shapes. Needs `ROOT` and `DIR` like the merge check.
+- `line_moves_props_overlap.js`: how far the line adjustment and the prop-line blend overlap for one slate and one
+  typed line (`DATA`, `SLATE`, `TOTAL`, `SPREAD`). Arithmetic only; it does not say which number is closer to
+  real results.

@@ -291,6 +291,10 @@
         else if (e.src !== "app" || mean === null || mean === undefined) e.flags.unshift("Questionable this week" + (e.src === "your file" ? " (your file's number is used as it is)" : ""));
         else if (!qOn) e.flags.unshift("Questionable this week (not discounted: the switch is off)");
         else { e.fullProj = Math.max(mean, 0); mean = mean * INJ.questionable; e.qCut = INJ.questionable; stats.questionable++; e.flags.unshift("Questionable this week: counted at " + Math.round(100 * INJ.questionable) + "% (" + fmt1(e.fullProj) + " before)"); } }
+      // a game's line moved since the projections were made, or you typed one in (artifact/line_moves.js, Dec 7)
+      if (e.src === "app" && mean !== null && mean !== undefined && isFinite(mean) && typeof opts.lineAdj === "function") { var lm = opts.lineAdj(a, sp);
+        if (lm && lm.keep !== 1) { e.preLine = Math.max(mean, 0); mean = mean * lm.keep; e.lineMove = lm; stats.lineMoved = (stats.lineMoved || 0) + 1;
+          e.flags.unshift("Line moved (" + lm.from + " to " + lm.to + (lm.src === "you" ? ", yours" : "") + "): counted at " + Math.round(100 * lm.keep) + "% (" + fmt1(e.preLine) + " before)"); } }
       if (e.src === "app" && mean !== null && mean !== undefined && isFinite(mean) && (WIND.positions[sp.pos] || sp.pos === "RB" || sp.pos === "DST") && a && a.g && windG[a.g] !== undefined) {
         var wx = windG[a.g], wk = WIND.positions[sp.pos] ? wx.keep : sp.pos === "DST" ? WIND.dst : WIND.rb; e.windMph = wx.mph; e.wx = wx.kind;
         if (wOn) { e.preWind = Math.max(mean, 0); mean = mean * wk; if (wk < 1) { e.windCut = wk; stats.wind++; } else { e.wxBoost = wk; if (sp.pos === "DST") stats.dstBoost++; else stats.rbBoost++; }

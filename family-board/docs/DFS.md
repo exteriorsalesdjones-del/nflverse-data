@@ -65,7 +65,7 @@ next steps: `docs/UX_AUDIT_DEC7.md`.
 | Fitting and testing the projection model | `research/dfs_model.py` → `research/dfs_model_results.json` |
 | Lineup engine (rules, file readers, optimizer, simulation, late swap, export) | `artifact/dfs.js` |
 | Screen | `ui/src/dfs.jsx`; layout pieces (folds, remembered settings, slate pick, Players to know, Build bar) in `ui/src/dfs_ux.jsx`; the four pages in `ui/src/main.jsx`; storage helpers in `ui/src/store.js` |
-| Tests | `tests/dfs.test.js` (67), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` (run on the four-page layout through `research/experiments/dfs_subpages.js`), `research/experiments/browser_ux_dec7_check.js` (layout) and `research/experiments/browser_merge_dec7_check.js` (the Dec 7 merge) |
+| Tests | `tests/dfs.test.js` (67), `tests/line_moves.test.js` (3), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` (run on the four-page layout through `research/experiments/dfs_subpages.js`), `research/experiments/browser_ux_dec7_check.js` (layout) and `research/experiments/browser_merge_dec7_check.js` (the Dec 7 merge) |
 | Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests), `data/dfs_results.json` (graded results, recent weeks) |
 | The weekly archive (the page never loads it) | `data/dfs_archive.json`: written by `archive()` and `grade()` in `refresh/dfs.py` |
 | Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
@@ -491,3 +491,39 @@ the layout on one side, the other session's saved source (`src-tonight` in the t
   multi-contest build, the stack rule, the missed-games line on the Week 12 test data). `browser_ux_dec7_check.js`
   now allows "Your contests tonight" in the Build page order; `browser_run14_check.js` expects the narrowed
   missed-games rule (two or more games: left out; one game: flag only).
+
+## Game line moves (Dec 7 2026, queue entry 2 from the building session; merged, not published)
+The building session's notes are kept as written in `research/line_moves/NOTES.md`. In short:
+- **What it does.** When a game's total or spread differs from the line the projections were made with, that
+  game's players are adjusted (`artifact/line_moves.js`, `buildPool` option `lineAdj`, applied after the questionable
+  cut and before the weather cut). Only the app's own projection changes; a number from an uploaded file is left alone.
+- **Where the newer line comes from.** The odds feed (DraftKings first, same week, and only a line captured after
+  `dfs.json` was made), behind the switch "Use newer lines from the odds feed", on by default; or a total or spread
+  typed for a game, which is always applied and wins over the feed. Typed lines are not saved: a reload forgets them.
+- **Rate per point** (the app model's own sensitivity, 2023-2026 player-games re-projected walk-forward), capped at
+  75% to 125%: +1 point of total: QB +1.57%, WR +0.96%, TE +1.05%, RB +0.78%, K +0.06%, DST -1.77%. +1 point a team
+  is favored by: RB +1.10%, QB +0.96%, WR +0.63%, TE +0.60%, K +1.03%, DST +2.57%.
+- **On the page.** Build page, Slate step: one line "Game lines: ..." among the adjustments, after injuries and
+  weather. "Lines" opens each game's line, the feed's newer line if any, and two fields. Each adjusted player gets a
+  flag: "Line moved (total 51.5, SEA by 6.5 to total 47.5, SEA by 6.5, yours): counted at 94% (x before)".
+- **What was measured (building session; `research/line_moves/line_moves.py`).** Actual over projected points by the
+  team's implied total, 2023-2026: 0.97 at 17 or less up to 1.05-1.06 above 26, so the model, if anything, moves too
+  little. Where opening lines were saved (2026 Weeks 11-12, DraftKings): 22 games moved a point or more, 456
+  player-games, typical miss 4.86 points with the opening line against 4.84 with the closing line. That is a gain of
+  0.02 points per player on two weeks: in the right direction, and too small to call proven.
+- **Re-run at the merge** on this session's copy of the season data (one week older): the rates per point came out
+  within 0.01 of the entry's, the implied-total table within 0.003, and the opening-against-closing check 5.11
+  against 5.09 on 296 player-games (same direction, same size).
+- **Open point (found at the merge, not changed).** The adjustment multiplies the number the page shows. For players
+  with prop lines that number is already half sportsbook props (`PROPS.w`), and the props come from the same feed as
+  a newer game line, so they already carry it. On DAL at SEA with a typed total 4 points lower, 15 of the 23 adjusted
+  players had prop lines: the page moved them 4.0% on average, where moving only the app's own half would be 2.2%
+  (0.24 points apart on average, 0.55 at most; 0.09 and 0.21 for a 1.5-point move). Which is closer to real results
+  is not tested: the entry's research re-projects the model with no props. Script:
+  `research/experiments/line_moves_props_overlap.js`.
+- **Not graded.** The Results page grades the refresh's projections. A line adjustment is made on the page, like
+  the prop-line blend, so it is not in the weekly archive.
+- **Checks.** `tests/line_moves.test.js` (3); `research/experiments/browser_line_moves_check.js` (24: placement,
+  typed total and spread with the entry's own numbers, the flag on the Players page, a build, widths 320 to 1440 px,
+  control names and sizes, clearing, and the feed path on the real file shapes with one line changed on the way).
+  The entry's own headless check was written for its sandbox's paths and is not in the repository.

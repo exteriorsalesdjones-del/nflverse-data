@@ -1,0 +1,109 @@
+{
+ "sensitivity_pct_per_point": {
+  "DST": {
+   "total": -1.77,
+   "spread": 2.57,
+   "n": 1992
+  },
+  "K": {
+   "total": 0.06,
+   "spread": 1.03,
+   "n": 1970
+  },
+  "QB": {
+   "total": 1.57,
+   "spread": 0.96,
+   "n": 1939
+  },
+  "RB": {
+   "total": 0.78,
+   "spread": 1.1,
+   "n": 5009
+  },
+  "TE": {
+   "total": 1.05,
+   "spread": 0.6,
+   "n": 3801
+  },
+  "WR": {
+   "total": 0.96,
+   "spread": 0.63,
+   "n": 7941
+  }
+ },
+ "reality_by_implied": {
+  "(0, 17]": {
+   "n": 1469,
+   "actual_over_projected": 0.97
+  },
+  "(17, 20]": {
+   "n": 3130,
+   "actual_over_projected": 1.01
+  },
+  "(20, 23]": {
+   "n": 4617,
+   "actual_over_projected": 1.021
+  },
+  "(23, 26]": {
+   "n": 4204,
+   "actual_over_projected": 1.005
+  },
+  "(26, 29]": {
+   "n": 1730,
+   "actual_over_projected": 1.058
+  },
+  "(29, 60]": {
+   "n": 565,
+   "actual_over_projected": 1.054
+  }
+ },
+ "direct": {
+  "games_checked": 29,
+  "player_games": 590,
+  "games_moved_1plus": 22,
+  "player_games_moved": 456,
+  "miss_open": 4.859,
+  "miss_close": 4.837,
+  "moves": [
+   "2026_11_ARI_KC total -1.0 spread +1.0",
+   "2026_11_ARI_KC total -1.0 spread -1.0",
+   "2026_11_CIN_WAS total +1.0 spread +0.5",
+   "2026_11_CIN_WAS total +1.0 spread -0.5",
+   "2026_11_JAX_NYG total -1.0 spread +0.0",
+   "2026_11_LV_DEN total +1.0 spread +1.5",
+   "2026_11_LV_DEN total +1.0 spread -1.5",
+   "2026_11_MIN_SF total -1.0 spread +1.5",
+   "2026_11_MIN_SF total -1.0 spread -1.5",
+   "2026_11_NO_CHI total -1.0 spread +0.0",
+   "2026_11_NYJ_LAC total +2.0 spread +0.5",
+   "2026_11_NYJ_LAC total +2.0 spread -0.5",
+   "2026_11_PIT_PHI total -1.0 spread +1.0",
+   "2026_11_PIT_PHI total -1.0 spread -1.0",
+   "2026_11_TB_DET total +4.0 spread +3.5",
+   "2026_11_TB_DET total +4.0 spread -3.5",
+   "2026_11_TEN_DAL total +0.0 spread +1.0",
+   "2026_11_TEN_DAL total +0.0 spread -1.0",
+   "2026_12_CHI_DET total +1.0 spread +0.0",
+   "2026_12_DEN_PIT total +0.0 spread +1.0",
+   "2026_12_DEN_PIT total +0.0 spread -1.0",
+   "2026_12_GB_LA total -1.0 spread +0.0",
+   "2026_12_LV_CLE total -3.0 spread +2.0",
+   "2026_12_LV_CLE total -3.0 spread -2.0",
+   "2026_12_NE_LAC total +1.0 spread +4.5",
+   "2026_12_NE_LAC total +1.0 spread -4.5",
+   "2026_12_NO_CIN total -3.0 spread +0.5",
+   "2026_12_NO_CIN total -3.0 spread -0.5",
+   "2026_12_NYG_IND total +0.0 spread +2.0",
+   "2026_12_NYG_IND total +0.0 spread -2.0",
+   "2026_12_NYJ_MIA total -1.0 spread +3.0",
+   "2026_12_NYJ_MIA total -1.0 spread -3.0",
+   "2026_12_PHI_DAL total +2.0 spread +0.0",
+   "2026_12_SEA_SF total -5.0 spread +4.5",
+   "2026_12_SEA_SF total -5.0 spread -4.5",
+   "2026_12_TEN_JAX total -1.0 spread +1.0",
+   "2026_12_TEN_JAX total -1.0 spread -1.0",
+   "2026_12_WAS_ARI total +0.0 spread +1.0",
+   "2026_12_WAS_ARI total +0.0 spread -1.0"
+  ]
+ }
+}
