@@ -44,13 +44,18 @@ Statuses: **Queued** (seen, not started) · **Merged and tested, waiting for the
 
 ## Live now
 
-Version 235, published Dec 7 2026, about 5:18 PM ET, built from commit `5e9b179`. It holds entries 1 to 5 below.
+Version 261, published Dec 13 2026, about 5:37 PM ET, built from commit `d2032dc`. It holds entries 1 to 5 below and
+the game tags. (The publish was labelled "Version 236: game tags" by mistake; the version list numbers it 261.)
+
+Merged and tested, not live: entries 6 to 11 below, waiting for the owner. They sit on top of `d2032dc` on the
+branch. **Building session:** start the next change from the newest commit on the branch once it is pushed.
 
 ## Built by the publishing session (not queue entries)
 
-- **Game tags: division game and must win** (Dec 13 2026, at the owner's request). Not published yet; waiting for
-  the owner. A "Division game · AFC East" label and a "Must win · TEAM" label on each game (Home, Pick Hub, Lines,
-  Props), with a "Game tags" section in "How this works". Labels only: no chance, projection, price or pick changes.
+- **Game tags: division game and must win** (Dec 13 2026, at the owner's request). **Published** Dec 13 2026, about
+  5:37 PM ET, as Version 261 from commit `d2032dc`, on the owner's "Push and publish". A "Division game · AFC East"
+  label and a "Must win · TEAM" label on each game (Home, Pick Hub, Lines, Props), with a "Game tags" section in
+  "How this works". Labels only: no chance, projection, price or pick changes.
   New files: `refresh/race.py`, `tests/test_race.py`, `tests/game_tags.test.js`, `tests/fixtures/race/`,
   `research/game_tags/`, `research/experiments/browser_game_tags_check.js`. Changed: `refresh/build_data.py` (one
   guarded step), `artifact/lib.js`, `ui/src/shared.jsx`, `views.jsx`, `gamelines.jsx`, `home.jsx`, `props.jsx`,
@@ -69,10 +74,18 @@ Version 235, published Dec 7 2026, about 5:18 PM ET, built from commit `5e9b179`
   - **What past seasons show (2002–2025):** division games were not closer than other games (lower scoring, less
     home edge); must-win teams did not win or cover more than the spread expected; the label itself held (8 of 257
     tagged teams that lost still made the playoffs).
-  - **To tell the owner before publishing:** the must-win tags appear only after the first refresh that follows the
+  - **Told to the owner before publishing:** the must-win tags appear only after the first refresh that follows the
     publish (until then the page shows division tags only); the publish changes what the hourly refresh writes into
     two data files; the scheduled task itself is not changed.
-  - **Not tested in the real app:** the page inside claude.ai; a refresh by the scheduled task with the new step.
+  - **Publish check (Dec 13):** the live page and the 20 source copies sent with it have the same checksums as the
+    build and the files at `d2032dc`; 273 files; the database rules (11) and the permissions are unchanged; no data
+    file was sent.
+  - **First refresh after the publish (the 6:05 PM ET run, read at about 6:11 PM ET):** it ran the new step and
+    reported no problem (`health.problems` is empty). `games.json` has `division` on all 272 games; `slate.json` has
+    `must_win` on all 15 Week 14 games and the `race` block (10,000 runs). Three games carry a division tag (NO @ CAR,
+    LAC @ LV, LA @ SF) and one team a must-win tag (HOU at WAS: 11.2% to make the playoffs with a win, 1.8% with a
+    loss). The refresh left the page itself as published.
+  - **Not tested in the real app:** the page inside claude.ai.
 
 ## Entries
 
@@ -291,3 +304,167 @@ Version 235, published Dec 7 2026, about 5:18 PM ET, built from commit `5e9b179`
 - **Published:** Version 235 on Dec 7 2026, on the owner's "Push and publish", together with entry 4. The live page
   is byte for byte the tested build; the 21 data files, the database's 11 rules and the page's permissions were not
   touched.
+
+### Entries 6 to 11, read together on Dec 13 2026
+
+- **Read from:** test copy version `1797198721-9ffd` (Dec 13), six folders under `queue/`. The building session's own
+  list numbers them 5 to 9 and calls `low-score` "entry 7" in its notes; here they are 6 to 11, in the order they
+  were merged.
+- **Merged onto:** commit `d2032dc` (live Version 261, which has the game tags). Each entry is one commit, so any one
+  can be taken out without the others, except that entry 8 needs entry 7.
+- **Tests on the final build of all six (commit `b6deb8d`, Dec 13):** `node --test tests/*.test.js` 147 of 147 (3
+  new); `tests/test_dfs.py` 48 of 48; the `unittest` suites (23) and `tests/test_grade.py` pass; `tests.test_race`
+  22 of 22. Browser checks: build-all-risk 31 of 31, low-score 21 of 21, notes 32 of 32, game tags 39 of 39, tracker
+  48, late swap 57, limits 35, line moves 24, smoke 14, tabs 7, the twelve older checks 225 in all. The merge check
+  gave 37 of 38 (next point).
+- **One standing check failed and was rewritten, not the app.** `browser_merge_dec7_check.js` pressed Bolder and then
+  Safer on the first Build all card and expected both to swap the lineup. With the two new boxes ticked, two of the
+  three lineups are the lead-back and the low-scoring one, and on the Dec 7 data the lineup Bolder swaps in for the
+  first card is also the highest-floor one left, so Safer answers "No safer lineup left that stays apart from your
+  other contests." That follows the Bolder / Safer rule, which the entries do not change (with either box unticked
+  both presses swap as before). The step now asks that a press either swaps and says so, or changes nothing and says
+  none is left, and that Safer swaps on one of the cards: 39 of 39.
+- **Each entry's notes** are kept as the building session wrote them: `research/multi_contest/NOTES_build_all_risk.md`
+  and `NOTES_low_score.md`, and `research/research_notes/` for the four notes.
+- **Not tested in the real app:** the page inside claude.ai; reading a payout screenshot; a real Sunday with fresh
+  prices arriving while the page is open.
+
+### 6. `queue/twoplus-note` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+
+- **What it holds:** one sentence, "2+ TD prices have paid back far less than anytime prices for the same players
+  this season (Weeks 10 to 13).", on the Week tab's 2+ TDs view and under each 2+ TD leg on the bet slip. No number
+  changes.
+- **Built on:** `ui/src/views.jsx` as it was in Version 235. **Merge:** commit `606063a`; the patch applied with
+  offsets only (the game tags had moved lines, not the two places it touches). Taken as written.
+- **Checked:** `browser_notes_check.js` part A (7 checks): shown on the 2+ TDs view only; on the bet slip under the
+  2+ leg only; the leg's chance, price and value unchanged.
+- **To tell the owner:** the finding is the research routine's (its log, Dec 6 and 7: Weeks 10 to 13, same player and
+  book). It was not run again at the merge. The sentence names Weeks 10 to 13 and will read as dated later in the
+  season unless the routine updates it.
+
+### 7. `queue/build-all-risk` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+
+- **What it holds:** in "Your contests tonight", Build all picks each single-entry contest's lineup by its Safer /
+  Balanced / Bold chip (it used to pick every one for prize money back); one alert names the contests whose payout
+  has not been read; a checkbox, ticked to start with, always includes the favorite's lead running back at captain
+  with that team's kicker and defense (Showdown, two or more single-entry contests); each lineup's line shows how
+  often it cashed in the test runs; tonight's checklist also names regulars the missed-games rule left out.
+- **Built on:** live Version 235's `artifact/dfs.js`, `ui/src/tonight.jsx`, `tests/dfs.test.js`. **Merge:** commit
+  `3bc7be3`; the patch applied with no offset. Code, numbers and defaults taken as written. New files taken as
+  written: `research/multi_contest/risk_replay.js`, `risk_sum.js`, `risk_replay_rows.jsonl`.
+- **Changed on the way (commit `b6deb8d`):** the entry makes `buildForContests` go by the chips unless told
+  otherwise, and the Build step's "One lineup for each of my contests" calls the same function. Its notes describe
+  the change for Build all only. On the Build step it meant picks by chips that step does not show, and one "No
+  payout read" warning per contest after every build, pointing at a payout button that step does not have. That
+  one call now passes `byRisk: false`, so the Build step builds exactly as the live app does (the same six lineups
+  on the Dec 7 Showdown, old build against new).
+- **Left out:** the entry's headless browser script (written for the building session's folders). Replaced by
+  `research/experiments/browser_build_all_risk_check.js` (31 checks).
+- **Checked:** `tests/dfs.test.js` 69 of 69 with this entry (2 new). The browser check: the alert and a typed payout;
+  the checkbox shown, ticked and hidden when it should be; the lead-back captain is a running back on the favorite by
+  the slate file and the game's implied points, with that team's kicker and defense; captains differ; the box
+  unticked removes the lineup; Bolder still works; a Classic slate; the checklist names Emanuel Wilson (Dec 7 data)
+  and Bijan Robinson (Week 12 data) from the projection file.
+- **The replay, run again here:** all 24 past Showdowns in the repository's archive, all four ways, with the merged
+  code: every row is identical to the building session's saved rows (96 of 96), and they add up to the table in the
+  notes.
+- **Nine slates the entry never saw** (the Week 14 Showdowns that had finished by the evening of Dec 13; same
+  contests and assumptions, $396 in fees, any one slate capped at $200): as it is live $504 and 17 cashes of 54;
+  by chip $488 and 17; by chip + lead back $411 and 12. Rows and the summing script: `research/multi_contest/`,
+  files `dec13_*`.
+- **To tell the owner:**
+  1. No edge is proven. In the replay (24 past Showdowns, the six contests of Dec 7, an assumed field, four of six
+     payout tables estimated) going by the chips cashed about as often and returned a little less: $722 against $925
+     with any one slate capped at $200. With the lead-back lineup: $761. On the nine new slates this entry alone
+     also returned less than today's Build all ($411 against $504).
+  2. Build all now gives different lineups than it did, by default, from the first build after publishing. The
+     lead-back box can be unticked; the chip rule has no switch on the page.
+  3. A contest with no payout read gets its chip from the field size alone. The alert says so.
+- **Still open for the building session** (not changed): warnings say "favourite's" where the page says "favorite's";
+  the alert points at "(Payout)" but the buttons are "Read payout screenshot" and "Type payout"; Build all goes by
+  the chips on Classic slates too, and the replay is Showdown only; whether the Build step should follow the chips
+  (then it needs the chips and a payout box there); Bolder or Safer pressed on the lead-back card (or the
+  low-scoring one, entry 8) swaps that lineup out and its tag goes, and the message does not say so.
+
+### 8. `queue/low-score` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+
+- **What it holds:** a second checkbox in "Your contests tonight", ticked to start with (Showdown, three or more
+  single-entry contests): always include one lineup for a close, low-scoring game, with a kicker or a defense at
+  captain and both defenses. If it cannot fit with a different captain in each contest it is left out with a
+  warning, before the lead-back lineup.
+- **Built on:** entry 7. **Merge:** commit `5de8c5f`; the patch applied with no offset. Taken as written, with
+  `research/multi_contest/low_replay.js`, `low_sum.js`, `low_replay_rows.jsonl`.
+- **Left out:** the entry's headless browser script. Replaced by `research/experiments/browser_lowscore_check.js`
+  (21 checks).
+- **Checked:** `tests/dfs.test.js` 70 of 70 (1 new). The entry's notes report 2 failing tests on the building
+  session's side and say they also fail there without the change; here all 70 pass. The browser check: both boxes
+  shown and ticked; one lineup marked, its captain a kicker or defense by the slate file, both defenses in it; the
+  lead-back lineup still there; captains differ; each box unticked in turn; two contests (box hidden); a Classic
+  slate (neither box).
+- **The replay, run again here** (from the live app's archive of Dec 13, which holds its 26 slates): the baseline
+  and the as-built variant are identical to the saved rows on every slate (52 of 52) and add up to the notes' table.
+  The other two variants in that table (quarterbacks left out; one defense only) no longer reproduce, because the
+  default they lean on was flipped to "quarterbacks kept" after their rows were saved.
+- **Against Build all as it is live, on the same slates and assumed field** (run here; money back with any one slate
+  capped at $200, then cashes):
+
+  | Build all | the 26 slates | 9 slates the entries never saw | all 35 |
+  |---|---|---|---|
+  | As it is live | $861, 32 of 156 | $504, 17 of 54 | $1,365, 49 of 210 |
+  | Entry 7 alone (chip + lead back) | $810, 35 of 156 | $411, 12 of 54 | $1,221, 47 of 210 |
+  | Entries 7 and 8 as built | $1,229, 41 of 156 | $408, 15 of 54 | $1,637, 56 of 210 |
+
+  Better than today's on the slates it was built on, worse on the nine that came after. Slate by slate over the 35:
+  more money back on 20, less on 14, the same on 1; one slate (WAS @ TEN, Week 13) is $187 of the $272 difference.
+- **To tell the owner:**
+  1. Small sample, no edge proven: 26 past Showdowns, assumed field. As built: $1,229 against $810 with any one slate
+     capped at $200, 41 cashes against 35 of 156; the low-scoring lineup itself cashed on 4 of 26 slates. On the nine
+     slates that came after, the new default returned less than Build all does today ($408 against $504, 15 cashes
+     against 17), and the low-scoring lineup cashed on 1 of 9.
+  2. With three contests and both boxes ticked, two of the three lineups are the lead-back and low-scoring ones, and
+     only one is picked freely.
+- **Still open for the building session** (not changed): the setting name reads backwards (`LOW.qb: false` means
+  quarterbacks are kept); `low_replay.js` run today no longer gives the saved rows for its `low` and `low1dst`
+  variants, because the default it leans on was flipped after they were saved (see above).
+
+### 9. `queue/model-only-tag` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+
+- **What it holds:** a "Model only" tag on a Week tab player row when the model + price blend covers the position
+  (RB, WR, TE), the game has not started and no sportsbook price is under 2 hours old. Then the chance shown is the
+  model's alone. No number changes.
+- **Built on:** `ui/src/views.jsx` as in Version 235. **Merge:** commit `50bbc5d`; one-line offset. Taken as written.
+- **Checked:** `browser_notes_check.js` part B (12 checks), with the page's clock set to four times: every row's tag
+  compared with what the script works out from the slate and the feed (70 rows Sunday morning, 70 half an hour after
+  a pull, 240 on Thursday night with one game under way); no quarterback tagged; fresh-priced rows not tagged; rows
+  of a started game not tagged; the player sheet agrees; no tag when the blend is switched off.
+- **To tell the owner:** prices are pulled about an hour before each kickoff window, so for most of the week every
+  running back, receiver and tight end row carries the tag (on the Dec 13 data, 66 of 70 rows on Sunday morning).
+  The app's own grades agree that the price has been the better guide (lower is better; Weeks 10 to 13: log loss
+  0.4868 for the model, 0.4806 for the price; on the live file of Dec 13, Weeks 10 to 14: 0.4919 and 0.4843). The
+  explanation is a hover text, which a phone does not show.
+
+### 10. `queue/props-age-note` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+
+- **What it holds:** a yellow note at the top of Lines > Props when the newest prop prices are over 2 hours old and
+  a game is still open: "These prices are from 3 days ago. Prop prices are pulled about an hour before each kickoff
+  window, and the pregame ones have been the better guide. ..." No number changes.
+- **Built on:** `ui/src/props.jsx` as in Version 235. **Merge:** commit `282cd4b`; one-line offset. Taken as written.
+- **Checked:** `browser_notes_check.js` part C (8 checks): shown Sunday morning with Thursday's prices, with the age
+  worked out from the props file; not shown 31 minutes after a pull; shown at 2 hours and 1 minute; not shown once
+  every game has kicked off.
+- **To tell the owner:** "the pregame ones have been the better guide" is the research routine's finding (Weeks 12
+  and 13, 446 props with two pulls). It was not run again at the merge. The note shows for most of the week.
+
+### 11. `queue/marker-caption` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+
+- **What it holds:** the player sheet's "Above fair" caption drops "(the book pays clearly more than fair odds)" and
+  gives the marker's own graded record from `grades.json`. With no record loaded it says "Marked players have scored
+  about as often as the price said, not as often as the model said."
+- **Built on:** `ui/src/views.jsx` as in Version 235. **Merge:** commit `9d41bc5`; offsets only. Taken as written.
+- **Checked:** `browser_notes_check.js` part D (5 checks): the sentence equals what the script works out from the
+  grades file under test (the Dec 7 file: 21 of 94, price about 18, model about 24); the old words are gone; the
+  fallback shows when the grades file has no betting record. Worked out by hand from the live grades file of Dec 13
+  (graded 6:08 PM ET), the caption would read: "Since Week 10, marked players scored 24 of 133 times; the price said
+  about 24, the model about 32."
+- **To tell the owner:** the caption reads the live grades file, so its numbers change as weeks are graded. The
+  fallback sentence is fixed wording and would stay even if the record turned.

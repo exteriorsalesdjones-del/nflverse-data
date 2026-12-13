@@ -94,7 +94,10 @@ stack rule in the automatic build and the narrowed missed-games rule):
 - `browser_merge_dec7_check.js`: each merged piece in its place in the layout and still doing its job. Needs a test
   root (`ROOT`) with the built page over the live data of Dec 7 (`DIR`, a Showdown and a Classic slate with
   DraftKings tournaments) and over the Week 12 test data (`DIR2`, one player who missed two games and one who
-  missed one). It does not judge a lineup's quality.
+  missed one). It does not judge a lineup's quality. Its Bolder / Safer step was rewritten on Dec 13 (39 checks):
+  with the lead-back and low-scoring lineups in the plan, the lineup Bolder swaps in for the first card on the Dec 7
+  data is also the highest-floor one left, so Safer truthfully finds none there. A press must now either swap and
+  say so, or change nothing and say none is left, and Safer must swap on one of the cards.
 - `browser_ux_dec7_check.js`: the Build page order now allows "Your contests tonight" after the slate.
 - `browser_run14_check.js`: its missed-games check now expects the narrowed rule (missed two or more games and not
   on the injury report: left out; missed one: flag only, no number applied).
@@ -144,3 +147,21 @@ entry):
   `old/`, each a page with its `data/`) and `OUT` (for screenshots). It checks that the tags are shown as worked
   out, not that they help any pick.
 - The check of both ideas against 2002–2025 is `research/game_tags/tags_history.py` (notes beside it).
+
+Queue entries of Dec 13 (merged that day):
+- `browser_build_all_risk_check.js` (entry build-all-risk): Build all by each contest's chip in "Your contests
+  tonight": the missing-payout alert (and a payout typed in to clear it), the lead-back checkbox and its lineup, the
+  cash rate on each card, the regulars the missed-games rule left out on tonight's checklist, a Classic slate, and
+  the Build step's own one-lineup-per-contest mode, which is left as it was. Positions, teams, the favorite and the
+  missed-games numbers come from the data files, not the page. Needs `ROOT`, `DIR` (the live data of Dec 7) and
+  `DIR2` (the Week 12 test data) like the merge check.
+- `browser_lowscore_check.js` (entry low-score): the low-scoring checkbox and its lineup (a kicker or defense at
+  captain, both defenses, by the slate file), beside the lead-back lineup, with each box unticked in turn, with two
+  contests, and on a Classic slate. Needs `ROOT` and `DIR`.
+- `browser_notes_check.js` (entries twoplus-note, model-only-tag, props-age-note, marker-caption): the four notes
+  from the research routine, on the live data of Dec 13 with the page's clock set to five different times (half an
+  hour after a price pull, just over two hours after it, Thursday night with a game under way, Sunday morning, after
+  the last kickoff). Which rows should carry "Model only", how old the prop prices are and what the marker's record
+  is are worked out by the script from the slate, the feed, the props file and the grades file. Needs `ROOT` (a
+  folder holding `tags/`, as for the game-tags check) and `OUT`. It does not test the research behind the notes.
+

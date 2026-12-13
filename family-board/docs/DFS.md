@@ -703,3 +703,90 @@ The building session's notes are kept as written in `research/results_tracker/NO
   - Pick Hub > Results now loads the three DFS data files (about 280 KB together) the first time it is opened.
 - **Not tested.** A real DraftKings history file; real money results; the page inside claude.ai.
 
+
+## Build all by each contest's chip, the lead-back lineup, the low-scoring lineup (Dec 8 and Dec 11 2026, two queue entries from the building session; merged Dec 13, not live yet)
+The building session's notes are kept as written in `research/multi_contest/NOTES_build_all_risk.md` and
+`research/multi_contest/NOTES_low_score.md`. In short:
+- **By chip.** In "Your contests tonight", Build all used to pick every single-entry contest's lineup for prize money
+  back. It now goes by the contest's Safer / Balanced / Bold chip (`DFS.buildForContests`, `base.byRisk`, on unless
+  `false`): Safer = 0.6 of the cash rate plus 0.4 of prize money back, Bold = 0.6 of the top-1% rate plus 0.4 of
+  prize money back, Balanced = prize money back, each scaled by the best candidate for that contest (`RISK_MIX`).
+  Each lineup's line on the plan card now also says how often it cashed in the test runs.
+- **Missing payout.** A contest whose payout has not been read or typed gets its chip from the field size alone. One
+  alert above the Build all button names those contests (`dfs-night-nopay`).
+- **The favorite's lead back** (`leadBackLineup`, `base.leadBack`; Showdown, two or more single-entry contests; a
+  checkbox, ticked to start with). One lineup has the favorite's lead running back at captain with that team's kicker
+  and defense, built on the "favorite controls the game" script and put back on the plain projections. The favorite
+  comes from the game line when there is one, else from the projections.
+- **A close, low-scoring game** (`lowScoreLineup`, `DFS.LOW`, `base.lowScore`; Showdown, three or more single-entry
+  contests; a checkbox, ticked to start with). One lineup has a kicker or a defense at captain and both defenses,
+  built on the "low" script. Quarterbacks stay in play (`LOW.qb: false`).
+- **Different captains still hold.** Both lineups must fit with a different captain in every contest. One that cannot
+  fit by the second loosening is left out with a warning, the low-scoring one first. With three contests and both
+  boxes ticked, two of the three lineups are these two and one is picked freely.
+- **Missed-games rule.** Unchanged. Tonight's checklist now also names every player the rule left out who usually
+  scores 8 or more points ("left out: hasn't played since Week N and isn't on the injury report; if he's not on the
+  inactive list, add him back"), so the 90-minute inactive check catches the ones who do play.
+- **What the replays showed** (the building session's, `research/multi_contest/risk_replay.js` and
+  `low_replay.js`). Past Showdowns, the six contests the owner entered on Dec 7 ($44 a slate), real points against an
+  assumed 1,000-lineup field built from projections. The field is an assumption, and four of the six payout tables
+  are estimates.
+
+  | Build all | slates | $ back, any one slate capped at $200 | cashes |
+  |---|---|---|---|
+  | As it was (prize money back) | 24 | $925 | 30 of 144 |
+  | By chip | 24 | $722 | 31 of 144 |
+  | By chip + lead back | 24 | $761 | 33 of 144 |
+  | By chip + lead back | 26 | $810 | 35 of 156 |
+  | + low-scoring lineup (as built) | 26 | $1,229 | 41 of 156 |
+
+  Uncapped totals are driven by single first-place-sized wins. **No edge is proven.** Going by the chips cashed about
+  as often as before and returned a little less; the change makes the plan match the chips shown, it does not show
+  more money in testing. The low-scoring lineup itself cashed on 4 of 26 slates.
+- **The replays, run again at the merge with the merged code** (`research/multi_contest/README.md`). The saved rows
+  add up to the tables above. `risk_replay.js`, all four ways on its 24 slates: every row identical to the saved
+  rows. `low_replay.js` on its 26 slates: the baseline and the as-built variant identical on every slate. Its other
+  two variants (quarterbacks left out, one defense only) no longer give the saved rows, because the default they
+  lean on (`LOW.qb`) was flipped to "kept" after those rows were saved.
+- **Against Build all as it is live, and on nine slates the entries never saw** (run at the merge: the same contests
+  and assumptions; the nine are the Week 14 Showdowns that had finished by the evening of Dec 13). Money back with
+  any one slate capped at $200, then cashes:
+
+  | Build all | the 26 slates | the 9 new slates | all 35 |
+  |---|---|---|---|
+  | As it is live (prize money back) | $861, 32 of 156 | $504, 17 of 54 | $1,365, 49 of 210 |
+  | By chip + lead back | $810, 35 of 156 | $411, 12 of 54 | $1,221, 47 of 210 |
+  | + low-scoring lineup (as built) | $1,229, 41 of 156 | $408, 15 of 54 | $1,637, 56 of 210 |
+
+  As built, the new default did better than today's on the slates it was built on and worse on the nine that came
+  after. Slate by slate over the 35: more money back on 20, less on 14, the same on 1; one slate (WAS @ TEN, Week
+  13) is $187 of the $272 difference. By chip alone on the nine new slates: $488, 17 of 54. It still proves no edge.
+- **Changed at the merge.** `buildForContests` goes by the chips unless told otherwise, and the Build step's "One
+  lineup for each of my contests" calls it too. The entry's notes describe the change for Build all only, and on the
+  Build step it had two side effects: the picks went by chips that step does not show, and every build ended with
+  one "No payout read" warning per contest, pointing at a payout button that step does not have. That call now
+  passes `byRisk: false` (`ui/src/dfs.jsx`), so the Build step builds as the live app does: the same six lineups on
+  the Dec 7 Showdown, old build against new.
+- **Left out.** The entries' two headless browser scripts (written for the building session's folders). Replaced by
+  `research/experiments/browser_build_all_risk_check.js` and `browser_lowscore_check.js`.
+- **Checked at the merge.** `tests/dfs.test.js` 70 of 70 (3 new). `browser_build_all_risk_check.js` (31) and
+  `browser_lowscore_check.js` (21) on the DAL @ SEA Showdown and a Classic slate of Dec 7 and on the Week 12 test
+  data: the alert names the unread contests and drops one when its payout is typed; both boxes are shown, ticked and
+  hidden when they should be; the lead-back captain is a running back on the favorite by the slate file and the
+  game's implied points, with that team's kicker and defense; the low-scoring lineup has a kicker or defense at
+  captain and both defenses; captains differ; each box unticked removes its lineup; the checklist names Emanuel
+  Wilson (Dec 7) and Bijan Robinson (Week 12 data) from the projection file. 390 px, no sideways scroll, no page
+  errors.
+- **Open points for the building session (not changed).**
+  - Warnings say "favourite's" where the page says "favorite's".
+  - The alert points at "(Payout)", but the buttons are named "Read payout screenshot" and "Type payout".
+  - Should the Build step's "One lineup for each of my contests" go by the chips too? Then it needs the chips and a
+    payout box on that step (see "Changed at the merge").
+  - Build all goes by the chips on Classic slates too; the replays are Showdown only.
+  - With three contests and both boxes ticked, only one of the three lineups is picked freely.
+  - Bolder or Safer pressed on the lead-back or the low-scoring card swaps that lineup out and its tag goes; the
+    message does not say so. And with both in the plan, the lineup Bolder swaps in for the free card can already be
+    the highest-floor one left, so Safer then says none is left (Dec 7 data; the standing merge check was rewritten
+    for it, `research/experiments/README.md`).
+  - `low_replay.js` no longer reproduces its saved `low` and `low1dst` rows (the default flip above).
+  - The setting name reads backwards: `LOW.qb: false` means quarterbacks are kept.

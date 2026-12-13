@@ -59,11 +59,18 @@ const open = async (b, dir, o = {}) => { const ctx = await b.newContext({ viewpo
   check("honest wording is kept: simulated rates are not odds, and nothing is entered on DraftKings", /rough guides, not odds/.test(nightAll) && /Nothing is entered until DraftKings confirms it/.test(nightAll));
   await p.locator("[data-testid=dfs-night]").screenshot({ path: `${OUT}/merge_night_phone.png` });
 
-  // 3. Bolder / Safer on the first card
-  const before = (await cards(p))[0]; await p.locator("[data-testid=dfs-night-card]").first().locator("[data-testid=dfs-night-bolder]").click(); await p.waitForTimeout(1500);
-  const bold = (await cards(p))[0], boldMsg = await snack(p);
-  await p.locator("[data-testid=dfs-night-card]").first().locator("[data-testid=dfs-night-safer]").click(); await p.waitForTimeout(1500); const safe = (await cards(p))[0], safeMsg = await snack(p);
-  check("Bolder and Safer swap that contest's lineup and say so", bold !== before && /bolder/i.test(boldMsg) && safe !== bold && /safer/i.test(safeMsg), `${boldMsg} / ${safeMsg}`);
+  // 3. Bolder / Safer. Each needs a lineup with a higher ceiling (floor) that stays apart from the other contests'
+  //    lineups, so a press can truthfully find none. Since Dec 13 two of these three lineups are the lead-back and the
+  //    low-scoring one, and on the Dec 7 data the bolder lineup for the first card is also the highest-floor one left.
+  //    So: a press either swaps and says so, or changes nothing and says none is left; Safer must swap on some card.
+  const press = async (card, dir) => { const word = dir === "bold" ? "bolder" : "safer", was = (await cards(p))[card];
+    await p.locator("[data-testid=dfs-night-card]").nth(card).locator(`[data-testid=dfs-night-${word}]`).click(); await p.waitForTimeout(1500);
+    const now = (await cards(p))[card], msg = await snack(p);
+    return { msg, swapped: now !== was && new RegExp(`Swapped in a ${word} lineup`).test(msg), none: now === was && new RegExp(`No ${word} lineup left that stays apart`).test(msg) }; };
+  const bold = await press(0, "bold"), safes = [await press(0, "safe")];
+  for (let c = 1; c < 3 && !safes.some((t) => t.swapped); c++) safes.push(await press(c, "safe"));
+  check("Bolder swaps that contest's lineup and says so", bold.swapped, bold.msg);
+  check("Safer swaps a lineup and says so, or changes nothing and says none is left; it does swap on one of tonight's cards", safes.every((t) => t.swapped || t.none) && safes.some((t) => t.swapped), safes.map((t) => t.msg).join(" / "));
 
   // 4. widths
   const wide = []; for (const w of [320, 820, 1440, 390]) { await p.setViewportSize({ width: w, height: 844 }); await p.waitForTimeout(350); if (await sideScroll(p)) wide.push(w); if (w === 1440) await p.screenshot({ path: `${OUT}/merge_night_desktop.png`, fullPage: false }); }

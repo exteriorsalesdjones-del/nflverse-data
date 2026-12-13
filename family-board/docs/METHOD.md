@@ -110,3 +110,28 @@ Two labels on a game. They change no chance, projection, price or pick. Code: `r
   49.0%) and went 247–251 against the spread, so the tag is **not** a reason to bet a team.
 - If `race.py` is missing or the step breaks, the refresh goes on, the games show no must-win tag, and the reason is
   listed in `meta.json` → `health.problems`. Division tags still show.
+
+## Notes from the research routine (Dec 2026, four queue entries; merged Dec 13, not live yet)
+Four sentences or tags on existing pages. None changes a chance, a price, a projection or a pick. The numbers behind
+them are the research routine's, from its research log; they are quoted in the building session's notes, kept as
+written in `research/research_notes/`. They were **not run again at the merge**, except where said below. The merge
+checked that each note appears when it should and says what the data files say
+(`research/experiments/browser_notes_check.js`).
+
+- **2+ TD cost note** (`twoplus-note.md`). One sentence on the Week tab's 2+ TDs view and under each 2+ TD leg on
+  the bet slip: 2+ TD prices have paid back far less than anytime prices for the same players this season (Weeks 10
+  to 13). A cost finding, not an edge.
+- **"Model only" tag** (`model-only-tag.md`). On a Week tab player row when the model + market blend covers the
+  position (RB, WR, TE), the game has not started and no sportsbook price is under 2 hours old, so the chance shown is
+  the model's alone. Prices are pulled about an hour before each kickoff window, so for most of the week every such
+  row carries the tag. The app's own grades agree with the direction (lower is better): over Weeks 10 to 13 the
+  model's log loss was 0.4868 against 0.4806 for the raw price (`grades.json` `market`, graded Dec 7); on the live
+  file of Dec 13, Weeks 10 to 14, 0.4919 against 0.4843 on 791 player-games.
+- **Old-prices note on the Props page** (`props-age-note.md`). A note at the top of Lines > Props when the newest
+  prop prices are over 2 hours old and a game is still open. Same 2-hour rule as the tag above.
+- **"Above fair" caption** (`marker-caption.md`). The player sheet's caption no longer says "the book pays clearly
+  more than fair odds". It gives the marker's own graded record from `grades.json` (`betting.rules`, key `marker`):
+  how often marked players scored, against what the price and the model said. With no record loaded it says "Marked
+  players have scored about as often as the price said, not as often as the model said." On the live grades file of
+  Dec 13 (graded 6:08 PM ET) it would read: "Since Week 10, marked players scored 24 of 133 times; the price said
+  about 24, the model about 32."
