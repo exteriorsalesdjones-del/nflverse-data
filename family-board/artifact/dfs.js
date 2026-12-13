@@ -243,7 +243,7 @@
      with no snaps in their team's last 2+ games are left out; one missed game is flagged and nothing is applied, so a star
      with a single absence stays in. Split of the 93 (research/missed_games/split.py): missed 1 game, 32 player-weeks, 41%
      played; missed 2+, 61 player-weeks, 20% played (counting them at 0 cut the miss from 10.1 to 2.4 points). */
-  var MISSED = { n: 93, played: 0.27, scored: 3.2, usual: 10.0, missKeep: 9.1, missZero: 3.2, minMissed: 2, one: { n: 32, played: 0.41 }, twoPlus: { n: 61, played: 0.2, missKeep: 10.1, missZero: 2.4 } };
+  var MISSED = { flagAvg: 8, n: 93, played: 0.27, scored: 3.2, usual: 10.0, missKeep: 9.1, missZero: 3.2, minMissed: 2, one: { n: 32, played: 0.41 }, twoPlus: { n: 61, played: 0.2, missKeep: 10.1, missZero: 2.4 } };
   function buildPool(slate, proj, opts) { opts = opts || {}; var injWeek = proj && proj.inj_week !== undefined ? proj.inj_week : null, injFresh = injWeek !== null && proj.week !== undefined && +injWeek === +proj.week, qOn = !(opts.injuries && opts.injuries.questionable === false), mOn = !(opts.injuries && opts.injuries.missed === false), wOn = !(opts.weather && opts.weather.wind === false), windG = {};
     var site = slate.site, siteName = site === "dk" ? "DraftKings" : "FanDuel", model = (proj && proj.model) || {}, dist = (model.dist || {})[site] || {}, cv = (model.dist || {}).yard_cv || model.yard_cv || {};
     var byKey = {}, byName = {}, dstBy = {}, kBy = {}, upId = {}, upName = {}, upDst = {}, totT = {}, src = opts.source || "app", pool = [], stats = { matched: 0, noProjection: 0, ambiguous: 0, uploaded: 0, uploadUnmatched: 0, reportOut: 0, questionable: 0, stale: 0, back: 0, missOut: 0, wind: 0, rbBoost: 0, dstBoost: 0, props: 0 }, usedUp = {}, PI = opts.props && opts.props.index && (opts.props.week === undefined || proj.week === undefined || +opts.props.week === +proj.week) ? opts.props.index : null;
@@ -921,6 +921,24 @@
      candidate that pays back the most in it, with a different captain (Showdown) and at most MULTI.shared players in
      common with any other contest's lineup. Bigger fields pay more for a top finish, so they get the bolder lineups. */
   var MULTI = { max: 6, cand: 3, shared: { single: 3, classic: 5 }, judgeSims: 2000 };
+  /* Build all, by each contest's chip (Dec 8 2026, Derek's "Build it"): a Safer contest's score is RISK_MIX.safer of its
+     cash rate plus the rest of its prize money back, a Bold contest's RISK_MIX.bold of its top-1% rate plus the rest of its
+     prize money back (research/multi_contest/risk_replay.js). */
+  var RISK_MIX = { safer: 0.6, bold: 0.6 };
+  /* The favourite's lead back at captain with that team's kicker and defense, built on the "favourite controls the game"
+     script (gppTemplates), then put back on the plain projections. Showdown only. */
+  async function leadBackLineup(poolObj, model, base, contest) { var rl = base.rules; if (!rl || !rl.single) return null;
+    var T = gppTemplates(poolObj, { odds: base.odds }), tp = T[2]; if (!tp) return { error: "no game found" };
+    var fav = tp.id.slice(4), role = scriptRoles(poolObj.players), byId = {}, rb = null, kk = null, dst = null; poolObj.players.forEach(function (p) { byId[p.id] = p; });
+    poolObj.players.forEach(function (p) { if (p.team !== fav || p.out || p.proj === null || p.proj === undefined || (base.exclude || {})[p.id]) return; var r = role[p.id];
+      if (r === "RB1" && (!rb || p.proj > rb.proj)) rb = p; if (r === "K" && (!kk || p.proj > kk.proj)) kk = p; if (p.pos === "DST" && (!dst || p.proj > dst.proj)) dst = p; });
+    if (!rb) return { error: "no lead back for " + fav };
+    var locks = [rb.id].concat(kk ? [kk.id] : [], dst ? [dst.id] : []), ex = Object.assign({}, base.exclude || {}); tp.exclude.forEach(function (id) { if (locks.indexOf(id) < 0) ex[id] = 1; });
+    var sp = applyScripts(poolObj, model, { [tp.game]: tp.script });
+    var r = await generate(sp, model, Object.assign({}, base, { contest: contest, locks: locks, cptLock: rb.id, exclude: ex, existing: [], sims: 600, seed: 41, specs: [{ type: "balanced" }], plan: undefined, maxShared: 6, keepApart: undefined }));
+    if (r.error) return { error: r.error }; var l0 = (r.lineups || []).filter(function (l) { return l.slots[0].player.id === rb.id; })[0]; if (!l0) return { error: "no lineup with " + rb.name + " at captain" };
+    var l = ownLineup(l0.slots.slice(1).map(function (x) { return byId[x.player.id]; }), byId[rb.id], rl); if (validateLineup(l, rl).length) return { error: validateLineup(l, rl)[0] };
+    l.type = "script"; l.script = [{ game: tp.game, id: tp.script, label: tp.label }]; l.scriptId = tp.id; l.leadBack = true; return l; }
   async function buildForContests(poolObj, model, base, contests, progress, tick) { progress = progress || function () {}; tick = tick || function () { return Promise.resolve(); };
     var rl = base.rules, list = (contests || []).filter(function (c) { return c && !isCash(c); }).slice().sort(function (a, b) { return (+a.field || 0) - (+b.field || 0); }), k = list.length, t0 = Date.now(), i, j, s;
     if (k < (base.allowOne ? 1 : 2)) return { error: base.allowOne ? "Pick a tournament first." : "Pick two or more tournaments to build one lineup for each." };
@@ -931,6 +949,12 @@
     var res = await generate(poolObj, model, Object.assign({}, base, { limits: base.limits, contest: list[k - 1], specs: specs, plan: undefined, risk: 0.7, valueEmphasis: 0.5, maxShared: rl.single ? 4 : 6, debugField: true }), function (f, t) { progress(0.85 * f, t); }, tick);
     if (res.error) return res; if (LIMk.any && res.warnings) res.warnings = res.warnings.filter(function (w) { return w.indexOf("different lineup") < 0; });
     var cands = res.lineups, field = res.fieldLineups || []; if (field.length < 20) field = field.concat(cands);
+    // Each contest's Safer / Balanced / Bold chip (contestRisk) sets what its lineup is picked for (base.byRisk, on unless false).
+    var risks = list.map(contestRisk), byRisk = base.byRisk !== false, warnPre = [];
+    if (byRisk) list.forEach(function (c, j) { if (risks[j].src !== "table") warnPre.push("No payout read for " + (c.name || "contest " + (j + 1)) + ": built as " + risks[j].label + " from its field size; read its payout screenshot for a better pick."); });
+    // base.leadBack: one lineup is always the favourite's lead back at captain with that team's kicker and defense (Showdown, two or more contests)
+    var anchor = null; if (base.leadBack && rl.single && k >= 2) { progress(0.86, "Building the favourite's lead-back lineup"); await tick(); anchor = await leadBackLineup(poolObj, model, base, list[k - 1]);
+      if (anchor && !anchor.error) { anchor.leadBack = true; cands = cands.filter(function (l) { return l.key !== anchor.key; }).concat([anchor]); } else { warnPre.push("The favourite's lead-back lineup could not be built" + (anchor && anchor.error ? ": " + anchor.error : ".")); anchor = null; } }
     // keepApart: lineups he already has on this slate. A new lineup may not use one of their captains (or quarterbacks) and shares at most the
     // same number of players with each as the new lineups share with each other; the limit loosens one player at a time if too few are left.
     var apartDrop = 0; if (apart.length) { var lim0 = rl.single ? MULTI.shared.single : MULTI.shared.classic, ldA = function (l) { return rl.single ? l.slots[0].player.id : (l.stack && l.stack.qb ? l.stack.qb.id : null); };
@@ -942,29 +966,37 @@
     var keep = {}; (base.locks || []).forEach(function (id) { keep[id] = 1; }); if (base.cptLock) keep[base.cptLock] = 1;
     var nJ = base.judgeSims || MULTI.judgeSims, simJ = simulate(poolObj.players, model, nJ, (base.seed || 20261129) + 7, keep), cache = { keep: 1 };
     evaluate(cands, field, simJ, paidShare(list[k - 1]), 0.05, cache);
-    var F = field.length, back = cands.map(function () { return new Float64Array(k); }), top = cands.map(function () { return new Float64Array(k); });
-    for (j = 0; j < k; j++) { var bp = bandPayouts(list[j], F), cut = Math.max(1, Math.ceil(0.01 * (+list[j].field || F)));
-      for (i = 0; i < cands.length; i++) { var v = cache.vecs[i], t = 0, h = 0; for (s = 0; s < nJ; s++) { var c2 = cache.fsort[s], lo = 0, hi = F, x = v[s]; while (lo < hi) { var md = (lo + hi) >> 1; if (c2[md] <= x) lo = md + 1; else hi = md; }
-          t += bp.band[F - lo]; if ((F - lo) / F * (+list[j].field || F) < cut) h++; }
-        back[i][j] = t / nJ; top[i][j] = h / nJ; } }
+    var F = field.length, back = cands.map(function () { return new Float64Array(k); }), top = cands.map(function () { return new Float64Array(k); }), cash = cands.map(function () { return new Float64Array(k); });
+    for (j = 0; j < k; j++) { var bp = bandPayouts(list[j], F), cut = Math.max(1, Math.ceil(0.01 * (+list[j].field || F))), pdS = paidShare(list[j]);
+      for (i = 0; i < cands.length; i++) { var v = cache.vecs[i], t = 0, h = 0, cs = 0; for (s = 0; s < nJ; s++) { var c2 = cache.fsort[s], lo = 0, hi = F, x = v[s]; while (lo < hi) { var md = (lo + hi) >> 1; if (c2[md] <= x) lo = md + 1; else hi = md; }
+          t += bp.band[F - lo]; if ((F - lo) / F * (+list[j].field || F) < cut) h++; if ((F - lo) / F < pdS) cs++; }
+        back[i][j] = t / nJ; top[i][j] = h / nJ; cash[i][j] = cs / nJ; } }
+    // what the walk adds up: Safer = mostly how often it cashes, Bold = mostly how often it reaches the top 1%, Balanced = prize money back;
+    // each is scaled by the best candidate for that contest so every contest counts the same (byRisk off: prize money back, as before)
+    var score = cands.map(function () { return new Float64Array(k); });
+    for (j = 0; j < k; j++) { var mB = 0, mT = 0, mC = 0; for (i = 0; i < cands.length; i++) { mB = Math.max(mB, back[i][j]); mT = Math.max(mT, top[i][j]); mC = Math.max(mC, cash[i][j]); }
+      for (i = 0; i < cands.length; i++) { var nb = mB ? back[i][j] / mB : 0, nt = mT ? top[i][j] / mT : 0, nc = mC ? cash[i][j] / mC : 0, lv = risks[j].level;
+        score[i][j] = !byRisk ? back[i][j] : lv === "safer" ? RISK_MIX.safer * nc + (1 - RISK_MIX.safer) * nb : lv === "bold" ? RISK_MIX.bold * nt + (1 - RISK_MIX.bold) * nb : nb; } }
+    var force = anchor ? cands.indexOf(anchor) : -1;
     var shared = function (a, b) { var ids = {}, c = 0; a.slots.forEach(function (x) { ids[x.player.id] = 1; }); b.slots.forEach(function (x) { if (ids[x.player.id]) c++; }); return c; };
     var lead = function (l) { return rl.single ? l.slots[0].player.id : (l.stack && l.stack.qb ? l.stack.qb.id : null); };
     var best = null, bestV = -Infinity, lim = rl.single ? MULTI.shared.single : MULTI.shared.classic, relax = 0;
-    var walk = function (j, used, v) { if (j === k) { if (v > bestV) { bestV = v; best = used.slice(); } return; }
+    var walk = function (j, used, v) { if (j === k) { if (v > bestV && (force < 0 || used.indexOf(force) >= 0)) { bestV = v; best = used.slice(); } return; }
       for (var a = 0; a < cands.length; a++) { if (used.indexOf(a) >= 0) continue; var ok = true;
         for (var b = 0; b < used.length && ok; b++) { var A = cands[a], B = cands[used[b]]; if (shared(A, B) > lim + relax) ok = false; else if (relax < 2 && lead(A) && lead(A) === lead(B)) ok = false; }
         if (ok && LIMk.any) cands[a].slots.forEach(function (x, si) { var id = x.player.id; if (lockK[id] || !ok) return; var cN = 1, cC = rl.single && si === 0 ? 1 : 0;
           used.forEach(function (u) { cands[u].slots.forEach(function (y, sj) { if (y.player.id === id) { cN++; if (rl.single && sj === 0 && si === 0) cC++; } }); });
           if (cN > limitOf(LIMk, id) || (rl.single && si === 0 && cC > cptLimitOf(LIMk, id))) ok = false; });
-        if (!ok) continue; used.push(a); walk(j + 1, used, v + back[a][j]); used.pop(); } };
-    while (!best && relax <= rl.slots.length) { walk(0, [], 0); if (!best) relax++; }
+        if (!ok) continue; used.push(a); walk(j + 1, used, v + score[a][j]); used.pop(); } };
+    var anchorDrop = false; while (!best && relax <= rl.slots.length) { walk(0, [], 0); if (!best) { if (force >= 0 && relax >= 2) { force = -1; relax = 0; anchorDrop = true; } else relax++; } }
     if (!best) return { error: "Could not build different lineups for these contests from this slate" + (LIMk.any ? " within your player limits." : ".") };
-    var warn = (res.warnings || []).slice(); if (relax) warn.push("No set of lineups kept to " + lim + " shared players with a different " + (rl.single ? "captain" : "quarterback") + " in each; the limit was loosened.");
+    var warn = (res.warnings || []).slice().concat(warnPre); if (anchorDrop) warn.push("The favourite's lead-back lineup did not fit with different captains in each contest, so it was left out.");
+    if (relax) warn.push("No set of lineups kept to " + lim + " shared players with a different " + (rl.single ? "captain" : "quarterback") + " in each; the limit was loosened.");
     var chosen = best.map(function (a, j) { var l = Object.assign({}, cands[a]); var ty = l.type || (l.spec && l.spec.type); delete l.spec; delete l.style; l.type = ty;
-      l.forContest = { name: list[j].name || "", field: +list[j].field || null, fee: +list[j].fee || 0, back: back[a][j], top1: top[a][j], siteId: list[j].siteId || null, id: list[j].id || null }; return l; });
+      l.forContest = { name: list[j].name || "", field: +list[j].field || null, fee: +list[j].fee || 0, back: back[a][j], top1: top[a][j], cash: cash[a][j], risk: byRisk ? risks[j].level : null, payoutRead: risks[j].src === "table", siteId: list[j].siteId || null, id: list[j].id || null }; return l; });
     var sh = 0, np = 0; for (i = 0; i < chosen.length; i++) for (j = i + 1; j < chosen.length; j++) { sh += shared(chosen[i], chosen[j]); np++; }
     var namesK = {}; poolObj.players.forEach(function (p) { namesK[p.id] = p.name; });
-    var out = Object.assign({}, res, { lineups: chosen, warnings: warn, report: null, set: null, diversity: null, limits: LIMk.any ? { text: limitsText(LIMk, namesK) } : null, multi: { avgShared: np ? Math.round(100 * sh / np) / 100 : null, contests: list.map(function (c) { return { name: c.name, field: +c.field || null, fee: +c.fee || 0 }; }), shared: lim + relax, apart: apart.length, apartDrop: apartDrop, candidates: cands.length, judgeSims: nJ, ms: Date.now() - t0 } });
+    var out = Object.assign({}, res, { lineups: chosen, warnings: warn, report: null, set: null, diversity: null, limits: LIMk.any ? { text: limitsText(LIMk, namesK) } : null, multi: { avgShared: np ? Math.round(100 * sh / np) / 100 : null, contests: list.map(function (c) { return { name: c.name, field: +c.field || null, fee: +c.fee || 0 }; }), byRisk: byRisk, leadBack: !!anchor && best.indexOf(cands.indexOf(anchor)) >= 0, shared: lim + relax, apart: apart.length, apartDrop: apartDrop, candidates: cands.length, judgeSims: nJ, ms: Date.now() - t0 } });
     // kept for Bolder / Safer (shiftPick): every candidate, its payback and top-1% rate in each contest, its 15th and 85th percentile
     var q = function (v, f) { var arr = Array.prototype.slice.call(v).sort(function (x, y) { return x - y; }); return arr[Math.min(arr.length - 1, Math.floor(f * arr.length))]; };
     Object.defineProperty(out.multi, "alt", { enumerable: false, value: { cands: cands, back: back, top: top, idx: best.slice(), lim: lim + relax, p15: cands.map(function (l, i) { return q(cache.vecs[i], 0.15); }), p85: cands.map(function (l, i) { return q(cache.vecs[i], 0.85); }) } });
@@ -1666,6 +1698,9 @@
       if (p.proj !== null && p.proj !== undefined && p.proj < 4 && p.pos !== "DST" && p.pos !== "K") why.push("cheap backup whose role can vanish");
       if (!why.length) return; if (!seen[p.id]) { seen[p.id] = { id: p.id, name: p.name, team: p.team, why: why.join(", "), lineups: [], startMs: p.startMs || null }; out.push(seen[p.id]); }
       if (seen[p.id].lineups.indexOf(li) < 0) seen[p.id].lineups.push(li); }); });
+    // left out by the missed-games rule (20% of these players played anyway, Emanuel Wilson on Dec 7 among them): check the inactive list
+    poolObj.players.forEach(function (p) { if (seen[p.id] || p.outBy !== "missed" || !p.miss) return; var usual = p.miss.avg !== null && p.miss.avg !== undefined ? +p.miss.avg : +p.proj || 0;
+      if (usual < MISSED.flagAvg) return; seen[p.id] = { id: p.id, name: p.name, team: p.team, why: "left out: hasn't played since Week " + p.miss.last + " and isn't on the injury report; if he's not on the inactive list, add him back", lineups: [], startMs: p.startMs || null, leftOut: true }; out.push(seen[p.id]); });
     var start = null; poolObj.players.forEach(function (p) { if (p.startMs && (!start || p.startMs < start)) start = p.startMs; });
     return { players: out, confirmAt: start ? start - 90 * 60000 : null, lockAt: start }; }
 

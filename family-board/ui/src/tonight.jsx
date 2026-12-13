@@ -45,6 +45,8 @@ export function NightSection({ slate, pool, rl, proj, dkList, doc, persist, down
   const sp = rl.single ? scriptPick(pool, proj) : null, T = rl.single ? DFS.gppTemplates(pool, { odds: sp && sp.odds }) : [], chalk = rl.single ? DFS.chalkCaptains(pool, 2) : [];
   const byId = Object.fromEntries(pool.players.map((p) => [p.id, p]));
   const canBuild = rows.length > 0 && !busy && (!multis.length || rl.single);
+  // single-entry contests whose payout has not been read: Build all goes by the field size for these (their chip)
+  const noPay = singles.filter((r) => DFS.contestRisk({ ...fromDk(r.c), table: r.table }).src !== "table");
 
   async function buildAll() {
     night.err = null; night.res = null; setBusy([0, "Starting"]); await tick();
@@ -53,7 +55,7 @@ export function NightSection({ slate, pool, rl, proj, dkList, doc, persist, down
       const prog = (f, t) => setBusy([(part + f) / parts, t]);
       // lineups he already saved on this slate's other contests: the new single-entry lineups stay apart from them
       const ids = new Set(rows.map((r) => r.id)), apart = doc.lineups.filter((l) => { const sc = doc.contests && doc.contests[l.cid], sid = String((sc && sc.siteId) || String(l.cid).replace(/^dk/, "")); return dkList.some((c) => String(c.id) === sid) && !ids.has(sid); });
-      if (singles.length) { const r = await DFS.buildForContests(pool, model, { ...base, contest: undefined, existing: [], allowOne: true, keepApart: apart.map((l) => DFS.unpack(l.saved, pool, rl)) }, singles.map((x) => ({ ...fromDk(x.c), table: x.table, id: "dk" + x.c.id })), prog, tick);
+      if (singles.length) { const r = await DFS.buildForContests(pool, model, { ...base, contest: undefined, existing: [], allowOne: true, odds: sp && sp.odds, byRisk: true, leadBack: rl.single && night.leadBack !== false, keepApart: apart.map((l) => DFS.unpack(l.saved, pool, rl)) }, singles.map((x) => ({ ...fromDk(x.c), table: x.table, id: "dk" + x.c.id })), prog, tick);
         if (r.error) out.warnings.push("Single-entry contests: " + r.error); else out.single = r; part++; }
       for (const m of multis) { const c = { ...fromDk(m.c), table: m.table };
         const r = await DFS.gppBuild(pool, model, base, c, { n: m.n, scripts: m.scripts || T.map((t) => t.id), avoid: m.avoid || chalk, leave: m.leave, odds: sp && sp.odds }, prog, tick);
@@ -100,9 +102,12 @@ export function NightSection({ slate, pool, rl, proj, dkList, doc, persist, down
         </Box>; })}
 
       {rows.length > 0 && <>
+        {noPay.length > 0 && <Alert severity="warning" sx={{ borderRadius: 2 }} data-testid="dfs-night-nopay">No payout read for {noPay.map((r) => shortContest(r.c.name)).join(", ")}. {noPay.length === 1 ? "Its lineup is" : "Their lineups are"} picked from the field size alone; read each payout screenshot (Payout) for a better pick.</Alert>}
+        {rl.single && singles.length > 1 && <FormControlLabel control={<Checkbox size="small" checked={night.leadBack !== false} onChange={() => { night.leadBack = night.leadBack === false; night.res = null; re(); }} data-testid="dfs-night-leadback" />}
+          label={<Typography variant="body2">Always include one lineup with the favorite's lead running back at captain, plus that team's kicker and defense</Typography>} />}
         {busy ? <Box aria-live="polite"><LinearProgress variant="determinate" value={Math.round(busy[0] * 100)} /><Est>{busy[1]}…</Est></Box>
           : <Button variant="contained" size="large" onClick={buildAll} disabled={!canBuild} sx={{ minHeight: 48 }} data-testid="dfs-night-go">{night.res ? "Rebuild all" : `Build all ${total} lineup${total === 1 ? "" : "s"}`}</Button>}
-        <Est>{singles.length > 0 ? `Single-entry contests get one lineup each, each with its own ${rl.single ? "captain" : "quarterback"} and few players in common; bigger fields and top-heavy payouts get bolder lineups. ` : ""}{multis.length > 0 ? "A multi-entry contest gets one lineup per game script, each with its own captain. " : ""}Entry cost: {money(rows.reduce((s, r) => s + (+r.c.fee || 0) * r.n, 0))}.</Est>
+        <Est>{singles.length > 0 ? `Single-entry contests get one lineup each, each with its own ${rl.single ? "captain" : "quarterback"} and few players in common, picked by its contest's chip: Safer for how often it cashes, Bold for a shot at the top 1%, Balanced for prize money back. ` : ""}{multis.length > 0 ? "A multi-entry contest gets one lineup per game script, each with its own captain. " : ""}Entry cost: {money(rows.reduce((s, r) => s + (+r.c.fee || 0) * r.n, 0))}.</Est>
       </>}
       {night.err && <Alert severity="error" sx={{ borderRadius: 2 }} data-testid="dfs-night-error">{night.err}</Alert>}
       {night.res && night.res.slateKey === slate.key && <NightPlan night={night} rows={rows} rl={rl} pool={pool} model={model} slate={slate} doc={doc} persist={persist} download={download} re={re} />}
@@ -150,7 +155,7 @@ function NightPlan({ night, rows, rl, pool, model, slate, doc, persist, download
 
   return (<Box sx={{ display: "grid", gap: 1.25 }} data-testid="dfs-night-plan">
     {res.warnings.map((w, i) => <Alert key={i} severity="warning" sx={{ borderRadius: 2 }}>{w}</Alert>)}
-    {single && single.warnings && single.warnings.map((w, i) => <Alert key={"s" + i} severity="warning" sx={{ borderRadius: 2 }}>{w}</Alert>)}
+    {single && single.warnings && single.warnings.filter((w) => !/^No payout read for /.test(w)).map((w, i) => <Alert key={"s" + i} severity="warning" sx={{ borderRadius: 2 }}>{w}</Alert>)}
     {single && single.limits && <Est data-testid="dfs-night-limits">Single-entry lineups, as one set: your player limits held ({single.limits.text}).</Est>}
     {groups.map((g) => { const risk = DFS.contestRisk({ ...fromDk(g.row.c), table: g.row.table });
       return <Box key={g.row.id} sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25, display: "grid", gap: 0.75 }} data-testid="dfs-night-card">
@@ -160,8 +165,9 @@ function NightPlan({ night, rows, rl, pool, model, slate, doc, persist, download
         {g.items.map((it, i) => { const l = it.lu, fc = l.forContest, s = l.sim;
           return <Box key={i} sx={{ display: "grid", gap: 0.25 }} data-testid="dfs-night-lineup">
             {g.kind === "multi" && <Typography variant="body2" sx={{ fontWeight: 600 }}>{i + 1}. {l.script && l.script[0] ? l.script[0].label : "Lineup"}</Typography>}
+            {g.kind === "single" && l.leadBack && <Typography variant="body2" sx={{ fontWeight: 600 }} data-testid="dfs-night-leadback-tag">The favorite's lead back at captain ({l.script && l.script[0] ? l.script[0].label : "favorite controls the game"})</Typography>}
             <Typography variant="body2"><b>{l.slots[0].player.name}</b>{rl.single ? " captain" : ""} with {l.slots.slice(1).map((x) => x.player.name).join(", ")}</Typography>
-            <Est>{money(l.salary)}{rl.cap - l.salary > 0 ? ` (${money(rl.cap - l.salary)} unused)` : ""} · {f1(l.proj)} projected{l.scriptProj ? ` (${f1(l.scriptProj)} if the script happens)` : ""} · top 1% in {(100 * ((fc && fc.top1) ?? (s && s.top1) ?? 0)).toFixed(1)}% of test runs · shares at most {most(l)} players with your other lineups tonight{l.shifted ? ` · ${l.shifted === "bold" ? "bolder" : "safer"} pick` : ""}</Est>
+            <Est>{money(l.salary)}{rl.cap - l.salary > 0 ? ` (${money(rl.cap - l.salary)} unused)` : ""} · {f1(l.proj)} projected{l.scriptProj ? ` (${f1(l.scriptProj)} if the script happens)` : ""} · top 1% in {(100 * ((fc && fc.top1) ?? (s && s.top1) ?? 0)).toFixed(1)}% of test runs{fc && fc.cash != null ? ` · cashed in ${Math.round(100 * fc.cash)}%` : ""} · shares at most {most(l)} players with your other lineups tonight{l.shifted ? ` · ${l.shifted === "bold" ? "bolder" : "safer"} pick` : ""}</Est>
             {g.kind === "single" && single.multi && single.multi.alt && <Stack direction="row" sx={{ gap: 1 }}>
               <Button size="small" variant="outlined" onClick={() => shift(it.j, "bold")} data-testid="dfs-night-bolder">Bolder</Button>
               <Button size="small" variant="outlined" onClick={() => shift(it.j, "safe")} data-testid="dfs-night-safer">Safer</Button></Stack>}
@@ -175,7 +181,7 @@ function NightPlan({ night, rows, rl, pool, model, slate, doc, persist, download
       <Typography variant="body2" data-testid="dfs-night-times">{all.length} lineup{all.length === 1 ? "" : "s"} in {groups.length} contest{groups.length === 1 ? "" : "s"}. Lineups lock at {timeEt(cl.lockAt)}. Teams name their inactive players about 90 minutes before kickoff: check at {timeEt(cl.confirmAt)}.</Typography>
       {cl.players.length ? <Box sx={{ display: "grid" }} data-testid="dfs-night-checklist">
         {cl.players.map((p) => <FormControlLabel key={p.id} control={<Checkbox size="small" checked={!!checked[p.id]} onChange={() => { checked[p.id] = !checked[p.id]; re(); }} />}
-          label={<span><b>{p.name}</b> ({p.team}): {p.why}; in {p.lineups.length} lineup{p.lineups.length === 1 ? "" : "s"}</span>} />)}</Box>
+          label={<span><b>{p.name}</b> ({p.team}): {p.why}{p.leftOut ? "" : `; in ${p.lineups.length} lineup${p.lineups.length === 1 ? "" : "s"}`}</span>} />)}</Box>
         : <Est data-testid="dfs-night-checklist">No player in these lineups is questionable, back from missed games or a fragile cheap backup on the app's data. Still glance at the inactives list.</Est>}
       <Box component="pre" sx={{ m: 0, whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: 14 }} data-testid="dfs-night-list-text">{text()}</Box>
       <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
