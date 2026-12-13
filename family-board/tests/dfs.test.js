@@ -1107,6 +1107,22 @@ test("Build all follows each contest's chip, warns when a payout is missing and 
   const one = await D.buildForContests(pool, M, { ...base, leadBack: true, allowOne: true }, [C[0]]); assert.ok(!one.error); assert.ok(!one.lineups[0].leadBack, "one contest: not forced");
 });
 
+test("Build all can always include a lineup for a close, low-scoring game: a kicker or defense at captain with both defenses", async () => {
+  const pool = poolOf(sd), rl = D.rules("dk:showdown");
+  const C = [{ id: "a", siteId: "1", name: "Flat", kind: "tournament", fee: 5, field: 3000, prizes: 12000, table: [[1, 1, 1200], [2, 2, 600], [3, 600, 15]] },
+    { id: "b", siteId: "2", name: "Top heavy", kind: "tournament", fee: 15, field: 2000, prizes: 25000, table: [[1, 1, 6000], [2, 2, 2000], [3, 400, 40]] },
+    { id: "c", siteId: "3", name: "Unread", kind: "tournament", fee: 3, field: 2500, prizes: 6000 }];
+  const base = { rules: rl, genSims: 150, sims: 200, judgeSims: 300, seed: 4, single: { oneRb: true } };
+  const r = await D.buildForContests(pool, M, { ...base, leadBack: true, lowScore: true }, C); assert.ok(!r.error, r.error);
+  const low = r.lineups.find((l) => l.lowScore); assert.ok(low, "the low-scoring lineup is one of the picks"); assert.ok(r.multi.lowScore);
+  assert.ok(["K", "DST"].includes(low.slots[0].player.pos), "kicker or defense at captain"); assert.deepStrictEqual(D.validateLineup(low, rl), []);
+  const dst = pool.players.filter((p) => p.pos === "DST" && !p.out).map((p) => p.id); dst.forEach((id) => assert.ok(low.slots.some((x) => x.player.id === id), "both defenses"));
+  assert.ok(r.lineups.some((l) => l.leadBack), "the lead-back lineup is still there");
+  assert.strictEqual(new Set(r.lineups.map((l) => l.slots[0].player.id)).size, r.lineups.length, "still a different captain each");
+  const two = await D.buildForContests(pool, M, { ...base, lowScore: true }, C.slice(0, 2)); assert.ok(!two.error); assert.ok(!two.lineups.some((l) => l.lowScore), "two contests: not forced");
+  const off = await D.buildForContests(pool, M, base, C); assert.ok(!off.error); assert.ok(!off.multi.lowScore, "off unless asked");
+});
+
 test("the checklist names regulars left out by the missed-games rule, so he can add them back if they are active", () => {
   const pool = poolOf(sd), p = pool.players.find((x) => x.pos === "RB" && x.proj > 8), q = pool.players.find((x) => x.pos === "WR" && x.proj > 0 && x.proj < 5);
   const P = { ...pool, players: pool.players.map((x) => x === p ? { ...x, out: true, outBy: "missed", miss: { n: 3, last: 7, avg: 11.2 } } : x === q ? { ...x, out: true, outBy: "missed", miss: { n: 2, last: 9, avg: 3 } } : x) };
