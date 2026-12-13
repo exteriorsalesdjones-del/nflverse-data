@@ -334,8 +334,17 @@ function ParlayButton({ c, locked, size, msg }) {
     </Button>
   );
 }
+/* "Model only" tag (research routine, Dec 8 2026): when the model + price blend covers this player's position but no
+   price is under 2 hours old and the game hasn't started, the chance shown is the model's alone. In Weeks 11 to 13 the
+   model alone was less accurate than the price, so the row says so instead of leaving it to the player sheet. */
+function modelOnly(S, c, g) {
+  const b = S.slate && S.slate.blend; if (!b || !b.enabled || !(b.positions || []).includes(c.pos) || !(c.p > 0)) return false;
+  const kick = g ? FB.etToUtcMs(g.kickoff_et) : null; if (kick != null && Date.now() >= kick) return false;
+  return !blendFor(c);
+}
 function PlayerRow({ c, g, locked, onOpen, team }) {
   const S = useStore(); const two = S.weekMarket === "2plus_td"; const ch = chanceFor(c); const open = () => onOpen({ ...c, _g: g });
+  const mo = modelOnly(S, c, g);
   return (
     <Box sx={{ py: 0.75 }} data-player={c.gsis_id}>
       <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
@@ -354,9 +363,10 @@ function PlayerRow({ c, g, locked, onOpen, team }) {
       </Stack>
       {/* the same tap target for a finger; keyboard and screen-reader users open the details from the name above */}
       <Box onClick={open} sx={{ cursor: "pointer" }}>
-        {(c.injury || windHit(c, g) || c.role_change) && <Stack direction="row" sx={{ gap: 0.75, flexWrap: "wrap", mt: 0.25 }}>
+        {(c.injury || windHit(c, g) || c.role_change || mo) && <Stack direction="row" sx={{ gap: 0.75, flexWrap: "wrap", mt: 0.25 }}>
           {c.injury && <Chip size="small" color={c.quality === "unavailable" ? "error" : "warning"} variant="outlined" label={c.injury} sx={{ height: 22 }} />}
           {windHit(c, g) && <Chip size="small" color="warning" variant="outlined" label="Windy" sx={{ height: 22 }} />}
+          {mo && <Chip size="small" variant="outlined" label="Model only" title="No sportsbook price in the last 2 hours, so this chance is the model's alone. The model alone has been less accurate than the price; prices are pulled about an hour before each kickoff window." sx={{ height: 22 }} data-testid="model-only" />}
           {c.role_change && <Chip size="small" color={c.role_change.dir === "up" ? "success" : "default"} variant="outlined" label={c.role_change.dir === "up" ? "Bigger role lately" : "Smaller role lately"}
             title={`${Math.round(c.role_change.recent * 100)}% of the team's carries and targets in the last 3 games, ${Math.round(c.role_change.season * 100)}% over the season`} sx={{ height: 22 }} />}
         </Stack>}
