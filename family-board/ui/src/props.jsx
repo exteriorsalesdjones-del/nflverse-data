@@ -69,10 +69,17 @@ export function PropsView() {
   if (S.bets === undefined) return <Box sx={{ p: 2, color: "text.secondary" }}>Loading props…</Box>;
   const open = games.filter((x) => !FB.isLocked(x.g, now)); const shown = showStarted ? games : open;
   const pulled = b && b.props && b.props.length ? b.props.reduce((a, r) => (r.at && r.at > a ? r.at : a), "") : null;
+  /* Old-prices note (research routine, Dec 11 2026): props are pulled only about an hour before each kickoff window
+     (plus Thursday night), so from Thursday night to Sunday's first pull the open games show Thursday prices. In Weeks 12
+     and 13 the pregame price beat the Thursday price (+5.3 log loss per 1000, 90% range +2.6 to +8.0) and 40% of lines
+     changed between pulls. Same 2-hour rule as the Week tab's "Model only" tag. */
+  const stale = !!pulled && open.length > 0 && Date.now() - Date.parse(pulled) > 2 * 3600 * 1000;
   return (
     <Stack spacing={1.5}>
       <Typography variant="h5" component="h2">Player props{b && b.week ? ` · Week ${b.week}` : ""}</Typography>
       {!b ? <Alert severity="info" sx={{ borderRadius: 2 }}>Props aren't set up yet. They come from the sportsbook feed's pulls, and the next refresh adds them.</Alert> : <>
+        {stale && <Alert severity="warning" sx={{ borderRadius: 2 }} data-testid="props-stale">
+          <b>These prices are from {ago(pulled)}.</b> Prop prices are pulled about an hour before each kickoff window, and the pregame ones have been the better guide. Lines often move in between, so a fair chance here may no longer match the book's current line.</Alert>}
         <CheckNote c={b.checks && b.checks.props} />
         <Typography variant="body2" color="text.secondary">Each side shows its fair chance (the sharp books' and exchanges' price with the margin removed, at that number) and the better price of FanDuel and DraftKings. ✓ marks a price better than fair. The app's projection chance comes from its weekly stat model.{pulled ? ` Prices as of ${ago(pulled)}.` : ""}</Typography>
         <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
