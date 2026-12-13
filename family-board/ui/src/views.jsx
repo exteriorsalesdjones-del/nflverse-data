@@ -42,6 +42,13 @@ export function MoveTag({ m, short }) {
     </Typography>
   );
 }
+/* The "Above fair" marker's own graded record (research routine, Dec 13 2026): hits against what the price and the
+   model said, from grades.json (live weeks). In Weeks 10 to 14 marked players scored at the price's rate, not the model's. */
+function markerRecord(S) {
+  const b = S.grades && S.grades.betting; const m = b && (b.rules || []).find((x) => x.key === "marker" && x.n);
+  if (!m || !(m.avg_implied > 0) || !(m.avg_model > 0)) return null;
+  return { wins: m.wins, n: m.n, price: Math.round(m.avg_implied * m.n), model: Math.round(m.avg_model * m.n), from: (b.weeks || [])[0] };
+}
 /* "Above fair" marker: purple when even the low end of the model's range beats the price, grey when the price sits
    inside the range (green already means "better of FD/DK"). Fresh anytime prices only. */
 function AboveFair({ c, x, market }) {
@@ -460,7 +467,9 @@ function PlayerSheet({ c, onClose }) {
             <BookList c={c} g={g} market={m} />
           </Box>
         ))}
-        <Typography variant="caption" color="text.secondary">Green = best price. ▲ the price pays more than its first price this week, ▼ it pays less ("big" = 2+ points of implied chance). Value math uses only prices under 2 hours old. <Box component="span" sx={{ color: "secondary.main", fontWeight: 700 }}>Above fair</Box> = an anytime price under 2 hours old whose implied chance is {FB.ABOVE_FAIR_PTS}+ points below the model's chance (the book pays clearly more than fair odds). It's the model's view, not a proven edge: in testing, sportsbook prices predicted better than the model.</Typography>
+        <Typography variant="caption" color="text.secondary">Green = best price. ▲ the price pays more than its first price this week, ▼ it pays less ("big" = 2+ points of implied chance). Value math uses only prices under 2 hours old. <Box component="span" sx={{ color: "secondary.main", fontWeight: 700 }}>Above fair</Box> = an anytime price under 2 hours old whose implied chance is {FB.ABOVE_FAIR_PTS}+ points below the model's chance. {(() => { const r = markerRecord(S);
+          return r ? `${r.from ? `Since Week ${r.from}, m` : "M"}arked players scored ${r.wins} of ${r.n} times; the price said about ${r.price}, the model about ${r.model}.`
+            : "Marked players have scored about as often as the price said, not as often as the model said."; })()} It's the model's view, not a proven edge: in testing, sportsbook prices predicted better than the model.</Typography>
       </Fold>
       <Fold small id="ps-chance" title="Chance and value" summary={`Fair odds ${am(bl ? FB.probToAmerican(ch) : c.fair_american)}${bl ? " · model and prices combined" : " · model only"}`}>
         <DL items={group(["Chance to score", "Likely range", "Fair odds", "2+ TD chance", "Fair price", "Value check price", "Model vs price"])} />
