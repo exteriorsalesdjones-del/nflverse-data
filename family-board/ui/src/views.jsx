@@ -10,7 +10,7 @@ import {
   addLeg, removeLeg, setDraft, toggleLeg, inDraft, refFor, crewIndex, setReferees, parseRefText, markInactive, matchLine, ensureExtras, setShotReview, confirmShot, clearSkipped, resetUploadScreen, ensurePregame, setWeekMarket, chanceFor, boardFor, weekMoves, weekRankings, refreshLines, allLineRows as allRows, manualRefresh, liveStatus, blendFor, state, clearFocusGame, saveFeedKey, removeFeedKey, saveParlay, deleteParlay, myParlays, settleParlayFor, legText, legPrice,
 } from "./store.js";
 import { visuallyHidden } from "@mui/utils";
-import { WeekPicker, pickWeek, DayJump, byDay, dayHeadingSx, gamePickText } from "./shared.jsx";
+import { WeekPicker, pickWeek, DayJump, byDay, dayHeadingSx, gamePickText, GameTags } from "./shared.jsx";
 import { Icon, P } from "./icons.jsx";
 import { ResultsDashboard } from "./results.jsx";
 import { LivePanel } from "./live.jsx";
@@ -276,6 +276,7 @@ function GameCard({ g, onOpen }) {
             {!isWindy(g) && <Typography variant="caption" color="text.secondary">{wxText(g.weather)}</Typography>}
             {isWindy(g) && <Typography variant="caption" color="text.secondary">{g.weather.temp_f}°F{g.weather.precip_pct >= 30 ? ` · rain ${g.weather.precip_pct}%` : ""}</Typography>}
           </Stack>}
+          <GameTags g={g} detail={open} />
         </Box>
         <Chip size="small" label={status} color={locked ? "default" : "primary"} variant={locked ? "outlined" : "filled"} />
         <Icon d={P.expand} sx={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .2s", color: "text.secondary" }} />
@@ -525,6 +526,28 @@ function Matchups({ onOpen }) {
 }
 const VARIANT_LABEL = { usage_v03c: "v0.3c: team TDs x workload + goal-line + depth chart + TD rate", baseline: "Usage share + betting total", recency: "+ recency weighting", recency_skill: "+ player skill (Poisson-Gamma)", recency_skill_kalman: "+ Kalman team filter",
   full: "All enhancements + calibration", baseline_calibrated: "Usage share + calibration", matchup_pos: "+ position matchups", matchup_pos_cov: "+ position matchups and coverage" };
+/* What past seasons show about the two game tags: regular seasons 2002-2025, from research/game_tags/tags_history.json
+   (made by research/game_tags/tags_history.py). Kept as numbers here so the dialog needs no data file; the browser
+   check compares every one of them with that file. */
+export const TAG_HISTORY = {seasons: "2002–2025", firstWeek: 8, division: {games: 2304, other: 3919, margin: [11.4575, 11.6132], oneScore: [0.5104, 0.5093], total: [43.6597, 45.0344], home: [0.5438, 0.569]}, mustWin: {tagged: 511, won: 254, spreadExpected: 0.4902, covered: 247, notCovered: 251, losersMade: [8, 257], winnersMade: [82, 254]}};
+function GameTagsHow() {
+  const S = useStore(); const d = TAG_HISTORY.division, m = TAG_HISTORY.mustWin; const r = (S.slate && S.slate.race) || null;
+  const pc = (x) => (x * 100).toFixed(1) + "%";
+  return (
+    <Box data-testid="tags-how" sx={{ display: "grid", gap: 1 }}>
+      <Typography variant="subtitle2" component="h3">Game tags</Typography>
+      <Typography variant="body2">Two labels can sit on a game. They are for reading the week: they change no chance, projection or price in the app.</Typography>
+      <Box component="ul" sx={{ m: 0, pl: 2.5, display: "grid", gap: 0.5, "& li": { fontSize: 14 } }}>
+        <li><b>Division game</b>: the two teams are in the same division (for example New England and Miami, AFC East). Each team plays its three division rivals twice a season.</li>
+        <li><b>Must win</b>: the team still has a real chance at the playoffs with a win (at least 10%) and next to none with a loss (under 5%). The app plays out the rest of the season {r && r.sims ? r.sims.toLocaleString() : "10,000"} times: finished games keep their results, each game still to play gets a winner at random (from the point spread where one is posted, otherwise from each team's scoring margin so far), and every finished season is seeded with the NFL's tiebreakers. A team's two chances are the share of those seasons in which it made the playoffs, split by whether it won this week's game. Shown from Week {TAG_HISTORY.firstWeek} on, worked out before kickoff and left as it was once the game starts.</li>
+      </Box>
+      <Typography variant="body2" color="text.secondary" data-testid="tags-how-history">
+        <b>What past seasons show</b> (regular seasons {TAG_HISTORY.seasons}). Division games were not closer than other games: the average winning margin was {d.margin[0].toFixed(1)} points in {d.games.toLocaleString()} division games and {d.margin[1].toFixed(1)} in {d.other.toLocaleString()} others, and {pc(d.oneScore[0])} against {pc(d.oneScore[1])} were decided by 8 points or fewer. They were lower scoring ({d.total[0].toFixed(1)} total points against {d.total[1].toFixed(1)}) and the home team won less often ({pc(d.home[0])} against {pc(d.home[1])}).
+        {" "}Of {m.tagged} teams this rule would have tagged, {m.won} won ({pc(m.won / m.tagged)}; the point spread expected {pc(m.spreadExpected)}) and they went {m.covered}–{m.notCovered} against the spread, so needing the game did not make them a better bet. The label itself held: {m.losersMade[0]} of the {m.losersMade[1]} that lost still made the playoffs, and {m.winnersMade[0]} of the {m.winnersMade[1]} that won did.</Typography>
+    </Box>
+  );
+}
+
 function HowItWorks({ open, onClose }) {
   const S = useStore(); const v = S.validation; const s = S.slate; const gate = FB.modelValidated(v);
   const full = useMediaQuery("(max-width:600px)");
@@ -539,6 +562,7 @@ function HowItWorks({ open, onClose }) {
           <li><b>FD</b> and <b>DK</b>: his latest FanDuel and DraftKings prices. Green marks the better of the two. ▲ means the price pays more than when it was first seen this week, ▼ less.</li>
           <li><b>Bigger / Smaller role lately</b>: his share of the team's carries and targets over the last three games is well above or below his season share.</li>
           <li><b>Windy</b>: a pass-catcher in an outdoor game with wind of 15 mph or more forecast.</li>
+          <li><b>Division game</b> and <b>Must win</b>: labels on a game. They change no chance or price; "Game tags" below says how they are worked out and what past seasons show.</li>
           <li><b>The betting line expects…</b>: the points and touchdowns the sportsbooks' spread and total imply for his team.</li>
         </Box>
         <Typography variant="body2" data-testid="price-source">Sportsbook prices come from {S.oddsFeed && (S.oddsFeed.rows || []).length && S.oddsFeed.week === S.slate.week ? "the FanDuel / DraftKings feed and members' uploads" : "members' uploads"}.{S.slate.blend && S.slate.blend.enabled ? ` For ${S.slate.blend.positions.join(", ")} the chance shown combines the model with those prices when they are under ${FB.PRICE_FRESH_MIN / 60} hours old${S.slate.blend.market_input === "fair" ? ", using the exchanges' fair price (margin removed) where the feed has one" : ""}.` : ""}</Typography>
@@ -547,6 +571,7 @@ function HowItWorks({ open, onClose }) {
         {v.v03 && <Alert severity="info" sx={{ borderRadius: 2 }}>Model {v.v03.model}, adopted after a week-by-week test on 2026 weeks 1–9 ({v.v03.n.toLocaleString()} player-games). Against the previous model on weeks {v.v03.vs_previous.weeks} it improved log loss by {(v.v03.vs_previous.ll_gain * 1000).toFixed(1)}×10⁻³ per player-game (90% range {(v.v03.vs_previous.ci90[0] * 1000).toFixed(1)}–{(v.v03.vs_previous.ci90[1] * 1000).toFixed(1)}), better for every position. Against {v.v03.market.book} prices on weeks {v.v03.market.weeks} ({v.v03.market.n} player-games), the sportsbook's own implied chances (margin included) predicted better than the model{v.v03.market.log_loss_market_raw != null ? `: log loss ${v.v03.market.log_loss_market_raw.toFixed(3)} vs ${v.v03.market.log_loss_model.toFixed(3)}` : ""}. A profitable edge has not been shown.</Alert>}
         <Alert severity="warning" sx={{ borderRadius: 2 }}>Research only. "Value Play" stays off until the model passes its checks{gate.ok ? "" : ` (${gate.reasons.length} still open)`} and real sportsbook prices are imported. A week with no value plays is normal.</Alert>
         <LiveRecord />
+        <GameTagsHow />
         {s.wind_study && <>
           <Typography variant="subtitle2">Wind</Typography>
           <Typography variant="body2" color="text.secondary">Outdoor games with a 15+ mph kickoff forecast are flagged, and pass-catchers there are tagged "Windy". We checked {s.wind_study.outdoor_team_games.toLocaleString()} outdoor team-games ({s.wind_study.seasons}). Passing touchdowns do drop in strong wind, but the betting total drops with the forecast too, and the model builds every team's touchdowns from that total. Shifting chances further from passing to rushing made predictions worse when tested on seasons it wasn't fitted to, so chances are not changed for wind.</Typography>

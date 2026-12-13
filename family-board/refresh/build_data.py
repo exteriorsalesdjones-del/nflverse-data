@@ -8,7 +8,7 @@ loads with relative fetches:
   games.json       every 2026 regular-season game with status and ET kickoff
   touchdowns.json  every touchdown in final games, with attribution records
   weekly.json      per-week scoring completeness and attribution coverage
-  slate.json       upcoming games and baseline anytime-TD candidates
+  slate.json       upcoming games and baseline anytime-TD candidates (and game tags: division, must_win, race; refresh/race.py)
   validation.json  walk-forward test of the baseline model
 
 Rules that matter (see docs/METHOD.md):
@@ -1013,6 +1013,18 @@ def main() -> int:
     waiting = [k for k, v in recon.items() if v.get("awaiting_source")]
     if waiting:
         HEALTH["problems"].append(f"Final but not yet in the play-by-play source (picks stay pending): {', '.join(waiting)}.")
+    # Game tags (refresh/race.py, Dec 13 2026): "division" on every game and "must_win" on this week's games. Labels
+    # only: no chance, projection or price reads them. A problem here leaves the tags off and never blocks the refresh.
+    try:
+        import race
+        print("game tags:", race.annotate(slate, games_out, SEASON))
+    except Exception as e:
+        why = "refresh/race.py was not fetched for this refresh" if isinstance(e, ImportError) else f"{type(e).__name__}: {str(e)[:160]}"
+        print("game tags were not worked out (games show no must-win tag this run):", why, file=sys.stderr)
+        for g in slate.get("games", []):          # never leave half-written tags behind
+            g.pop("must_win", None)
+        slate.pop("race", None)
+        HEALTH["problems"].append(f"Game tags were not worked out this run ({why.split(':')[0]}); must-win tags are missing.")
     write_json("games.json", games_out)
     write_json("touchdowns.json", tds)
     write_json("weekly.json", weekly)

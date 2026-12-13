@@ -19,6 +19,30 @@ export function WeekPicker({ weeks, value, onChange, current, extra }) {
 /* The week a tab shows: the shared choice when that tab has it, otherwise the tab's own default. */
 export const pickWeek = (weeks, shared, fallback) => (weeks.includes(shared) ? shared : fallback);
 
+/* ---------- game tags (Dec 13 2026): "Division game" and "Must win", the same on every page that lists games ----------
+   Labels only: they change no chance, projection or price. The division comes from the two teams. Must win comes from
+   the refresh (refresh/race.py puts must_win on the week's games in slate.json), so it shows on this week's games only.
+   `detail` adds one sentence for each must-win team under the tags (used where a game is open). */
+const slateGame = (S, g) => (S.slate && (S.slate.games || []).find((x) => x.game_id === g.game_id)) || null;
+export const gameTagsOf = (S, g) => (g && g.away && g.home ? FB.gameTags(g, slateGame(S, g)) : { division: null, mustWin: [] });
+/* the tags in words, for a button whose spoken name is written out: ", division game, must win for SEA" */
+export const gameTagWords = (S, g) => { const t = gameTagsOf(S, g); return (t.division ? `, ${t.division} division game` : "") + t.mustWin.map((m) => `, must win for ${m.team}`).join(""); };
+export function GameTags({ g, detail, sx }) {
+  const S = useStore(); const t = gameTagsOf(S, g);
+  if (!t.division && !t.mustWin.length) return null;
+  const chip = { height: 22, fontWeight: 600, maxWidth: "100%" }; const sims = S.slate && S.slate.race && S.slate.race.sims;
+  return (
+    <Box data-testid="game-tags" data-tags-for={g.game_id} sx={{ mt: 0.5, minWidth: 0, ...sx }}>
+      <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap" }}>
+        {t.division && <Chip size="small" variant="outlined" label={`Division game · ${t.division}`} data-testid="tag-division" sx={chip} />}
+        {t.mustWin.map((m) => <Chip key={m.team} size="small" variant="outlined" color="warning" label={`Must win · ${m.team}`} data-testid="tag-must-win" sx={chip} />)}
+      </Box>
+      {detail && t.mustWin.length > 0 && <Typography variant="caption" color="text.secondary" component="div" data-testid="must-win-why" sx={{ mt: 0.25 }}>
+        {t.mustWin.map((m) => m.text).join(" ")} An estimate{sims ? ` from playing out the rest of the season ${sims.toLocaleString()} times` : ""}, not a prediction of this game.</Typography>}
+    </Box>
+  );
+}
+
 /* Thursday / Sunday early / Sunday late / Sunday night / Monday ... from the Eastern kickoff time. */
 export function windowOf(g) {
   const d = new Date(g.kickoff_et.slice(0, 10) + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });

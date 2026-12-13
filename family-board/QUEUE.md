@@ -46,6 +46,34 @@ Statuses: **Queued** (seen, not started) · **Merged and tested, waiting for the
 
 Version 235, published Dec 7 2026, about 5:18 PM ET, built from commit `5e9b179`. It holds entries 1 to 5 below.
 
+## Built by the publishing session (not queue entries)
+
+- **Game tags: division game and must win** (Dec 13 2026, at the owner's request). Not published yet; waiting for
+  the owner. A "Division game · AFC East" label and a "Must win · TEAM" label on each game (Home, Pick Hub, Lines,
+  Props), with a "Game tags" section in "How this works". Labels only: no chance, projection, price or pick changes.
+  New files: `refresh/race.py`, `tests/test_race.py`, `tests/game_tags.test.js`, `tests/fixtures/race/`,
+  `research/game_tags/`, `research/experiments/browser_game_tags_check.js`. Changed: `refresh/build_data.py` (one
+  guarded step), `artifact/lib.js`, `ui/src/shared.jsx`, `views.jsx`, `gamelines.jsx`, `home.jsx`, `props.jsx`,
+  `docs/REFRESH_RUNBOOK.md`, `docs/METHOD.md`. Publishing it also publishes source copies the hourly refresh reads,
+  so from the next refresh on `games.json` and `slate.json` carry three new fields (`division`, `must_win`, `race`).
+  **Building session:** start the next change from the commit that holds this, or these files will have to be merged
+  by hand.
+  - **Tests on the final build (Dec 13):** `python3 -m unittest tests.test_race` 22 of 22;
+    `node --test tests/*.test.js` 144 of 144 (6 new in `game_tags.test.js`); `tests/test_dfs.py` 48 of 48; the
+    `unittest` suites and `tests/test_grade.py` pass; `browser_game_tags_check.js` 39 of 39; every standing browser
+    check passes (tracker 48, late swap 57, limits 35, line moves 24, merge 38, smoke 14, tabs 7, and the twelve
+    older checks, 225 in all).
+  - **The refresh step, tried in a scratch folder:** `build_data.py` from start to finish, with and without
+    `race.py`, network off. The only differences are the three new fields and one health line when the file is
+    missing (`research/game_tags/NOTES.md`).
+  - **What past seasons show (2002–2025):** division games were not closer than other games (lower scoring, less
+    home edge); must-win teams did not win or cover more than the spread expected; the label itself held (8 of 257
+    tagged teams that lost still made the playoffs).
+  - **To tell the owner before publishing:** the must-win tags appear only after the first refresh that follows the
+    publish (until then the page shows division tags only); the publish changes what the hourly refresh writes into
+    two data files; the scheduled task itself is not changed.
+  - **Not tested in the real app:** the page inside claude.ai; a refresh by the scheduled task with the new step.
+
 ## Entries
 
 ### 1. `src-tonight` (notes: `MERGE_NOTES.md`) — Published

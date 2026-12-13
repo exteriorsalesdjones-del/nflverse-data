@@ -133,3 +133,14 @@ Queue entry 5, results tracker (Dec 7):
   of a file that is too big, and where each write goes. No real DraftKings history file is involved. Needs `ROOT`
   and `DIR` like the merge check.
 
+
+Game tags, division game and must win (Dec 13; built by the publishing session at the owner's request, not a queue
+entry):
+- `browser_game_tags_check.js`: the two tags on Home, Pick Hub, Lines and Props and the "Game tags" section of "How
+  this works", on the live data of Dec 13 with the tags added by `refresh/race.py`. It works out every expected tag
+  itself (the division list from the schedule fixture, the must-win rows from the data), compares every number in
+  the history paragraph with `research/game_tags/tags_history.json`, and also opens the page on made-up must-win
+  rows, on data without the new fields, on a wide screen and signed out. Needs `ROOT` (a folder holding `tags/` and
+  `old/`, each a page with its `data/`) and `OUT` (for screenshots). It checks that the tags are shown as worked
+  out, not that they help any pick.
+- The check of both ideas against 2002–2025 is `research/game_tags/tags_history.py` (notes beside it).

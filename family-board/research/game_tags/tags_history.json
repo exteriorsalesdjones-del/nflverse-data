@@ -1,0 +1,606 @@
+{
+ "source": "nflverse schedules (games.csv)",
+ "seasons": [
+  2002,
+  2025
+ ],
+ "games": 6223,
+ "division": {
+  "2002-2025": {
+   "division": {
+    "games": 2304,
+    "avg_margin": 11.4575,
+    "median_margin": 8.0,
+    "one_score": 0.5104,
+    "within_3": 0.2318,
+    "avg_total": 43.6597,
+    "avg_spread": 5.4839,
+    "favorite_won": 0.6744,
+    "home_won": 0.5438,
+    "underdog_covered": 0.5136,
+    "miss_vs_spread": 10.0547,
+    "under": 0.5174
+   },
+   "other": {
+    "games": 3919,
+    "avg_margin": 11.6132,
+    "median_margin": 8.0,
+    "one_score": 0.5093,
+    "within_3": 0.2348,
+    "avg_total": 45.0344,
+    "avg_spread": 5.2406,
+    "favorite_won": 0.6635,
+    "home_won": 0.569,
+    "underdog_covered": 0.5046,
+    "miss_vs_spread": 10.3794,
+    "under": 0.4965
+   },
+   "difference_90": {
+    "avg_margin": [
+     -0.5414,
+     0.2426
+    ],
+    "one_score": [
+     -0.0239,
+     0.0255
+    ],
+    "avg_total": [
+     -2.0099,
+     -0.7406
+    ],
+    "home_won": [
+     -0.0449,
+     -0.0059
+    ]
+   }
+  },
+  "2015-2025": {
+   "division": {
+    "games": 1056,
+    "avg_margin": 11.0549,
+    "median_margin": 8.0,
+    "one_score": 0.535,
+    "within_3": 0.2386,
+    "avg_total": 44.8201,
+    "avg_spread": 5.4792,
+    "favorite_won": 0.667,
+    "home_won": 0.5331,
+    "underdog_covered": 0.5204,
+    "miss_vs_spread": 9.6534,
+    "under": 0.5134
+   },
+   "other": {
+    "games": 1839,
+    "avg_margin": 11.1691,
+    "median_margin": 8.0,
+    "one_score": 0.5302,
+    "within_3": 0.2436,
+    "avg_total": 46.0261,
+    "avg_spread": 5.1069,
+    "favorite_won": 0.6601,
+    "home_won": 0.5503,
+    "underdog_covered": 0.5079,
+    "miss_vs_spread": 9.9127,
+    "under": 0.5101
+   },
+   "difference_90": {
+    "avg_margin": [
+     -0.7973,
+     0.4739
+    ],
+    "one_score": [
+     -0.0402,
+     0.0539
+    ],
+    "avg_total": [
+     -2.0862,
+     -0.3064
+    ],
+    "home_won": [
+     -0.0484,
+     0.012
+    ]
+   }
+  }
+ },
+ "checks": {
+  "division_map": {
+   "games": 6495,
+   "differ_from_schedule_file": 0
+  },
+  "seeding": {
+   "seasons": 24,
+   "field_byes_and_wildcard_matchups_reproduced": 24,
+   "missed": []
+  }
+ },
+ "settings": {
+  "sigma_log_loss": {
+   "11": 0.609,
+   "12": 0.6092,
+   "13": 0.6102,
+   "13.5": 0.611,
+   "14": 0.6118,
+   "15": 0.6136,
+   "16": 0.6156
+  },
+  "home_margin": {
+   "2002-2025": 2.1928,
+   "2015-2025": 1.7402,
+   "2021-2025": 2.0625
+  },
+  "rating_log_loss_weeks_6_on": {
+   "k=2,hfa=1.0": 0.6395,
+   "k=2,hfa=1.5": 0.6372,
+   "k=2,hfa=2.0": 0.6359,
+   "k=2,hfa=2.5": 0.6356,
+   "k=4,hfa=1.0": 0.6319,
+   "k=4,hfa=1.5": 0.6298,
+   "k=4,hfa=2.0": 0.6286,
+   "k=4,hfa=2.5": 0.6285,
+   "k=6,hfa=1.0": 0.6296,
+   "k=6,hfa=1.5": 0.6276,
+   "k=6,hfa=2.0": 0.6266,
+   "k=6,hfa=2.5": 0.6266,
+   "k=8,hfa=1.0": 0.6296,
+   "k=8,hfa=1.5": 0.6277,
+   "k=8,hfa=2.0": 0.6268,
+   "k=8,hfa=2.5": 0.627,
+   "k=12,hfa=1.0": 0.6324,
+   "k=12,hfa=1.5": 0.6306,
+   "k=12,hfa=2.0": 0.6299,
+   "k=12,hfa=2.5": 0.6302
+  },
+  "same_games": {
+   "n": 4377,
+   "coin_flip": 0.6931,
+   "home_field_only": 0.6853,
+   "closing_spread": 0.6008,
+   "used": "k=6,hfa=2.0"
+  }
+ },
+ "race": {
+  "sims_per_week": 4000,
+  "weeks": "8 to the last week",
+  "team_weeks": 7840,
+  "brier": {
+   "ratings (used)": 0.0954
+  },
+  "calibration": [
+   {
+    "bin": "0%-1%",
+    "n": 2096,
+    "said": 0.0012,
+    "happened": 0.001
+   },
+   {
+    "bin": "1%-5%",
+    "n": 650,
+    "said": 0.0272,
+    "happened": 0.0215
+   },
+   {
+    "bin": "5%-15%",
+    "n": 690,
+    "said": 0.0952,
+    "happened": 0.1304
+   },
+   {
+    "bin": "15%-30%",
+    "n": 692,
+    "said": 0.2213,
+    "happened": 0.276
+   },
+   {
+    "bin": "30%-50%",
+    "n": 720,
+    "said": 0.3986,
+    "happened": 0.4111
+   },
+   {
+    "bin": "50%-70%",
+    "n": 655,
+    "said": 0.6021,
+    "happened": 0.5603
+   },
+   {
+    "bin": "70%-85%",
+    "n": 560,
+    "said": 0.7772,
+    "happened": 0.7357
+   },
+   {
+    "bin": "85%-95%",
+    "n": 526,
+    "said": 0.9027,
+    "happened": 0.8783
+   },
+   {
+    "bin": "95%-99%",
+    "n": 372,
+    "said": 0.9723,
+    "happened": 0.9597
+   },
+   {
+    "bin": "99%-100%",
+    "n": 879,
+    "said": 0.9987,
+    "happened": 1.0
+   }
+  ],
+  "brier_2015_2025": {
+   "n": 3680,
+   "ratings (used)": 0.0952,
+   "ratings, no per-run movement": 0.0965,
+   "coin flip with home field": 0.0977,
+   "always the base rate": 0.242
+  },
+  "calibration_no_movement_2015_2025": [
+   {
+    "bin": "0%-1%",
+    "n": 977,
+    "said": 0.0012,
+    "happened": 0.0
+   },
+   {
+    "bin": "1%-5%",
+    "n": 285,
+    "said": 0.0269,
+    "happened": 0.0105
+   },
+   {
+    "bin": "5%-15%",
+    "n": 316,
+    "said": 0.0939,
+    "happened": 0.1392
+   },
+   {
+    "bin": "15%-30%",
+    "n": 305,
+    "said": 0.222,
+    "happened": 0.3344
+   },
+   {
+    "bin": "30%-50%",
+    "n": 319,
+    "said": 0.3939,
+    "happened": 0.4201
+   },
+   {
+    "bin": "50%-70%",
+    "n": 290,
+    "said": 0.6049,
+    "happened": 0.5483
+   },
+   {
+    "bin": "70%-85%",
+    "n": 257,
+    "said": 0.7812,
+    "happened": 0.6809
+   },
+   {
+    "bin": "85%-95%",
+    "n": 238,
+    "said": 0.9049,
+    "happened": 0.8824
+   },
+   {
+    "bin": "95%-99%",
+    "n": 205,
+    "said": 0.9724,
+    "happened": 0.961
+   },
+   {
+    "bin": "99%-100%",
+    "n": 488,
+    "said": 0.9985,
+    "happened": 0.9959
+   }
+  ],
+  "after_the_game": {
+   "what": "the chance given for the result that happened (with a win for winners, with a loss for losers) against making the playoffs",
+   "brier": 0.0841,
+   "calibration": [
+    {
+     "bin": "0%-1%",
+     "n": 2243,
+     "said": 0.0009,
+     "happened": 0.0004
+    },
+    {
+     "bin": "1%-5%",
+     "n": 534,
+     "said": 0.0256,
+     "happened": 0.0262
+    },
+    {
+     "bin": "5%-15%",
+     "n": 626,
+     "said": 0.0954,
+     "happened": 0.1118
+    },
+    {
+     "bin": "15%-30%",
+     "n": 548,
+     "said": 0.2198,
+     "happened": 0.281
+    },
+    {
+     "bin": "30%-50%",
+     "n": 630,
+     "said": 0.3981,
+     "happened": 0.4111
+    },
+    {
+     "bin": "50%-70%",
+     "n": 525,
+     "said": 0.5998,
+     "happened": 0.5543
+    },
+    {
+     "bin": "70%-85%",
+     "n": 500,
+     "said": 0.7765,
+     "happened": 0.73
+    },
+    {
+     "bin": "85%-95%",
+     "n": 421,
+     "said": 0.9052,
+     "happened": 0.8907
+    },
+    {
+     "bin": "95%-99%",
+     "n": 342,
+     "said": 0.973,
+     "happened": 0.9649
+    },
+    {
+     "bin": "99%-100%",
+     "n": 1039,
+     "said": 0.9991,
+     "happened": 0.999
+    }
+   ]
+  }
+ },
+ "must_win": {
+  "used": "loss<0.05, win>=0.1",
+  "rules": {
+   "loss<0.05, win>=0.15": {
+    "tagged": 292,
+    "per_season": 12.1667,
+    "by_week": {
+     "8": 4,
+     "9": 4,
+     "10": 7,
+     "11": 10,
+     "12": 22,
+     "13": 23,
+     "14": 34,
+     "15": 35,
+     "16": 54,
+     "17": 81,
+     "18": 18
+    },
+    "avg_chance_with_win": 0.3753,
+    "avg_chance_with_loss": 0.0181,
+    "won": 144,
+    "win_rate": 0.4932,
+    "expected_win_rate_from_spread": 0.5034,
+    "favored": 0.5,
+    "covered": 137,
+    "not_covered": 148,
+    "cover_rate": 0.4807,
+    "winners_made_playoffs": [
+     64,
+     144,
+     0.4444
+    ],
+    "losers_made_playoffs": [
+     5,
+     148,
+     0.0338
+    ],
+    "both_teams_tagged_games": 21,
+    "division_game_share": 0.637
+   },
+   "loss<0.05, win>=0.1": {
+    "tagged": 511,
+    "per_season": 21.2917,
+    "by_week": {
+     "8": 31,
+     "9": 26,
+     "10": 33,
+     "11": 44,
+     "12": 45,
+     "13": 50,
+     "14": 57,
+     "15": 48,
+     "16": 66,
+     "17": 91,
+     "18": 20
+    },
+    "avg_chance_with_win": 0.2668,
+    "avg_chance_with_loss": 0.0213,
+    "won": 254,
+    "win_rate": 0.4971,
+    "expected_win_rate_from_spread": 0.4902,
+    "favored": 0.4736,
+    "covered": 247,
+    "not_covered": 251,
+    "cover_rate": 0.496,
+    "winners_made_playoffs": [
+     82,
+     254,
+     0.3228
+    ],
+    "losers_made_playoffs": [
+     8,
+     257,
+     0.0311
+    ],
+    "both_teams_tagged_games": 29,
+    "division_game_share": 0.5342
+   },
+   "loss<0.03, win>=0.15": {
+    "tagged": 196,
+    "per_season": 8.1667,
+    "by_week": {
+     "10": 2,
+     "11": 3,
+     "12": 6,
+     "13": 8,
+     "14": 20,
+     "15": 19,
+     "16": 43,
+     "17": 77,
+     "18": 18
+    },
+    "avg_chance_with_win": 0.4414,
+    "avg_chance_with_loss": 0.0069,
+    "won": 96,
+    "win_rate": 0.4898,
+    "expected_win_rate_from_spread": 0.5129,
+    "favored": 0.5102,
+    "covered": 90,
+    "not_covered": 100,
+    "cover_rate": 0.4737,
+    "winners_made_playoffs": [
+     47,
+     96,
+     0.4896
+    ],
+    "losers_made_playoffs": [
+     2,
+     100,
+     0.02
+    ],
+    "both_teams_tagged_games": 18,
+    "division_game_share": 0.699
+   },
+   "loss<0.1, win>=0.25": {
+    "tagged": 289,
+    "per_season": 12.0417,
+    "by_week": {
+     "8": 3,
+     "9": 7,
+     "10": 11,
+     "11": 11,
+     "12": 14,
+     "13": 23,
+     "14": 32,
+     "15": 36,
+     "16": 52,
+     "17": 81,
+     "18": 19
+    },
+    "avg_chance_with_win": 0.4703,
+    "avg_chance_with_loss": 0.0442,
+    "won": 156,
+    "win_rate": 0.5398,
+    "expected_win_rate_from_spread": 0.5201,
+    "favored": 0.5329,
+    "covered": 144,
+    "not_covered": 138,
+    "cover_rate": 0.5106,
+    "winners_made_playoffs": [
+     75,
+     156,
+     0.4808
+    ],
+    "losers_made_playoffs": [
+     7,
+     133,
+     0.0526
+    ],
+    "both_teams_tagged_games": 24,
+    "division_game_share": 0.5882
+   },
+   "loss<0.1, win>=0.15": {
+    "tagged": 648,
+    "per_season": 27.0,
+    "by_week": {
+     "8": 50,
+     "9": 54,
+     "10": 55,
+     "11": 49,
+     "12": 66,
+     "13": 55,
+     "14": 70,
+     "15": 61,
+     "16": 76,
+     "17": 92,
+     "18": 20
+    },
+    "avg_chance_with_win": 0.3172,
+    "avg_chance_with_loss": 0.0487,
+    "won": 314,
+    "win_rate": 0.4846,
+    "expected_win_rate_from_spread": 0.4914,
+    "favored": 0.4738,
+    "covered": 306,
+    "not_covered": 326,
+    "cover_rate": 0.4842,
+    "winners_made_playoffs": [
+     128,
+     314,
+     0.4076
+    ],
+    "losers_made_playoffs": [
+     18,
+     334,
+     0.0539
+    ],
+    "both_teams_tagged_games": 41,
+    "division_game_share": 0.4938
+   },
+   "loss<0.02, win>=0.1": {
+    "tagged": 239,
+    "per_season": 9.9583,
+    "by_week": {
+     "8": 1,
+     "9": 1,
+     "10": 1,
+     "11": 7,
+     "12": 6,
+     "13": 16,
+     "14": 26,
+     "15": 27,
+     "16": 50,
+     "17": 84,
+     "18": 20
+    },
+    "avg_chance_with_win": 0.3687,
+    "avg_chance_with_loss": 0.0048,
+    "won": 125,
+    "win_rate": 0.523,
+    "expected_win_rate_from_spread": 0.5153,
+    "favored": 0.5105,
+    "covered": 115,
+    "not_covered": 117,
+    "cover_rate": 0.4957,
+    "winners_made_playoffs": [
+     49,
+     125,
+     0.392
+    ],
+    "losers_made_playoffs": [
+     1,
+     114,
+     0.0088
+    ],
+    "both_teams_tagged_games": 21,
+    "division_game_share": 0.682
+   }
+  },
+  "cover_rate_90": [
+   0.4626,
+   0.5305
+  ],
+  "win_rate_minus_spread_expectation_90": [
+   -0.0182,
+   0.0336
+  ]
+ }
+}

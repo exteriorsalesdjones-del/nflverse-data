@@ -31,6 +31,14 @@ Artifact: https://claude.ai/artifact/6vni4HxfKfykT45J3F5SoD
    Without it the build prints "dfs_archive.json was not fetched" and keeps or grades nothing: do not create or
    publish an archive file in that case (the published one stays as it is).
    See docs/DFS.md.
+   **Game tags (since Dec 13 2026). Before building, also fetch `src/refresh/race.py.txt`** (Artifact action "read",
+   `paths`) **and save it as `family-board/refresh/race.py`**, beside `build_data.py`. `build_data.py` runs it: it
+   writes `division` on every game in `games.json` and `slate.json`, and `must_win` (on each game) and `race` in
+   `slate.json`; it prints one line, `game tags: {...}`, and from Week 8 on adds about 10 to 30 seconds (it plays out
+   the rest of the season 10,000 times for each kickoff time of the week). Nothing else reads these fields. If the
+   file was not fetched, or the step has a problem, the build prints "game tags were not worked out", lists it in
+   `meta.json` → `health`, and carries on: the page then shows division games and no must-win tag. Publish as usual
+   and mention it in the report. See docs/METHOD.md, "Game tags".
 2b. Sportsbook feed (FanDuel / DraftKings prices from OddsPapi; `refresh/odds_feed.py`, after `build_data.py`):
    - The API key is entered by the app owner on the Admin page and kept in the owner's private database path. Save it
      straight to a file, **never into the conversation**: `ArtifactData get collection=data/users/me doc_id=oddspapi out_dir=<keydir>`

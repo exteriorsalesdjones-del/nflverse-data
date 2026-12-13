@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import { Alert, Box, Button, Card, CardContent, Chip, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { FB, useStore, addPropLeg, inSlip, STAT_LABEL } from "./store.js";
+import { GameTags } from "./shared.jsx";
 
 const pct = (p) => (p == null || isNaN(p) ? "—" : Math.round(p * 100) + "%");
 const am = (a) => (a == null || isNaN(a) ? "—" : (a > 0 ? "+" : "") + a);
@@ -91,6 +92,7 @@ export function PropsView() {
               <Typography variant="h6" component="h3" sx={{ flex: 1 }}>{g.away ? `${g.away} at ${g.home}` : g.game_id}</Typography>
               <Chip size="small" variant="outlined" color={locked ? "default" : "success"} label={locked ? (g.status === "final" ? "Final" : "Started") : kick(g)} />
             </Stack>
+            <GameTags g={g} sx={{ mt: 0, mb: 0.5 }} />
             {rows.map((r) => <PropRow key={r.k} r={r} g={g} locked={locked} />)}
           </CardContent></Card>); })}
       </>}

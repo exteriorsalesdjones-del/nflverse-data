@@ -89,3 +89,24 @@ run and switches it off if it does worse than the model (`grades.json` `blend_li
 
 ## Chance range, betting record and exchange-fair trial (Nov 19 2026)
 See `docs/BUILD_NOV19.md`. Range = logit(chance) ± 1.28 × 0.36 (`grade.RANGE`, in `slate.json` `range`), sized so about 80% of model-vs-sportsbook gaps fall inside. `grades.json` carries `betting` (live flat-bet record), `betting_backtest`, `range_check` and `blend_fair_live` (trial; not used by the app).
+
+## Game tags: division game and must win (Dec 13 2026)
+Two labels on a game. They change no chance, projection, price or pick. Code: `refresh/race.py` (the refresh writes
+`division` on every game of `games.json` and `slate.json`, `must_win` on each game of the week, and `race` on
+`slate.json`) and `divisionOf` / `gameTags` in `artifact/lib.js`. The check against 2002–2025 and the limits are in
+`research/game_tags/NOTES.md`.
+
+- **Division game:** both clubs are in the same division. A fact from a fixed list; the page works it out from the
+  team names, so it shows without any data. In 2002–2025 division games were **not closer** than other games (average
+  margin 11.5 against 11.6 points, 51.0% against 50.9% decided by 8 or fewer). They were lower scoring (43.7 total
+  points against 45.0) and the home team won less often (54.4% against 56.9%).
+- **Must win:** the team still has a real chance at the playoffs with a win this week (at least 10%) and next to none
+  with a loss (under 5%). The refresh plays out the rest of the season 10,000 times: final games keep their results,
+  each game to play gets a winner from the posted spread (or, with no spread, from each team's scoring margin so far
+  plus home field), and every finished season is seeded with the NFL's tiebreakers. The two chances are the share of
+  seasons in which the team made the playoffs, split by whether it won this week's game. Shown from Week 8, worked
+  out before kickoff, and left as it was once the game starts. In 2002–2025 the rule would have tagged 511 teams:
+  8 of the 257 that lost still made the playoffs and 82 of the 254 that won did. They won 49.7% (the spread expected
+  49.0%) and went 247–251 against the spread, so the tag is **not** a reason to bet a team.
+- If `race.py` is missing or the step breaks, the refresh goes on, the games show no must-win tag, and the reason is
+  listed in `meta.json` → `health.problems`. Division tags still show.

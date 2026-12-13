@@ -3,7 +3,7 @@ import { Box, Button, ButtonBase, Card, CardContent, Stack, Typography } from "@
 import { FB, useStore, effCand, chanceFor, boardFor, weekMoves, settlePick, nameOf, focusGame, focusLine } from "./store.js";
 import { Icon, P } from "./icons.jsx";
 import { PickButton, MoveTag, DbNote } from "./views.jsx";
-import { useMyWeek, MyWeekList } from "./shared.jsx";
+import { useMyWeek, MyWeekList, GameTags, gameTagWords } from "./shared.jsx";
 
 /* Home: the week at a glance. Everything here is a summary of another page and links to it; nothing is decided here
    that isn't decided there (same chances, same prices, same settlement). */
@@ -151,9 +151,9 @@ export function HomeView() {
           <List label="Next games">
             {open.slice(0, 3).map((g) => { const ln = lineOf(g); return (
               <Box component="li" key={g.game_id} sx={{ ...rowSx, py: 0 }}>
-                <ButtonBase onClick={() => focusLine(g.game_id)} aria-label={`${g.away} at ${g.home}, ${kick(g)}${ln ? `, ${ln.replace("−", "minus ")}` : ""}. Open this game's lines`}
+                <ButtonBase onClick={() => focusLine(g.game_id)} aria-label={`${g.away} at ${g.home}, ${kick(g)}${gameTagWords(S, g)}${ln ? `, ${ln.replace("−", "minus ")}` : ""}. Open this game's lines`}
                   sx={{ flex: 1, minWidth: 0, minHeight: 56, display: "flex", justifyContent: "space-between", gap: 1, textAlign: "left", borderRadius: 1.5, "&:focus-visible": { outline: 2, outlineColor: "primary.main" } }}>
-                  <Box sx={{ minWidth: 0 }}><Typography sx={{ fontWeight: 600 }} noWrap>{g.away} at {g.home}</Typography><Typography variant="body2" color="text.secondary" noWrap>{kick(g)}</Typography></Box>
+                  <Box sx={{ minWidth: 0, py: 0.5 }}><Typography sx={{ fontWeight: 600 }} noWrap>{g.away} at {g.home}</Typography><Typography variant="body2" color="text.secondary" noWrap>{kick(g)}</Typography><GameTags g={g} sx={{ mt: 0.25 }} /></Box>
                   <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums", textAlign: "right", flexShrink: 0 }}>{ln || "No line yet"}</Typography>
                 </ButtonBase>
               </Box>); })}

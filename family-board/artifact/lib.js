@@ -799,10 +799,35 @@
     return { weeks: list, kinds: kinds, total: scoreFinish(total), smallN: SMALL_N };
   }
 
+  /* ---------------------------------------------------------------- game tags (Dec 13 2026)
+     Two labels on a game. Neither changes a chance, a projection or a price.
+       division  both teams are in the same division (the alignment used since 2002).
+       must win  a team with a real chance at the playoffs with a win and next to none with a loss. The refresh works
+                 this out by playing out the rest of the season many times (refresh/race.py) and puts it on the week's
+                 games as must_win: [{ team, p_win, p_loss }]. */
+  var DIVISIONS = { "AFC East": ["BUF", "MIA", "NE", "NYJ"], "AFC North": ["BAL", "CIN", "CLE", "PIT"], "AFC South": ["HOU", "IND", "JAX", "TEN"], "AFC West": ["DEN", "KC", "LV", "LAC"],
+    "NFC East": ["DAL", "NYG", "PHI", "WAS"], "NFC North": ["CHI", "DET", "GB", "MIN"], "NFC South": ["ATL", "CAR", "NO", "TB"], "NFC West": ["ARI", "LA", "SEA", "SF"] };
+  var DIV_OF = {}; Object.keys(DIVISIONS).forEach(function (d) { DIVISIONS[d].forEach(function (t) { DIV_OF[t] = d; }); });
+  function divisionOf(away, home) { var a = DIV_OF[normTeam(away)], h = DIV_OF[normTeam(home)]; return a && a === h ? a : null; }
+  /* a share as the page says it: "under 1%", "34%", "over 99%" */
+  function sharePct(p) { return p < 0.005 ? "under 1%" : p >= 0.995 ? "over 99%" : Math.round(p * 100) + "%"; }
+  /* The tags of one game. game: a row of games.json or of the slate; slateGame: the same game in the slate when the
+     first argument is not from it (must-win is only on the slate's games). Returns
+     { division: "AFC East" | null, mustWin: [{ team, p_win, p_loss, text }] }. */
+  function gameTags(game, slateGame) {
+    if (!game) return { division: null, mustWin: [] };
+    var mw = (slateGame && slateGame.must_win) || game.must_win || [];
+    var out = (Array.isArray(mw) ? mw : []).filter(function (m) { return m && (m.team === game.away || m.team === game.home) && typeof m.p_win === "number" && typeof m.p_loss === "number"; })
+      .map(function (m) { return { team: m.team, p_win: m.p_win, p_loss: m.p_loss,
+        text: m.team + " made the playoffs in " + sharePct(m.p_win) + " of the season run-throughs where it won this game and " + sharePct(m.p_loss) + " where it lost." }; });
+    return { division: divisionOf(game.away, game.home), mustWin: out };
+  }
+
   var api = { legKind: legKind, legId: legId, lineLegId: lineLegId, propLegId: propLegId, SAME_TEAM_PAIR: SAME_TEAM_PAIR, slipChance: slipChance, slipPayout: slipPayout, gradePropLeg: gradePropLeg, slipUnits: slipUnits, scoreboard: scoreboard,
     dashboard: dashboard, prepareRows: prepareRows, snapshotEligibility: snapshotEligibility, PRICE_FRESH_MIN: PRICE_FRESH_MIN, parseObserved: parseObserved, parseAmerican: parseAmerican, normMarket: normMarket, parseLines: parseLines, lineProblem: lineProblem, bestPrice: bestPrice, bookBoard: bookBoard, lineMoves: lineMoves, p2plus: p2plus, weeklyRankings: weeklyRankings, blendChance: blendChance, blendMarket: blendMarket, gamePickKey: gamePickKey, gamePickOffers: gamePickOffers, gradeGamePick: gradeGamePick, gamePickValid: gamePickValid, gamePickRecord: gamePickRecord, noVig: noVig, betValue: betValue, isValue: isValue, lineCosts: lineCosts, valueSummary: valueSummary, lineSummary: lineSummary, bestLines: bestLines, gradeLine: gradeLine, teamRecords: teamRecords, bestEligiblePrice: bestEligiblePrice, aboveFair: aboveFair, ABOVE_FAIR_PTS: ABOVE_FAIR_PTS, BIG_MOVE_PTS: BIG_MOVE_PTS, etToUtcMs: etToUtcMs, fmtEt: fmtEt, isLocked: isLocked, pickKey: pickKey, validatePick: validatePick,
     americanToProb: americanToProb, americanToDecimal: americanToDecimal, probToAmerican: probToAmerican, edge: edge,
     priceFresh: priceFresh, modelValidated: modelValidated, settle: settle, suggestSlate: suggestSlate, csv: csv,
+    divisionOf: divisionOf, gameTags: gameTags, sharePct: sharePct, DIVISIONS: DIVISIONS,
     normName: normName, normTeam: normTeam, matchOdds: matchOdds, parlayLocked: parlayLocked, settleParlay: settleParlay, parlayChance: parlayChance, chanceRange: chanceRange };
   if (typeof module !== "undefined") module.exports = api; else root.FB = api;
 })(this);

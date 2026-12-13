@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Box, Button, ButtonBase, Card, CardContent, Chip, Stack, Table, TableBody, TableCell, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { FB, useStore, ensureLineHistory, focusGame, clearFocusLine, setViewWeek, myGamePicks, setGamePick, gamePickRows, nameOf, addLineLeg, inSlip } from "./store.js";
-import { WeekPicker, pickWeek, DayJump, byDay, dayHeadingSx, windowOf } from "./shared.jsx";
+import { WeekPicker, pickWeek, DayJump, byDay, dayHeadingSx, windowOf, GameTags } from "./shared.jsx";
 export { windowOf };
 import { Icon, P } from "./icons.jsx";
 
@@ -217,6 +217,7 @@ function GameCard({ g, books, rec, current, mode, sharp, startOpen, all }) {
           <Icon d={P.expand} sx={{ color: "text.secondary", transform: open ? "rotate(180deg)" : "none", transition: "transform .2s" }} />
         </Stack>
         <Typography variant="body2" color="text.secondary">{kick(g)}{venue ? ` · ${venue}` : ""}</Typography>
+        <GameTags g={g} detail={open} />
         {summary && <Typography variant="body2" sx={{ mt: 0.5, fontWeight: 600 }} data-testid="line-summary">{summary}{!books.length && sched ? " (closing line from the schedule file)" : ""}</Typography>}
         {final && results.length > 0 && <Typography variant="body2" sx={{ mt: 0.25 }} data-testid="line-result">
           <b>Result:</b> {sameResult ? results[0][1] : results.map(([b, r]) => `${b}: ${r}`).join(" · ")}</Typography>}
