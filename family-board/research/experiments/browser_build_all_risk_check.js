@@ -116,6 +116,14 @@ const leadBox = "[data-testid=dfs-night-leadback]";
   check("Classic: two lineups with different quarterbacks, each with its cash rate, none marked", lus.length === 2 && lus[0].cpt !== lus[1].cpt && lus.every((l) => /cashed in \d+%/.test(l.small) && !l.lead) && !(await p.$("[data-testid=dfs-night-error]")), `${secs} s · ${lus.map((l) => l.cpt).join(", ")}`);
   check("no page errors on the Classic slate", errs.length === 0, errs.join(" | ")); await ctx.close();
 
+  // 8b. the Build step's "One lineup for each of my contests" is left as it was: no chip there, so no payout warnings
+  ({ ctx, p, errs } = await open(b, DIR)); await pickSlate(p, "Showdown");
+  await p.locator("[data-testid=dfs-mode]").locator("xpath=..").click(); await p.getByRole("option", { name: "One lineup for each of my contests" }).first().click(); await p.waitForTimeout(400);
+  await p.click("[data-testid=dfs-go]"); await p.waitForSelector("[data-testid=dfs-set], [data-testid=dfs-error]", { timeout: 600000 }); await p.waitForTimeout(500);
+  const stepText = await p.evaluate(() => document.querySelector("main").innerText), nStep = (await p.$$("[data-testid=dfs-lineup]")).length;
+  check("Build step, one lineup for each contest: it builds as before, with no \"No payout read\" warning and no cash rate", nStep >= 2 && !(await p.$("[data-testid=dfs-error]")) && !/No payout read for/.test(stepText) && /One lineup for each of \d+ contests/.test(stepText), `${nStep} lineups`);
+  check("no page errors on the Build step", errs.length === 0, errs.join(" | ")); await ctx.close();
+
   // 9. the Week 12 test data: the regular left out there
   // (this slate's lobby list has no single-entry contest: one multi-entry contest is picked and set to one lineup)
   ({ ctx, p, errs } = await open(b, DIR2)); await pickSlate(p, "Classic · Main"); await p.click("[data-testid=dfs-night-pick]"); await p.waitForSelector("[data-testid=dfs-night-list]");
