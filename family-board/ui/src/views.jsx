@@ -196,7 +196,7 @@ export function WeekView() {
         <ToggleButtonGroup exclusive fullWidth size="small" value={S.weekMarket} onChange={(e, v) => v && setWeekMarket(v)} aria-label="Market" sx={{ mt: 1, "& .MuiToggleButton-root": { minHeight: 44, textTransform: "none", fontWeight: 600 } }}>
           <ToggleButton value="anytime_td">Anytime TD</ToggleButton><ToggleButton value="2plus_td">2+ TDs</ToggleButton>
         </ToggleButtonGroup>
-        {S.weekMarket === "2plus_td" && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>2+ TD chances are estimates from each player's anytime chance (checked on 2026 weeks 1–9: 90 two-TD games predicted, 98 happened). Picks you make here are 2+ TD picks.</Typography>}
+        {S.weekMarket === "2plus_td" && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>2+ TD chances are estimates from each player's anytime chance (checked on 2026 weeks 1–9: 90 two-TD games predicted, 98 happened). Picks you make here are 2+ TD picks. 2+ TD prices have paid back far less than anytime prices for the same players this season (Weeks 10 to 13).</Typography>}
       </Box>
       {open.length === 0 && <Empty>Every game this week has kicked off. The next slate appears after the Tuesday refresh.</Empty>}
       {S.uid && open.length > 0 && !Object.values(myItems()).some((p) => p.week === s.week && p.status === "submitted") && (
@@ -1185,6 +1185,7 @@ function SlipLeg({ l, now }) {
         <Typography variant="caption" component="div"><Num>{pct(l.p)}</Num> {what}{pr ? <> · price <Num>{am(pr.american)}</Num> {pr.book} (<Num>{pct1(FB.americanToProb(pr.american))}</Num>)</> : " · no price yet"}
           {v != null && <> · <Num sx={{ color: v >= 0 ? "success.main" : "text.secondary" }}>{v >= 0 ? "+" : "−"}{Math.abs(v * 100).toFixed(1)}%</Num> per unit at that chance</>}
           {k === "prop" && l.model_p != null && <Typography component="span" variant="caption" color="text.secondary"> · app projection {pct(l.model_p)} (untested)</Typography>}</Typography>
+        {k === "td" && l.market === "2plus_td" && <Typography variant="caption" color="text.secondary" component="div">2+ TD prices have paid back far less than anytime prices for the same players this season (Weeks 10 to 13).</Typography>}
         {k === "td" && isWindy(g) && <Chip size="small" color="warning" variant="outlined" label={`Wind ${Math.round(g.weather.wind_mph)} mph`} sx={{ height: 20, mt: 0.25 }} />}
       </Box>
       <Button onClick={() => removeLeg(FB.legId(l))} sx={{ minHeight: 44 }}>Remove</Button>
