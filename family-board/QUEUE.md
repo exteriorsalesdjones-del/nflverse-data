@@ -44,12 +44,14 @@ Statuses: **Queued** (seen, not started) · **Merged and tested, waiting for the
 
 ## Live now
 
-Version 265 (version id `1797212701-44e4`), published Dec 13 2026, about 8:45 PM ET, built from commit `982fbbf`, on
-the owner's "Push and publish". It holds entries 1 to 11 below and the game tags. Nothing is merged and waiting.
+The page is the build from commit `982fbbf`, first published as Version 265 (version id `1797212701-44e4`) on Dec 13
+2026, about 8:45 PM ET, on the owner's "Push and publish". It holds entries 1 to 11 below and the game tags. Nothing
+is merged and waiting. Two later versions that day changed no page code: 266 was the 10:05 PM ET refresh (data
+files), and 267 (version id `1797217956-2eb7`, about 10:13 PM ET, on the owner's second "Push and publish") replaced
+the copies of `docs/DFS.md` and `docs/METHOD.md` inside the app, whose section titles still said "not live yet".
 
-**Building session:** start the next change from the newest commit on the branch. The commit after `982fbbf` changes
-only this record and one section title each in `docs/DFS.md` and `docs/METHOD.md` (they said "not live yet"; the
-copies of those two files inside the live app still say so until the next publish).
+**Building session:** start the next change from the newest commit on the branch. The commits after `982fbbf` change
+only this record and those two section titles.
 
 ## Built by the publishing session (not queue entries)
 
@@ -321,6 +323,17 @@ copies of those two files inside the live app still say so until the next publis
   (`build_data.py`, `race.py`, not sent); 292 files (273 before); the database rules (11), the permissions and the
   runtime version (0.2.96) are unchanged; no data file was sent (`data/meta.json` is the 8:05 PM ET refresh's, the
   same before and after).
+- **The refreshes after the publish (Dec 13):** the 9:05 PM ET run started, read the games file and downloaded its
+  files, then stopped after 17 seconds on the account's 5-hour usage limit (it reset at 9:40 PM ET), before building
+  or publishing. It wrote nothing; the app kept the 8:05 PM ET data for an hour longer. The 10:05 PM ET run finished
+  and published as Version 266: no problems (`health.problems` is empty), the game tags worked out (3 division
+  games, HOU must win), no new kickoff snapshot (13 existing ones left as they were), and the page left byte for
+  byte as published. The limit is the account's, so heavy work in either session during a game window can stop a
+  refresh; that day's merge and test runs are the likely reason it ran out.
+- **Doc copies republished (Dec 13, about 10:13 PM ET, Version 267, version id `1797217956-2eb7`)**, on the owner's
+  second "Push and publish": only the copies of `docs/DFS.md` and `docs/METHOD.md`, one section title each. Check:
+  both copies, read back, equal the repo; the page and `data/meta.json` are byte for byte what the 10:05 PM ET
+  refresh left; the database rules (11) and the permissions were carried forward.
 - **Tests on the final build of all six (commit `b6deb8d`, Dec 13):** `node --test tests/*.test.js` 147 of 147 (3
   new); `tests/test_dfs.py` 48 of 48; the `unittest` suites (23) and `tests/test_grade.py` pass; `tests.test_race`
   22 of 22. Browser checks: build-all-risk 31 of 31, low-score 21 of 21, notes 32 of 32, game tags 39 of 39, tracker
