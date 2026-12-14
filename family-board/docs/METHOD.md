@@ -111,7 +111,7 @@ Two labels on a game. They change no chance, projection, price or pick. Code: `r
 - If `race.py` is missing or the step breaks, the refresh goes on, the games show no must-win tag, and the reason is
   listed in `meta.json` → `health.problems`. Division tags still show.
 
-## Notes from the research routine (Dec 2026, four queue entries; merged Dec 13, not live yet)
+## Notes from the research routine (Dec 2026, four queue entries; merged and published Dec 13)
 Four sentences or tags on existing pages. None changes a chance, a price, a projection or a pick. The numbers behind
 them are the research routine's, from its research log; they are quoted in the building session's notes, kept as
 written in `research/research_notes/`. They were **not run again at the merge**, except where said below. The merge

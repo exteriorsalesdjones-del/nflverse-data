@@ -704,7 +704,7 @@ The building session's notes are kept as written in `research/results_tracker/NO
 - **Not tested.** A real DraftKings history file; real money results; the page inside claude.ai.
 
 
-## Build all by each contest's chip, the lead-back lineup, the low-scoring lineup (Dec 8 and Dec 11 2026, two queue entries from the building session; merged Dec 13, not live yet)
+## Build all by each contest's chip, the lead-back lineup, the low-scoring lineup (Dec 8 and Dec 11 2026, two queue entries from the building session; merged and published Dec 13)
 The building session's notes are kept as written in `research/multi_contest/NOTES_build_all_risk.md` and
 `research/multi_contest/NOTES_low_score.md`. In short:
 - **By chip.** In "Your contests tonight", Build all used to pick every single-entry contest's lineup for prize money

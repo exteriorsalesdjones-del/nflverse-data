@@ -44,11 +44,12 @@ Statuses: **Queued** (seen, not started) · **Merged and tested, waiting for the
 
 ## Live now
 
-Version 261, published Dec 13 2026, about 5:37 PM ET, built from commit `d2032dc`. It holds entries 1 to 5 below and
-the game tags. (The publish was labelled "Version 236: game tags" by mistake; the version list numbers it 261.)
+Version 265 (version id `1797212701-44e4`), published Dec 13 2026, about 8:45 PM ET, built from commit `982fbbf`, on
+the owner's "Push and publish". It holds entries 1 to 11 below and the game tags. Nothing is merged and waiting.
 
-Merged and tested, not live: entries 6 to 11 below, waiting for the owner. They sit on top of `d2032dc` on the
-branch. **Building session:** start the next change from the newest commit on the branch once it is pushed.
+**Building session:** start the next change from the newest commit on the branch. The commit after `982fbbf` changes
+only this record and one section title each in `docs/DFS.md` and `docs/METHOD.md` (they said "not live yet"; the
+copies of those two files inside the live app still say so until the next publish).
 
 ## Built by the publishing session (not queue entries)
 
@@ -79,7 +80,7 @@ branch. **Building session:** start the next change from the newest commit on th
     two data files; the scheduled task itself is not changed.
   - **Publish check (Dec 13):** the live page and the 20 source copies sent with it have the same checksums as the
     build and the files at `d2032dc`; 273 files; the database rules (11) and the permissions are unchanged; no data
-    file was sent.
+    file was sent. (The publish was labelled "Version 236: game tags" by mistake; the version list numbers it 261.)
   - **First refresh after the publish (the 6:05 PM ET run, read at about 6:11 PM ET):** it ran the new step and
     reported no problem (`health.problems` is empty). `games.json` has `division` on all 272 games; `slate.json` has
     `must_win` on all 15 Week 14 games and the `race` block (10,000 runs). Three games carry a division tag (NO @ CAR,
@@ -312,6 +313,14 @@ branch. **Building session:** start the next change from the newest commit on th
   were merged.
 - **Merged onto:** commit `d2032dc` (live Version 261, which has the game tags). Each entry is one commit, so any one
   can be taken out without the others, except that entry 8 needs entry 7.
+- **Published** Dec 13 2026, about 8:45 PM ET, all six together, as Version 265 (version id `1797212701-44e4`) from
+  commit `982fbbf`, on the owner's "Push and publish". Sent: the page and 30 source copies, 19 of them new files.
+- **Publish check (Dec 13):** just before publishing, the live page and the source copies about to be replaced were
+  compared with the repo and matched. After it: the live page holds the build byte for byte; the 30 source copies,
+  read back, equal the files at `982fbbf`, and so do two of the refresh's files read back beside them
+  (`build_data.py`, `race.py`, not sent); 292 files (273 before); the database rules (11), the permissions and the
+  runtime version (0.2.96) are unchanged; no data file was sent (`data/meta.json` is the 8:05 PM ET refresh's, the
+  same before and after).
 - **Tests on the final build of all six (commit `b6deb8d`, Dec 13):** `node --test tests/*.test.js` 147 of 147 (3
   new); `tests/test_dfs.py` 48 of 48; the `unittest` suites (23) and `tests/test_grade.py` pass; `tests.test_race`
   22 of 22. Browser checks: build-all-risk 31 of 31, low-score 21 of 21, notes 32 of 32, game tags 39 of 39, tracker
@@ -329,7 +338,7 @@ branch. **Building session:** start the next change from the newest commit on th
 - **Not tested in the real app:** the page inside claude.ai; reading a payout screenshot; a real Sunday with fresh
   prices arriving while the page is open.
 
-### 6. `queue/twoplus-note` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+### 6. `queue/twoplus-note` (notes: `NOTES.md`) — Published
 
 - **What it holds:** one sentence, "2+ TD prices have paid back far less than anytime prices for the same players
   this season (Weeks 10 to 13).", on the Week tab's 2+ TDs view and under each 2+ TD leg on the bet slip. No number
@@ -342,7 +351,7 @@ branch. **Building session:** start the next change from the newest commit on th
   book). It was not run again at the merge. The sentence names Weeks 10 to 13 and will read as dated later in the
   season unless the routine updates it.
 
-### 7. `queue/build-all-risk` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+### 7. `queue/build-all-risk` (notes: `NOTES.md`) — Published
 
 - **What it holds:** in "Your contests tonight", Build all picks each single-entry contest's lineup by its Safer /
   Balanced / Bold chip (it used to pick every one for prize money back); one alert names the contests whose payout
@@ -386,7 +395,7 @@ branch. **Building session:** start the next change from the newest commit on th
   (then it needs the chips and a payout box there); Bolder or Safer pressed on the lead-back card (or the
   low-scoring one, entry 8) swaps that lineup out and its tag goes, and the message does not say so.
 
-### 8. `queue/low-score` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+### 8. `queue/low-score` (notes: `NOTES.md`) — Published
 
 - **What it holds:** a second checkbox in "Your contests tonight", ticked to start with (Showdown, three or more
   single-entry contests): always include one lineup for a close, low-scoring game, with a kicker or a defense at
@@ -427,7 +436,7 @@ branch. **Building session:** start the next change from the newest commit on th
   quarterbacks are kept); `low_replay.js` run today no longer gives the saved rows for its `low` and `low1dst`
   variants, because the default it leans on was flipped after they were saved (see above).
 
-### 9. `queue/model-only-tag` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+### 9. `queue/model-only-tag` (notes: `NOTES.md`) — Published
 
 - **What it holds:** a "Model only" tag on a Week tab player row when the model + price blend covers the position
   (RB, WR, TE), the game has not started and no sportsbook price is under 2 hours old. Then the chance shown is the
@@ -443,7 +452,7 @@ branch. **Building session:** start the next change from the newest commit on th
   0.4868 for the model, 0.4806 for the price; on the live file of Dec 13, Weeks 10 to 14: 0.4919 and 0.4843). The
   explanation is a hover text, which a phone does not show.
 
-### 10. `queue/props-age-note` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+### 10. `queue/props-age-note` (notes: `NOTES.md`) — Published
 
 - **What it holds:** a yellow note at the top of Lines > Props when the newest prop prices are over 2 hours old and
   a game is still open: "These prices are from 3 days ago. Prop prices are pulled about an hour before each kickoff
@@ -455,7 +464,7 @@ branch. **Building session:** start the next change from the newest commit on th
 - **To tell the owner:** "the pregame ones have been the better guide" is the research routine's finding (Weeks 12
   and 13, 446 props with two pulls). It was not run again at the merge. The note shows for most of the week.
 
-### 11. `queue/marker-caption` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+### 11. `queue/marker-caption` (notes: `NOTES.md`) — Published
 
 - **What it holds:** the player sheet's "Above fair" caption drops "(the book pays clearly more than fair odds)" and
   gives the marker's own graded record from `grades.json`. With no record loaded it says "Marked players have scored
