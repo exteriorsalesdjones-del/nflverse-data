@@ -165,3 +165,12 @@ Queue entries of Dec 13 (merged that day):
   is are worked out by the script from the slate, the feed, the props file and the grades file. Needs `ROOT` (a
   folder holding `tags/`, as for the game-tags check) and `OUT`. It does not test the research behind the notes.
 
+- `browser_game_sim_check.js` (entry game-sim): the bet slip with same-game legs, in fourteen shapes (seven the
+  headline uses, three tested and not used, three not tested, one with no same-game legs), plus a wide window, taking
+  a leg off in the page, and how long the page is busy at full speed and with the processor slowed four times. The
+  multiplied chance is worked out from the legs; the simulated one by running `artifact/game_sim.js` in node on the
+  same slate file (fixed seed, so the page must show the same tenth of a percent). Needs `HTML` (the built page),
+  `DATA` (a folder with the live `data/*.json`) and `OUT`. It does not test whether the simulation is right.
+- `old_new_pages_compare.js` (written for entry game-sim): the old build against the new one on the same data with
+  the clock stopped, every page at 390 and 1280 wide with an empty slip, and four pages with single legs from two
+  games on the slip. The words must be the same. Needs `OLD`, `NEW` and `DATA`.

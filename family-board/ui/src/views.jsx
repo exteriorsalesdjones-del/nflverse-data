@@ -1241,6 +1241,19 @@ export function ParlaysView() {
   const legs = S.draft; const ch = FB.slipChance(legs);
   const { needs: simNeeds, sim } = useGameSim(legs); const simUsed = !!(sim && sim.used && sim.p != null);
   const simResearch = sim && !sim.error && sim.groups ? sim.groups.filter((x) => !x.tested && x.joint != null) : [];
+  /* Added at the merge. Among the shapes the headline doesn't use, the 2026 backtest (research/game_sim/results_2026_w1_15.json)
+     covered two touchdown scorers (teammates or opponents), three teammates, and a spread or moneyline with the total.
+     Any other mix (a 2+ touchdown leg, a prop, a touchdown with the other team's spread and the total, ...) was not
+     tested, and the research line says that instead of saying it was tested and wasn't closer. */
+  const simWhy = (() => {
+    const kinds = simResearch.map((x) => {
+      const ls = legs.filter((l) => l.game_id === x.game_id), tds = ls.filter((l) => FB.legKind(l) === "td" && l.market !== "2plus_td"), lns = ls.filter((l) => FB.legKind(l) === "line");
+      if (tds.length === ls.length && (ls.length === 2 || (ls.length === 3 && tds.every((l) => l.team && l.team === tds[0].team)))) return "tds";
+      if (lns.length === ls.length && ls.length === 2 && lns.some((l) => l.market === "total") && lns.some((l) => l.market === "spread" || l.market === "ml")) return "lines";
+      return "untested";
+    });
+    return kinds.includes("untested") ? "untested" : kinds.every((k) => k === "tds") ? "tds" : kinds.every((k) => k === "lines") ? "lines" : "both";
+  })();
   const priced = legs.map((l) => { const pr = legPrice(l); return { american: pr ? pr.american : null }; });
   const pay = FB.slipPayout(priced); const ev = !simUsed && ch.p != null && pay ? ch.p * pay.decimal - 1 : null;
   const stale = legs.filter((l) => FB.isLocked(S.gameById[l.game_id], now));
@@ -1267,7 +1280,7 @@ export function ParlaysView() {
               <Typography variant="body2" color="text.secondary">Multiplied as unrelated: <Num>{odds1(ch.p)}</Num> · fair odds <Num>{am(FB.probToAmerican(ch.p))}</Num></Typography>
             </> : <Typography variant="body2"><b>Chance every leg wins:</b> <Num>{odds1(ch.p)}</Num>{ch.p ? <> · fair odds <Num>{am(FB.probToAmerican(ch.p))}</Num></> : ch.missing ? ` · ${ch.missing} leg${ch.missing > 1 ? "s have" : " has"} no chance yet` : ""}</Typography>}
             {simNeeds && !sim && ch.p != null && <Typography variant="caption" color="text.secondary">Simulating the game for the same-game legs…</Typography>}
-            {simResearch.length > 0 && <Typography variant="body2" color="text.secondary" data-testid="slip-sim-research">Game simulation, research only: <Num>{odds1(sim.research)}</Num>. In 2026 testing it wasn't closer than multiplying for {simResearch.some((x) => legs.filter((l) => l.game_id === x.game_id).every((l) => FB.legKind(l) === "td")) ? "touchdown legs together" : "this mix of legs"}, so the chance above doesn't use it.</Typography>}
+            {simResearch.length > 0 && <Typography variant="body2" color="text.secondary" data-testid="slip-sim-research">Game simulation, research only: <Num>{odds1(sim.research)}</Num>. {simWhy === "untested" ? "This mix of legs wasn't tested on 2026 games" : `In 2026 testing it wasn't closer than multiplying for ${simWhy === "lines" ? "a spread or moneyline with the total" : simWhy === "tds" ? "touchdown legs together" : "these legs together"}`}, so the chance above doesn't use it.</Typography>}
             {ch.trimmed != null && <Typography variant="body2" color="text.secondary">After the same-team trim: <Num>{odds1(ch.trimmed)}</Num> · fair odds <Num>{am(FB.probToAmerican(ch.trimmed))}</Num></Typography>}
             <Typography variant="body2"><b>Legs' prices multiplied:</b> {pay ? <><Num>{am(pay.american)}</Num> (pays <Num>{(pay.decimal - 1).toFixed(2)}</Num> per unit)</> : "not every leg has a price yet"}</Typography>
             {ev != null && <Typography variant="body2" color="text.secondary">At these chances that's <Num sx={{ color: ev >= 0 ? "success.main" : "text.secondary" }}>{ev >= 0 ? "+" : "−"}{Math.abs(ev * 100).toFixed(0)}%</Num> per unit on average. Each leg's price carries the book's margin, so a slip stacks them.</Typography>}

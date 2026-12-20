@@ -1,0 +1,625 @@
+{
+ "weeks": [
+  1,
+  15
+ ],
+ "by_cat": {
+  "cover_over": {
+   "combos": 406,
+   "games": 203,
+   "hit_rate": 0.2709,
+   "avg_chance": {
+    "indep": 0.2496,
+    "sim": 0.2497,
+    "sim_raw": 0.2418
+   },
+   "avg_ratio": 1.0,
+   "log_loss": {
+    "indep": 0.58555,
+    "sim": 0.5855
+   },
+   "sim_vs_indep_x1000": 0.05,
+   "ci90": [
+    -2.2,
+    2.29
+   ],
+   "passes": false
+  },
+  "cover_under": {
+   "combos": 406,
+   "games": 203,
+   "hit_rate": 0.2291,
+   "avg_chance": {
+    "indep": 0.2504,
+    "sim": 0.2503,
+    "sim_raw": 0.2511
+   },
+   "avg_ratio": 1.0,
+   "log_loss": {
+    "indep": 0.53881,
+    "sim": 0.53874
+   },
+   "sim_vs_indep_x1000": 0.07,
+   "ci90": [
+    -1.31,
+    1.39
+   ],
+   "passes": false
+  },
+  "td_opp_cover": {
+   "combos": 3054,
+   "games": 203,
+   "hit_rate": 0.0966,
+   "avg_chance": {
+    "indep": 0.1186,
+    "sim": 0.0924,
+    "sim_raw": 0.0862
+   },
+   "avg_ratio": 0.776,
+   "log_loss": {
+    "indep": 0.3069,
+    "sim": 0.3034
+   },
+   "sim_vs_indep_x1000": 3.51,
+   "ci90": [
+    1.23,
+    5.65
+   ],
+   "passes": true
+  },
+  "td_over": {
+   "combos": 3167,
+   "games": 210,
+   "hit_rate": 0.1655,
+   "avg_chance": {
+    "indep": 0.1184,
+    "sim": 0.1479,
+    "sim_raw": 0.1369
+   },
+   "avg_ratio": 1.264,
+   "log_loss": {
+    "indep": 0.43768,
+    "sim": 0.42992
+   },
+   "sim_vs_indep_x1000": 7.76,
+   "ci90": [
+    2.78,
+    12.63
+   ],
+   "passes": true
+  },
+  "td_own_cover": {
+   "combos": 3054,
+   "games": 203,
+   "hit_rate": 0.146,
+   "avg_chance": {
+    "indep": 0.1187,
+    "sim": 0.1448,
+    "sim_raw": 0.1337
+   },
+   "avg_ratio": 1.223,
+   "log_loss": {
+    "indep": 0.39548,
+    "sim": 0.39193
+   },
+   "sim_vs_indep_x1000": 3.54,
+   "ci90": [
+    1.69,
+    5.32
+   ],
+   "passes": true
+  },
+  "td_own_cover_over": {
+   "combos": 3054,
+   "games": 203,
+   "hit_rate": 0.0943,
+   "avg_chance": {
+    "indep": 0.0593,
+    "sim": 0.0868,
+    "sim_raw": 0.0789
+   },
+   "avg_ratio": 1.486,
+   "log_loss": {
+    "indep": 0.31167,
+    "sim": 0.30312
+   },
+   "sim_vs_indep_x1000": 8.55,
+   "ci90": [
+    3.8,
+    13.08
+   ],
+   "passes": true
+  },
+  "td_own_cover_under": {
+   "combos": 3054,
+   "games": 203,
+   "hit_rate": 0.0517,
+   "avg_chance": {
+    "indep": 0.0594,
+    "sim": 0.0585,
+    "sim_raw": 0.0548
+   },
+   "avg_ratio": 0.971,
+   "log_loss": {
+    "indep": 0.19282,
+    "sim": 0.19214
+   },
+   "sim_vs_indep_x1000": 0.67,
+   "ci90": [
+    0.19,
+    1.14
+   ],
+   "passes": true
+  },
+  "td_own_loss": {
+   "combos": 3147,
+   "games": 209,
+   "hit_rate": 0.0925,
+   "avg_chance": {
+    "indep": 0.1115,
+    "sim": 0.0886,
+    "sim_raw": 0.0827
+   },
+   "avg_ratio": 0.781,
+   "log_loss": {
+    "indep": 0.295,
+    "sim": 0.29271
+   },
+   "sim_vs_indep_x1000": 2.29,
+   "ci90": [
+    0.2,
+    4.45
+   ],
+   "passes": true
+  },
+  "td_own_win": {
+   "combos": 3147,
+   "games": 209,
+   "hit_rate": 0.1506,
+   "avg_chance": {
+    "indep": 0.1256,
+    "sim": 0.1486,
+    "sim_raw": 0.1397
+   },
+   "avg_ratio": 1.239,
+   "log_loss": {
+    "indep": 0.38327,
+    "sim": 0.38088
+   },
+   "sim_vs_indep_x1000": 2.39,
+   "ci90": [
+    0.55,
+    4.27
+   ],
+   "passes": true
+  },
+  "td_pair_opp": {
+   "combos": 11988,
+   "games": 210,
+   "hit_rate": 0.0606,
+   "avg_chance": {
+    "indep": 0.0556,
+    "sim": 0.0566,
+    "sim_raw": 0.0504
+   },
+   "avg_ratio": 1.025,
+   "log_loss": {
+    "indep": 0.21274,
+    "sim": 0.2126
+   },
+   "sim_vs_indep_x1000": 0.14,
+   "ci90": [
+    -0.05,
+    0.34
+   ],
+   "passes": false
+  },
+  "td_pair_same": {
+   "combos": 10808,
+   "games": 210,
+   "hit_rate": 0.0537,
+   "avg_chance": {
+    "indep": 0.0553,
+    "sim": 0.0509,
+    "sim_raw": 0.0452,
+    "trim": 0.0448
+   },
+   "avg_ratio": 0.911,
+   "log_loss": {
+    "indep": 0.19454,
+    "sim": 0.19454,
+    "trim": 0.19534
+   },
+   "sim_vs_indep_x1000": 0.0,
+   "ci90": [
+    -0.6,
+    0.58
+   ],
+   "sim_vs_trim_x1000": 0.8,
+   "ci90_vs_trim": [
+    0.01,
+    1.6
+   ],
+   "passes": false
+  },
+  "td_pair_same_over": {
+   "combos": 10808,
+   "games": 210,
+   "hit_rate": 0.0427,
+   "avg_chance": {
+    "indep": 0.0277,
+    "sim": 0.0376,
+    "sim_raw": 0.033
+   },
+   "avg_ratio": 1.372,
+   "log_loss": {
+    "indep": 0.17117,
+    "sim": 0.1683
+   },
+   "sim_vs_indep_x1000": 2.87,
+   "ci90": [
+    0.91,
+    4.86
+   ],
+   "passes": true
+  },
+  "td_pair_same_under": {
+   "combos": 10808,
+   "games": 210,
+   "hit_rate": 0.0109,
+   "avg_chance": {
+    "indep": 0.0277,
+    "sim": 0.0138,
+    "sim_raw": 0.0122
+   },
+   "avg_ratio": 0.468,
+   "log_loss": {
+    "indep": 0.06192,
+    "sim": 0.05508
+   },
+   "sim_vs_indep_x1000": 6.84,
+   "ci90": [
+    4.87,
+    8.6
+   ],
+   "passes": true
+  },
+  "td_triple_same": {
+   "combos": 22032,
+   "games": 210,
+   "hit_rate": 0.0104,
+   "avg_chance": {
+    "indep": 0.0127,
+    "sim": 0.0096,
+    "sim_raw": 0.008,
+    "trim": 0.0083
+   },
+   "avg_ratio": 0.743,
+   "log_loss": {
+    "indep": 0.05465,
+    "sim": 0.05454,
+    "trim": 0.05466
+   },
+   "sim_vs_indep_x1000": 0.12,
+   "ci90": [
+    -0.73,
+    0.86
+   ],
+   "sim_vs_trim_x1000": 0.12,
+   "ci90_vs_trim": [
+    -0.17,
+    0.46
+   ],
+   "passes": false
+  },
+  "td_under": {
+   "combos": 3167,
+   "games": 210,
+   "hit_rate": 0.0774,
+   "avg_chance": {
+    "indep": 0.1185,
+    "sim": 0.09,
+    "sim_raw": 0.0858
+   },
+   "avg_ratio": 0.746,
+   "log_loss": {
+    "indep": 0.26619,
+    "sim": 0.25786
+   },
+   "sim_vs_indep_x1000": 8.32,
+   "ci90": [
+    4.66,
+    11.79
+   ],
+   "passes": true
+  },
+  "win_over": {
+   "combos": 418,
+   "games": 209,
+   "hit_rate": 0.2703,
+   "avg_chance": {
+    "indep": 0.2497,
+    "sim": 0.2497,
+    "sim_raw": 0.2445
+   },
+   "avg_ratio": 1.001,
+   "log_loss": {
+    "indep": 0.54831,
+    "sim": 0.54855
+   },
+   "sim_vs_indep_x1000": -0.25,
+   "ci90": [
+    -0.94,
+    0.48
+   ],
+   "passes": false
+  },
+  "win_under": {
+   "combos": 418,
+   "games": 209,
+   "hit_rate": 0.2297,
+   "avg_chance": {
+    "indep": 0.2503,
+    "sim": 0.2503,
+    "sim_raw": 0.254
+   },
+   "avg_ratio": 0.999,
+   "log_loss": {
+    "indep": 0.51583,
+    "sim": 0.51625
+   },
+   "sim_vs_indep_x1000": -0.42,
+   "ci90": [
+    -1.23,
+    0.32
+   ],
+   "passes": false
+  }
+ },
+ "by_kind": {
+  "qb": {
+   "combos": 2336,
+   "games": 200,
+   "hit_rate": 0.0462,
+   "avg_chance": {
+    "indep": 0.0415,
+    "sim": 0.0382,
+    "sim_raw": 0.0317,
+    "trim": 0.0353
+   },
+   "avg_ratio": 0.912,
+   "log_loss": {
+    "indep": 0.17519,
+    "sim": 0.17571,
+    "trim": 0.1766
+   },
+   "sim_vs_indep_x1000": -0.52,
+   "ci90": [
+    -1.57,
+    0.49
+   ],
+   "sim_vs_trim_x1000": 0.89,
+   "ci90_vs_trim": [
+    0.04,
+    1.7
+   ],
+   "passes": false
+  },
+  "rb_rb": {
+   "combos": 538,
+   "games": 204,
+   "hit_rate": 0.0632,
+   "avg_chance": {
+    "indep": 0.0788,
+    "sim": 0.0772,
+    "sim_raw": 0.0633,
+    "trim": 0.0607
+   },
+   "avg_ratio": 0.978,
+   "log_loss": {
+    "indep": 0.22228,
+    "sim": 0.22163,
+    "trim": 0.22062
+   },
+   "sim_vs_indep_x1000": 0.65,
+   "ci90": [
+    0.14,
+    1.12
+   ],
+   "sim_vs_trim_x1000": -1.01,
+   "ci90_vs_trim": [
+    -5.71,
+    4.09
+   ],
+   "passes": true
+  },
+  "rb_rec": {
+   "combos": 4075,
+   "games": 210,
+   "hit_rate": 0.068,
+   "avg_chance": {
+    "indep": 0.0697,
+    "sim": 0.0649,
+    "sim_raw": 0.0576,
+    "trim": 0.0571
+   },
+   "avg_ratio": 0.927,
+   "log_loss": {
+    "indep": 0.22892,
+    "sim": 0.22895,
+    "trim": 0.23005
+   },
+   "sim_vs_indep_x1000": -0.03,
+   "ci90": [
+    -0.67,
+    0.59
+   ],
+   "sim_vs_trim_x1000": 1.1,
+   "ci90_vs_trim": [
+    0.04,
+    2.19
+   ],
+   "passes": false
+  },
+  "rec_rec": {
+   "combos": 3859,
+   "games": 210,
+   "hit_rate": 0.0417,
+   "avg_chance": {
+    "indep": 0.0453,
+    "sim": 0.0402,
+    "sim_raw": 0.0377,
+    "trim": 0.0353
+   },
+   "avg_ratio": 0.884,
+   "log_loss": {
+    "indep": 0.16608,
+    "sim": 0.16582,
+    "trim": 0.1665
+   },
+   "sim_vs_indep_x1000": 0.26,
+   "ci90": [
+    -0.7,
+    1.17
+   ],
+   "sim_vs_trim_x1000": 0.68,
+   "ci90_vs_trim": [
+    -0.34,
+    1.76
+   ],
+   "passes": false
+  }
+ },
+ "ratio_calibration": {
+  "td_pair_same": [
+   {
+    "ratio_band": "(0.657, 0.879]",
+    "n": 2702,
+    "observed_over_indep": 0.886,
+    "sim_ratio": 0.849
+   },
+   {
+    "ratio_band": "(0.879, 0.91]",
+    "n": 2702,
+    "observed_over_indep": 0.908,
+    "sim_ratio": 0.895
+   },
+   {
+    "ratio_band": "(0.91, 0.941]",
+    "n": 2702,
+    "observed_over_indep": 0.991,
+    "sim_ratio": 0.925
+   },
+   {
+    "ratio_band": "(0.941, 1.173]",
+    "n": 2702,
+    "observed_over_indep": 1.041,
+    "sim_ratio": 0.974
+   }
+  ],
+  "td_over": [
+   {
+    "ratio_band": "(0.999, 1.228]",
+    "n": 792,
+    "observed_over_indep": 1.589,
+    "sim_ratio": 1.181
+   },
+   {
+    "ratio_band": "(1.228, 1.268]",
+    "n": 792,
+    "observed_over_indep": 1.296,
+    "sim_ratio": 1.248
+   },
+   {
+    "ratio_band": "(1.268, 1.306]",
+    "n": 791,
+    "observed_over_indep": 1.323,
+    "sim_ratio": 1.286
+   },
+   {
+    "ratio_band": "(1.306, 1.449]",
+    "n": 792,
+    "observed_over_indep": 1.28,
+    "sim_ratio": 1.339
+   }
+  ],
+  "td_under": [
+   {
+    "ratio_band": "(0.601, 0.705]",
+    "n": 792,
+    "observed_over_indep": 0.626,
+    "sim_ratio": 0.677
+   },
+   {
+    "ratio_band": "(0.705, 0.742]",
+    "n": 792,
+    "observed_over_indep": 0.716,
+    "sim_ratio": 0.725
+   },
+   {
+    "ratio_band": "(0.742, 0.78]",
+    "n": 791,
+    "observed_over_indep": 0.564,
+    "sim_ratio": 0.76
+   },
+   {
+    "ratio_band": "(0.78, 1.0]",
+    "n": 792,
+    "observed_over_indep": 0.695,
+    "sim_ratio": 0.824
+   }
+  ],
+  "td_own_win": [
+   {
+    "ratio_band": "(0.999, 1.128]",
+    "n": 787,
+    "observed_over_indep": 1.266,
+    "sim_ratio": 1.083
+   },
+   {
+    "ratio_band": "(1.128, 1.203]",
+    "n": 787,
+    "observed_over_indep": 1.044,
+    "sim_ratio": 1.162
+   },
+   {
+    "ratio_band": "(1.203, 1.313]",
+    "n": 786,
+    "observed_over_indep": 1.242,
+    "sim_ratio": 1.253
+   },
+   {
+    "ratio_band": "(1.313, 2.649]",
+    "n": 787,
+    "observed_over_indep": 1.272,
+    "sim_ratio": 1.457
+   }
+  ],
+  "td_own_loss": [
+   {
+    "ratio_band": "(0.417, 0.732]",
+    "n": 787,
+    "observed_over_indep": 0.803,
+    "sim_ratio": 0.669
+   },
+   {
+    "ratio_band": "(0.732, 0.79]",
+    "n": 787,
+    "observed_over_indep": 0.665,
+    "sim_ratio": 0.763
+   },
+   {
+    "ratio_band": "(0.79, 0.836]",
+    "n": 786,
+    "observed_over_indep": 0.94,
+    "sim_ratio": 0.814
+   },
+   {
+    "ratio_band": "(0.836, 1.0]",
+    "n": 787,
+    "observed_over_indep": 0.884,
+    "sim_ratio": 0.878
+   }
+  ]
+ }
+}
