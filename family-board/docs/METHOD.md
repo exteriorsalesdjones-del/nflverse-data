@@ -135,3 +135,33 @@ checked that each note appears when it should and says what the data files say
   players have scored about as often as the price said, not as often as the model said." On the live grades file of
   Dec 13 (graded 6:08 PM ET) it would read: "Since Week 10, marked players scored 24 of 133 times; the price said
   about 24, the model about 32."
+
+## Bet slip: same-game legs and the game simulation (Dec 20 2026, queue entry game-sim)
+
+- **What it is** (`artifact/game_sim.js`, tables in `artifact/game_sim_params.json`): when a slip has two or more legs
+  in one game, the page plays that game snap by snap 10,000 times in the browser. Each team's strength is set so its
+  average points match the market's spread and total; who gets the ball comes from each player's usage shares; yards,
+  fourth downs, kicks and turnovers come from league tables fitted on 2023 to 2025 play-by-play
+  (`research/game_sim/fit_params.py`). Nothing is sent anywhere and no data file or refresh step changes.
+- **What it sets:** only how much the legs move together. Each leg keeps its own chance (the app's model for a
+  touchdown, the no-margin price for a game line). The simulation gives the ratio of "all legs hit" to "legs multiplied"
+  for those exact legs, and the slip's chance is the legs multiplied, times that ratio.
+- **Where the headline uses it:** only the shapes that were closer than multiplying on 2026 games: one anytime
+  touchdown with one game line (the over or under, either team's spread, either team's moneyline); two teammates'
+  touchdowns with the total; one touchdown with the scorer's own team's spread and the total. The slip then shows the
+  simulated chance with a "game simulation" tag, the multiplied chance underneath, and no "per unit" line (the legs'
+  prices multiplied are not a same-game price).
+- **Everything else stays multiplied.** Two touchdown scorers, three teammates, and a spread or moneyline with the
+  total were tested and the simulation was not closer, so its figure is shown as "research only". Any other mix (a
+  2+ touchdown leg, a prop, a touchdown with the other team's spread and the total) was not tested, and the slip says
+  so.
+- **The test** (`research/game_sim/backtest.js`, `score.py`, saved results `results_2026_w1_15.json`): 210 finished
+  2026 games through Dec 19 (every finished game with saved pregame chances; three of them from Week 15), league tables
+  from 2023 to 2025 only, usage from earlier games only, closing lines. A shape passes when the 90% interval of its
+  log-loss gain over multiplying, resampling whole games, sits above zero. Run again at the merge from public nflverse
+  data (`rerun_dec20_results.json`): same counts, hit rates and passing shapes.
+- **Limits:** one season of games, and 2026 overs hit about 54% of the time. For a touchdown with the over the
+  simulation's chance averaged about 1.25 times the multiplied one, and it actually happened about 1.4 times as often.
+  The test used who actually played, which the app only learns from inactive lists. No same-game parlay prices were
+  collected, so nothing here has been tested against a sportsbook's price. Saved slips are unchanged: they still store
+  the multiplied chance.

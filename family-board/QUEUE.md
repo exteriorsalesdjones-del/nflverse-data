@@ -45,13 +45,15 @@ Statuses: **Queued** (seen, not started) · **Merged and tested, waiting for the
 ## Live now
 
 The page is the build from commit `982fbbf`, first published as Version 265 (version id `1797212701-44e4`) on Dec 13
-2026, about 8:45 PM ET, on the owner's "Push and publish". It holds entries 1 to 11 below and the game tags. Nothing
-is merged and waiting. Two later versions that day changed no page code: 266 was the 10:05 PM ET refresh (data
+2026, about 8:45 PM ET, on the owner's "Push and publish". It holds entries 1 to 11 below and the game tags. **Merged
+and waiting for the owner: entry 12, `queue/game-sim`** (commits `4f1dfd7` and `cbb9be6`, Dec 20 2026; not in the live
+page). Two later versions that day changed no page code: 266 was the 10:05 PM ET refresh (data
 files), and 267 (version id `1797217956-2eb7`, about 10:13 PM ET, on the owner's second "Push and publish") replaced
 the copies of `docs/DFS.md` and `docs/METHOD.md` inside the app, whose section titles still said "not live yet".
 
-**Building session:** start the next change from the newest commit on the branch. The commits after `982fbbf` change
-only this record and those two section titles.
+**Building session:** start the next change from the newest commit on the branch. Up to `b7aa71b` the commits after
+`982fbbf` change only this record and those two section titles; `b7aa71b` is what the live page's source copies match
+(65 of 65 compared on Dec 20). The game-sim commits come after it and change `ui/src/views.jsx`.
 
 ## Built by the publishing session (not queue entries)
 
@@ -490,3 +492,70 @@ only this record and those two section titles.
   about 24, the model about 32."
 - **To tell the owner:** the caption reads the live grades file, so its numbers change as weeks are graded. The
   fallback sentence is fixed wording and would stay even if the record turned.
+
+### 12. `queue/game-sim` (notes: `NOTES.md`; number 15 in the test copy's own list) — Merged and tested, waiting for the owner
+
+- **What it holds:** on the bet slip, two or more legs in the same game are priced from a play-by-play simulation of
+  that game (10,000 games, run in the page) in place of multiplying them as unrelated. New files
+  `artifact/game_sim.js` and `artifact/game_sim_params.json`; one patch to `ui/src/views.jsx`. No data file, refresh
+  step or database field changes. Saved slips still store the multiplied chance.
+- **Base check (asked for by the owner):** the entry names live version `1797782977-ef22` as its base. That version
+  can't be opened any more (the live app was at `1797786588-51cb` after the 12:05 PM ET refresh). What could be
+  checked: the live copy of `ui/src/views.jsx` has the sha256 the notes give for the base (`c2bef8c8...`) and is the
+  same as the repo's at `b7aa71b`; 65 of 65 live source copies compared are the same as the repo; the live page's
+  hash is the one recorded for Version 265. The patch then applied with no offset and gave the sha256 the notes give
+  (`a2640d8e...`).
+- **Merge:** commit `4f1dfd7`, the entry as delivered. The engine and the tables are unchanged (sha256 `6a28a253...`
+  and `0afa1524...`, as in the notes). In `research/game_sim/backtest.js` and `calib_shock.js` the path to the engine
+  was pointed at the repo copy; nothing else in the research scripts changed.
+- **Changed at the merge:** commit `cbb9be6`. The line under the headline said "In 2026 testing it wasn't closer than
+  multiplying for this mix of legs" for every same-game mix the headline doesn't use. The backtest has results for
+  only three of those: two touchdown scorers (teammates or opponents), three teammates, and a spread or moneyline
+  with the total. For anything else (a 2+ touchdown leg, a prop, a touchdown with the other team's spread and the
+  total, three touchdowns across both teams) the line now reads "This mix of legs wasn't tested on 2026 games, so
+  the chance above doesn't use it." A spread or moneyline with the total gets its own wording. No number changed.
+- **Left out:** the entry's browser script (it needs two packages this repo doesn't use) and its screenshots.
+  Replaced by `research/experiments/browser_game_sim_check.js`. The built page named in the notes is not in the
+  entry; the page was built from source here.
+- **Checked:**
+  - `tests/game_sim.test.js` 8 of 8; `node --test tests/*.test.js` 155 of 155 (8 new); `tests/test_dfs.py` 48 of 48;
+    the `unittest` suites (23) and `tests/test_grade.py` pass; `tests.test_race` 22 of 22.
+  - `browser_game_sim_check.js` 70 of 70 on the live data of Dec 20 (ATL at WAS, clock at 10:00 AM ET). Seven shapes
+    the headline uses, three tested and not used, three not tested, one slip with no same-game legs. In each, the
+    page's simulated chance equals what the engine gives in node on the same slate file, to the tenth of a percent
+    (example: Croskey-Merritt touchdown with over 43.5, 23.3% against 19.3% multiplied; with the under, 15.2%). The
+    multiplied chance, the tag, the note, the missing "per unit" line, no sideways scroll at 390 and 1280, no page
+    errors, nothing written to the database, and the simulated chance going away when a leg is taken off.
+  - `old_new_pages_compare.js`: the old build and the new build on the same data with the clock stopped. All 19 pages
+    at 390 and 1280 with an empty slip, and four pages with single legs from two games on the slip: 46 of 46 read
+    the same.
+- **The backtest, run again here** (`research/game_sim/rerun_dec20_results.json`, `rerun_dec20_score.txt`): inputs
+  rebuilt with the entry's `build_inputs.py` from public nflverse files downloaded Dec 20 and the live app's
+  `data/predictions.json`, then the entry's `backtest.js` and `score.py`. 210 games (211 are finished; `2026_10_WAS_NYG`
+  has no saved pregame chances and is left out; three Week 15 games are in). All 17 shapes have the same number of
+  combinations, the same hit rates and the same pass or fail as the entry's saved results; the largest difference in
+  gain is 0.05 per 1,000. The ten shapes the headline uses pass; the seven it doesn't use don't.
+- **Not tested here:**
+  - the league tables were not fitted again (`fit_params.py` needs three more seasons of play-by-play);
+  - the page inside claude.ai, and on a real phone;
+  - the standing browser checks in this folder: they need data folders from Dec 7 and Dec 13 that this session no
+    longer has. The old-against-new comparison above stands in for them;
+  - against a sportsbook's same-game price: none were collected, by the notes.
+- **To tell the owner:**
+  1. The page stops responding while a game is simulated: about 0.7 seconds here at full speed, 3 to 4 seconds with
+     the processor slowed four times to stand in for a phone. It happens once per game on the slip (the result is
+     kept, so changing legs in that game afterwards takes a few milliseconds). A "Simulating the game" line shows
+     first.
+  2. Each simulated game keeps about 3 MB in the page until it is reloaded (39 MB for all 13 games open on Dec 20),
+     and a line move makes a new one without dropping the old.
+  3. The evidence is one season: 210 games, and 2026 overs hit about 54%. A touchdown with the over came out about
+     1.25 times the multiplied chance in the simulation and happened about 1.4 times as often. The narrowest pass is
+     a touchdown with the scorer's team's spread and the under (+0.7 per 1,000, interval +0.2 to +1.1).
+  4. The backtest used who actually played, and usage shares worked out by the research script, not the shares in the
+     app's slate file.
+  5. The test copy's queue list has five more entries that were not asked for and not picked up: `dk-out-backup`,
+     `sim-td-prices`, `bankroll`, `prop-proj`, `team-ratings`. `bankroll` also patches `ui/src/views.jsx`; its notes
+     say the two apply in either order, which was not checked here.
+- **Still open for the building session** (not changed): the simulation runs on the page's main thread; the kept
+  results are never dropped and are not rebuilt when a refresh changes usage shares without changing who is listed;
+  `docs/METHOD.md` got a section written here, to be checked against the notes.
