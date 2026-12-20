@@ -44,16 +44,18 @@ Statuses: **Queued** (seen, not started) · **Merged and tested, waiting for the
 
 ## Live now
 
-The page is the build from commit `982fbbf`, first published as Version 265 (version id `1797212701-44e4`) on Dec 13
-2026, about 8:45 PM ET, on the owner's "Push and publish". It holds entries 1 to 11 below and the game tags. **Merged
-and waiting for the owner: entry 12, `queue/game-sim`** (commits `4f1dfd7` and `cbb9be6`, Dec 20 2026; not in the live
-page). Two later versions that day changed no page code: 266 was the 10:05 PM ET refresh (data
-files), and 267 (version id `1797217956-2eb7`, about 10:13 PM ET, on the owner's second "Push and publish") replaced
-the copies of `docs/DFS.md` and `docs/METHOD.md` inside the app, whose section titles still said "not live yet".
+The page is the build from commit `cbb9be6`, published as Version 301 (version id `1797788401-c426`) on Dec 20 2026,
+about 12:40 PM ET, on the owner's "Push and publish". It holds entries 1 to 12 below and the game tags. Nothing is
+merged and waiting.
 
-**Building session:** start the next change from the newest commit on the branch. Up to `b7aa71b` the commits after
-`982fbbf` change only this record and those two section titles; `b7aa71b` is what the live page's source copies match
-(65 of 65 compared on Dec 20). The game-sim commits come after it and change `ui/src/views.jsx`.
+Before that the page was the build from `982fbbf` (Version 265, version id `1797212701-44e4`, Dec 13 2026, about
+8:45 PM ET). Version 267 (version id `1797217956-2eb7`, Dec 13) replaced the copies of `docs/DFS.md` and
+`docs/METHOD.md` inside the app. The last version before 301 (`1797786588-51cb`, the 12:05 PM ET refresh of Dec 20)
+still had the page of Version 265, by its hash, so nothing between them changed page code.
+
+**Building session:** start the next change from the newest commit on the branch. The live source copies were sent
+from `2f6265e` for the files entry 12 touched (the page code is the same there as at `cbb9be6`; that commit added the
+`docs/METHOD.md` section) and match `b7aa71b` for the rest (65 of 65 compared on Dec 20 before the publish).
 
 ## Built by the publishing session (not queue entries)
 
@@ -493,7 +495,15 @@ the copies of `docs/DFS.md` and `docs/METHOD.md` inside the app, whose section t
 - **To tell the owner:** the caption reads the live grades file, so its numbers change as weeks are graded. The
   fallback sentence is fixed wording and would stay even if the record turned.
 
-### 12. `queue/game-sim` (notes: `NOTES.md`; number 15 in the test copy's own list) — Merged and tested, waiting for the owner
+### 12. `queue/game-sim` (notes: `NOTES.md`; number 15 in the test copy's own list) — Published
+
+- **Published:** Version 301 (version id `1797788401-c426`), Dec 20 2026, about 12:40 PM ET, on the owner's "Push and
+  publish"; the three commits were pushed first. Sent: the page built from `cbb9be6` and 17 source copies
+  (`ui/src/views.jsx`, the engine, its tables, its test, `docs/METHOD.md`, the two new checks and the experiments
+  README, and the ten files of `research/game_sim/`). The database rules were carried forward unchanged (11). Read
+  back: the built page is inside the live page whole; `views.jsx`, the engine, the tables and one research copy are
+  the same as the repo; `data/slate.json` and `refresh/build_data.py` are as they were. The other twelve copies were
+  sent in the same call and not read back one by one. The page was not opened inside claude.ai by this session.
 
 - **What it holds:** on the bet slip, two or more legs in the same game are priced from a play-by-play simulation of
   that game (10,000 games, run in the page) in place of multiplying them as unrelated. New files
