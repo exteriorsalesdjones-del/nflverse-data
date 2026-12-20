@@ -10,6 +10,8 @@ import {
   addLeg, removeLeg, setDraft, toggleLeg, inDraft, refFor, crewIndex, setReferees, parseRefText, markInactive, matchLine, ensureExtras, setShotReview, confirmShot, clearSkipped, resetUploadScreen, ensurePregame, setWeekMarket, chanceFor, boardFor, weekMoves, weekRankings, refreshLines, allLineRows as allRows, manualRefresh, liveStatus, blendFor, state, clearFocusGame, saveFeedKey, removeFeedKey, saveParlay, deleteParlay, myParlays, settleParlayFor, legText, legPrice,
 } from "./store.js";
 import { visuallyHidden } from "@mui/utils";
+import GameSim from "../../artifact/game_sim.js";
+import SIM_P from "../../artifact/game_sim_params.json";
 import { WeekPicker, pickWeek, DayJump, byDay, dayHeadingSx, gamePickText, GameTags } from "./shared.jsx";
 import { Icon, P } from "./icons.jsx";
 import { ResultsDashboard } from "./results.jsx";
@@ -1211,6 +1213,25 @@ function SlipLeg({ l, now }) {
     </Stack>
   );
 }
+/* Same-game legs priced from the play-by-play game simulation (artifact/game_sim.js). It runs after the slip renders, so
+   adding a leg never waits on it; one game takes under a second and is reused while its lines and players stay the same. */
+function useGameSim(legs) {
+  const S = useStore(); const [out, setOut] = useState(null);
+  const key = legs.map((l) => `${FB.legId(l)}:${l.p}:${l.line ?? ""}`).join("|");
+  const per = {}; legs.forEach((l) => { per[l.game_id] = (per[l.game_id] || 0) + 1; });
+  const needs = Object.values(per).some((n) => n > 1);
+  useEffect(() => {
+    setOut(null); if (!needs || !S.slate) return undefined;
+    const t = setTimeout(() => {
+      try {
+        const games = Object.fromEntries(S.slate.games.map((g) => [g.game_id, { ...g, teams: g.teams.map((t) => ({ ...t, candidates: t.candidates.map(effCand) })) }]));
+        setOut(GameSim.slipChance(SIM_P, legs, games));
+      } catch (e) { setOut({ error: String(e && e.message || e) }); }
+    }, 30);
+    return () => clearTimeout(t);
+  }, [key, S.slate, S.overrides]);
+  return { needs, sim: out };
+}
 export function ParlaysView() {
   const S = useStore(); const [name, setName] = useState(""); const [pick, setPick] = useState(null);
   const now = Date.now();
@@ -1218,11 +1239,13 @@ export function ParlaysView() {
   const options = openGames.flatMap((g) => g.teams.flatMap((t) => t.candidates.map(effCand))).filter((c) => c.quality !== "unavailable")
     .sort((a, b) => b.p - a.p).map((c) => ({ ...c, label: `${c.full_name || c.player} · ${c.pos || ""} ${c.team} · ${pct(c.p)}` }));
   const legs = S.draft; const ch = FB.slipChance(legs);
+  const { needs: simNeeds, sim } = useGameSim(legs); const simUsed = !!(sim && sim.used && sim.p != null);
+  const simResearch = sim && !sim.error && sim.groups ? sim.groups.filter((x) => !x.tested && x.joint != null) : [];
   const priced = legs.map((l) => { const pr = legPrice(l); return { american: pr ? pr.american : null }; });
-  const pay = FB.slipPayout(priced); const ev = ch.p != null && pay ? ch.p * pay.decimal - 1 : null;
+  const pay = FB.slipPayout(priced); const ev = !simUsed && ch.p != null && pay ? ch.p * pay.decimal - 1 : null;
   const stale = legs.filter((l) => FB.isLocked(S.gameById[l.game_id], now));
   const tdOnly = legs.every((l) => FB.legKind(l) === "td");
-  const crossSame = ch.sameGame && !legs.every((l) => FB.legKind(l) === "td") && (() => { const by = {}; legs.forEach((l) => { (by[l.game_id] = by[l.game_id] || []).push(FB.legKind(l)); }); return Object.values(by).some((ks) => ks.length > 1 && ks.some((x) => x !== "td")); })();
+  const crossSame = !(simUsed && simResearch.length === 0) && ch.sameGame && !legs.every((l) => FB.legKind(l) === "td") && (() => { const by = {}; legs.forEach((l) => { (by[l.game_id] = by[l.game_id] || []).push(FB.legKind(l)); }); return Object.values(by).some((ks) => ks.length > 1 && ks.some((x) => x !== "td")); })();
   return (
     <Stack spacing={1.5}>
       <H2>Bet slip</H2>
@@ -1239,7 +1262,12 @@ export function ParlaysView() {
         {legs.map((l) => <SlipLeg key={FB.legId(l)} l={l} now={now} />)}
         {legs.length > 0 && <>
           <Box sx={{ border: 1, borderColor: "divider", borderRadius: 2, p: 1.25, display: "grid", gap: 0.5 }}>
-            <Typography variant="body2"><b>Chance every leg wins:</b> <Num>{odds1(ch.p)}</Num>{ch.p ? <> · fair odds <Num>{am(FB.probToAmerican(ch.p))}</Num></> : ch.missing ? ` · ${ch.missing} leg${ch.missing > 1 ? "s have" : " has"} no chance yet` : ""}</Typography>
+            {simUsed ? <>
+              <Typography variant="body2" data-testid="slip-sim-chance"><b>Chance every leg wins:</b> <Num>{odds1(sim.p)}</Num> · fair odds <Num>{am(FB.probToAmerican(sim.p))}</Num> <Chip size="small" variant="outlined" color="success" label="game simulation" sx={{ height: 20, ml: 0.5 }} /></Typography>
+              <Typography variant="body2" color="text.secondary">Multiplied as unrelated: <Num>{odds1(ch.p)}</Num> · fair odds <Num>{am(FB.probToAmerican(ch.p))}</Num></Typography>
+            </> : <Typography variant="body2"><b>Chance every leg wins:</b> <Num>{odds1(ch.p)}</Num>{ch.p ? <> · fair odds <Num>{am(FB.probToAmerican(ch.p))}</Num></> : ch.missing ? ` · ${ch.missing} leg${ch.missing > 1 ? "s have" : " has"} no chance yet` : ""}</Typography>}
+            {simNeeds && !sim && ch.p != null && <Typography variant="caption" color="text.secondary">Simulating the game for the same-game legs…</Typography>}
+            {simResearch.length > 0 && <Typography variant="body2" color="text.secondary" data-testid="slip-sim-research">Game simulation, research only: <Num>{odds1(sim.research)}</Num>. In 2026 testing it wasn't closer than multiplying for {simResearch.some((x) => legs.filter((l) => l.game_id === x.game_id).every((l) => FB.legKind(l) === "td")) ? "touchdown legs together" : "this mix of legs"}, so the chance above doesn't use it.</Typography>}
             {ch.trimmed != null && <Typography variant="body2" color="text.secondary">After the same-team trim: <Num>{odds1(ch.trimmed)}</Num> · fair odds <Num>{am(FB.probToAmerican(ch.trimmed))}</Num></Typography>}
             <Typography variant="body2"><b>Legs' prices multiplied:</b> {pay ? <><Num>{am(pay.american)}</Num> (pays <Num>{(pay.decimal - 1).toFixed(2)}</Num> per unit)</> : "not every leg has a price yet"}</Typography>
             {ev != null && <Typography variant="body2" color="text.secondary">At these chances that's <Num sx={{ color: ev >= 0 ? "success.main" : "text.secondary" }}>{ev >= 0 ? "+" : "−"}{Math.abs(ev * 100).toFixed(0)}%</Num> per unit on average. Each leg's price carries the book's margin, so a slip stacks them.</Typography>}
@@ -1247,7 +1275,8 @@ export function ParlaysView() {
           {legs.some((l) => l.p_matchup != null) && tdOnly && (() => { const pc = FB.parlayChance(legs); return Math.abs(pc.pMatchup - pc.p) > 1e-4 ? <Typography variant="body2" color="text.secondary">With matchups: {odds1(pc.pMatchup)} · fair odds {am(FB.probToAmerican(pc.pMatchup))} (research only)</Typography> : null; })()}
           {ch.sameTeam && <Alert severity="info" sx={{ borderRadius: 2 }}>Two TD legs are on the same team. Teammates share their team's touchdowns, so both scoring happens less often than multiplying says. The trim uses what was measured on 2025 games (QB with a teammate 85%, two RBs 77%, RB with a pass catcher 82%, two pass catchers 78% of the multiplied chance). It didn't improve 2026 forecasts in testing, so the headline number stays unadjusted.</Alert>}
           {crossSame && <Alert severity="warning" sx={{ borderRadius: 2 }}>Some legs are in the same game, like a team's moneyline and its QB's passing yards. Those move together, so the chance above, which multiplies them as unrelated, is rough. Sportsbooks price same-game parlays their own way, so their price will differ from the multiplied one.</Alert>}
-          {!ch.sameTeam && !crossSame && ch.sameGame && <Alert severity="info" sx={{ borderRadius: 2 }}>Two TD legs are in the same game on opposite teams. In testing those pairs scored together about as often as multiplying says.</Alert>}
+          {!ch.sameTeam && !crossSame && ch.sameGame && !simUsed && <Alert severity="info" sx={{ borderRadius: 2 }}>Two TD legs are in the same game on opposite teams. In testing those pairs scored together about as often as multiplying says.</Alert>}
+          {simUsed && <Alert severity="info" sx={{ borderRadius: 2 }} data-testid="slip-sim-note">The same-game legs were priced from 10,000 simulated games, played snap by snap from the market's spread and total and each player's usage. Each leg keeps its own chance; the simulation only sets how much they move together. On 2026's finished games (Weeks 1 to 15, 210 games) this was closer to what happened than multiplying for a touchdown with a spread, total or moneyline, two teammates' touchdowns with the total, and a touchdown with the scorer's team's spread and the total. For a touchdown scorer with the over, the simulation's chance usually comes out about 1.25 times the multiplied one; on 2026 games it actually happened about 1.4 times as often. A sportsbook's same-game price already allows for legs moving together, so compare this chance with the book's own same-game price, not the legs' prices multiplied.</Alert>}
           {stale.length > 0 && <Alert severity="warning" sx={{ borderRadius: 2 }}>{stale.map(legText).join(", ")}: the game has started. Remove to save.</Alert>}
           <Typography variant="caption" color="text.secondary">How chances are made: TD legs use the app's model, game lines and props use the sharpest books' price with the margin removed. In testing none of these beat the closing price on its own, so treat any edge shown as research. Locks when its first game kicks off. A void leg (player didn't play) or a push drops out and the rest still count. Nothing here places a bet.</Typography>
           <TextField label="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
