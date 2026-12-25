@@ -45,8 +45,11 @@ Statuses: **Queued** (seen, not started) · **Merged and tested, waiting for the
 ## Live now
 
 The page is the build from commit `cbb9be6`, published as Version 301 (version id `1797788401-c426`) on Dec 20 2026,
-about 12:40 PM ET, on the owner's "Push and publish". It holds entries 1 to 12 below and the game tags. Nothing is
-merged and waiting.
+about 12:40 PM ET, on the owner's "Push and publish". It holds entries 1 to 12 below and the game tags.
+
+Merged and waiting for the owner (Dec 25 2026): entry 13, `queue/dfs-150-easy`, on commits `b00db2d` and `4659136`
+and the record commit after them. Not pushed, not published. The building session should start its next change from
+the newest commit on the branch once these are pushed.
 
 Before that the page was the build from `982fbbf` (Version 265, version id `1797212701-44e4`, Dec 13 2026, about
 8:45 PM ET). Version 267 (version id `1797217956-2eb7`, Dec 13) replaced the copies of `docs/DFS.md` and
@@ -569,3 +572,68 @@ from `2f6265e` for the files entry 12 touched (the page code is the same there a
 - **Still open for the building session** (not changed): the simulation runs on the page's main thread; the kept
   results are never dropped and are not rebuilt when a refresh changes usage shares without changing who is listed;
   `docs/METHOD.md` got a section written here, to be checked against the notes.
+
+### 13. `queue/dfs-150-easy` (notes: `NOTES.md`) — Merged and tested, waiting for the owner
+
+- **What it holds:** up to 150 lineups in one build (20 before), and a simple 4-step builder that is now the first
+  thing on the DFS Build page, with the whole builder as it was behind "More options". Saved lineups past one
+  database document's share are kept in several documents. Patches `artifact/dfs.js`, `ui/src/dfs.jsx`,
+  `ui/src/dfs_ux.jsx`, `ui/src/store.js`, `tests/dfs.test.js`. No data file, refresh step or database rule changes.
+  `docs/DFS.md` has the full account in its last section.
+- **Base check:** the notes name live version `1797826162-7d7d`. The live app was at `1798211414-d041` when this was
+  picked up (hourly refreshes since). The five files the patch changes, and `ui/src/views.jsx`, are the same in the
+  live source copies as in the repo at `532f17c`, and the repo's built page is inside the live page whole. The
+  patch (sha256 `b5c053fa...`) applied with no offset.
+- **Merge:** commit `b00db2d`, the entry as delivered, with its four research scripts in `research/dfs_150/`.
+- **Changed at the merge:** commit `4659136`.
+  1. A save of 150 lineups that failed partway lost lineups nobody removed (reproduced before changing anything:
+     150 saved, 5 removed, the last write failed; after a reload the 5 were back and 5 others were gone). Two sets
+     of part documents now take turns, so the previous save stays whole until the new one's last write lands; saves
+     run one after another. `tests/dfs_save.test.js` is new: 8 tests, 4 of which fail on the entry as delivered.
+  2. The results tracker would have refused every DraftKings history file once 150 lineups were saved (it measured
+     the lineups too). It now measures what has to sit beside them.
+  3. Under More options the Lineups menu had lost 11, 13, 14 and 16 to 19 for contests that allow more than 20; the
+     live page offers every number to 20, and so does this again.
+  4. Wording: for sets over 20 the "Builder's pick" note counted a 20-lineup plan and did not say the ways of
+     building were compared at 20 lineups; "about a minute on a phone for 150" was not measured and now reads
+     "a couple of minutes".
+  5. The research scripts take the engine and data folder from the environment.
+- **Left out:** the entry's `built_page_index.html` (the page was built from source here).
+- **Checked** (live data of Dec 25 2026, 11:08 AM ET):
+  - `tests/dfs.test.js` 71 of 71; `tests/dfs_save.test.js` 8 of 8; `node --test tests/*.test.js` 164 of 164;
+    `tests/test_dfs.py` 48 of 48; the `unittest` suites 23; `tests/test_grade.py` passes; `tests.test_race` 22 of 22.
+  - `research/dfs_150/same_picks.js`: sets of 5 and 20 lineups are the same lineups before and after the entry, 16
+    of 16 builds (the notes' "same picks exactly", confirmed).
+  - In node, 150 lineups: Classic Main 3.9 s by styles, 15.8 s with "Builder decides"; Showdown 1.9 s and 4.2 s; all
+    different; lock in 150 of 150, excluded player in none, a 20% player in 30, nobody else above 60 of 150.
+  - The smaller candidate count on Classic sets over 20, three seeds at 150 on the Main slate: about 3 times faster
+    (12.3 to 13.8 s against 3.9 to 4.3 s); at least one lineup in the top 1% within 1.4 points either way; average
+    projection 0.5 to 0.8 points lower; average chance to cash about 1 point lower. In line with the notes.
+  - `research/experiments/browser_dfs150_check.js` 48 of 48 (phone width, stand-in runtime): the four steps and what
+    each offers, the cost line, Must have and Leave out, a 150 build (17 to 19 s at full speed; 121, 130 and 152 s
+    with the processor slowed four times), the download (150 different lineups), saving in 3 documents and reading
+    150 back after a reload, a failed save leaving all 150, More options, a 17-lineup Showdown double-up, a wide
+    screen. No page errors; only the person's own lineup documents were written.
+  - `old_new_pages_compare.js`: 44 of 46 page views read the same as the live build; the two that differ are the
+    Build page at both widths, which is the change.
+- **Not tested:** a real phone; the page inside claude.ai; the real database (three writes of about 470 KB for 150
+  saved lineups, sent again on every change to a saved lineup); two devices saving at once; FanDuel at 150; late
+  swap for all and "Your contests tonight" with 150 saved; a DraftKings upload of 150 rows; whether 150 lineups do
+  better in real contests than fewer.
+- **For the owner:**
+  1. The Build page opens on the four steps. Everything that was there is under "More options", which stays open on
+     a device once opened.
+  2. The first contest offered is the biggest-prize one with an entry of $25 or less. On Dec 25 that was the $25
+     Millionaire, where 150 lineups cost $3,750; the page shows the cost before building. The app enters nothing on
+     DraftKings.
+  3. The simple Build lets the builder decide how to build. Over 20 lineups it compares the ways of building with 20
+     lineups each and builds the winner in full; the ways are not compared at full size.
+  4. If the page is ever put back to an older version, a set saved in parts shows only its first part until the
+     newer page is back. Nothing is deleted by that.
+  5. The test copy's queue list has other entries that were not asked for and not picked up. Its notes say
+     `sim-td-prices` now needs a hand merge with this entry in `ui/src/dfs.jsx`, and `bankroll` applies after it.
+- **Still open for the building session** (not changed): a page that cannot read the saved lineups shows none, and a
+  save from that page replaces what is stored (so before this entry too; reading parts adds reads that can fail);
+  on a phone the Must have and Leave out buttons wrap onto two lines; the section written in `docs/DFS.md` is to be
+  checked against the notes.
+

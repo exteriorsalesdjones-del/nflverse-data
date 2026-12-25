@@ -18,7 +18,7 @@ Since Dec 7 2026 the tab has four pages: **Build**, **Players**, **My lineups**,
    FanDuel's entries template) counts your existing entries and lets the app fill new lineups into it.
 4. **Build.** "Build around players you pick" (step 3, Dec 3) takes the players you want in every lineup and the
    ones to leave out, by typing a name or team; they are the same locks and exclusions as the Lock and Out buttons
-   under Players and projections, and the builder fills the other spots within the cap in every build mode. Choose up to 20 lineups and the goal: an aggressive / balanced split (five defaults to 3 and 2) or
+   under Players and projections, and the builder fills the other spots within the cap in every build mode. Choose up to 150 lineups (fewer when the contest takes fewer from each person) and the goal: an aggressive / balanced split (five defaults to 3 and 2) or
    **Highest ceilings**, which picks the lineups whose own ceiling (the 85th percentile of the lineup's total on the
    simulated slates, so players who score together count) is highest. Then the value emphasis, the risk, and the
    overlap and exposure limits. The limits still apply to a highest-ceiling set, so it is five different lineups;
@@ -68,7 +68,7 @@ next steps: `docs/UX_AUDIT_DEC7.md`.
 | Tests | `tests/dfs.test.js` (67), `tests/line_moves.test.js` (3), `tests/limits.test.js` (6), `tests/late_swap_set.test.js` (5), `tests/tracker.test.js` (5), `tests/test_dfs.py` (48); browser checks in `research/experiments/browser_run1*_check.js` (run on the four-page layout through `research/experiments/dfs_subpages.js`), `research/experiments/browser_ux_dec7_check.js` (layout) and `research/experiments/browser_merge_dec7_check.js` (the Dec 7 merge) |
 | Data files the page loads on the DFS tab only | `data/dfs.json` (projections), `data/dfs_dk.json` (DraftKings slates, salaries, contests), `data/dfs_results.json` (graded results, recent weeks) |
 | The weekly archive (the page never loads it) | `data/dfs_archive.json`: written by `archive()` and `grade()` in `refresh/dfs.py` |
-| Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed) |
+| Each person's contests and lineups | their private database space `data/users/<id>/dfs` (no rule change needed). Since Dec 2026 saved lineups past the first document's share are kept beside it in `dfs_p2`, `dfs_p3`, ... or `dfs_p2b`, `dfs_p3b`, ...: see "Up to 150 lineups and the simple builder" |
 
 ## How the estimates are made
 - **Projection** (model `dfs-usage-v2`). Every stat a fantasy score is made of has its own ridge model per position
@@ -294,7 +294,7 @@ and his role: captain rank, stack, quarterback's receivers, bring-back, carries 
 different quarterbacks, each with 2 pass catchers. Not tested against real contest results: styles shape the build,
 they are not chances of winning.
 
-**Up to 20 lineups (Dec 6 2026, test copy).** At the owner's request the builder makes 1 to 20 lineups in one build
+**Up to 20 lineups (Dec 6 2026, test copy; raised to 150 on Dec 21 2026, see the last section).** At the owner's request the builder makes 1 to 20 lineups in one build
 (`MAX_LINEUPS`), in every way of building: automatic, set it yourself, build styles and game scripts. Nothing else about how a
 set is chosen changed: two lineups still share at most 6 of 9 (Classic) or 4 of 6 (single game) unless no lineup fits, and the
 exposure and stack limits scale with the number of lineups as before. Spread lineups (Upside and All in) give each lineup a new
@@ -790,3 +790,93 @@ The building session's notes are kept as written in `research/multi_contest/NOTE
     for it, `research/experiments/README.md`).
   - `low_replay.js` no longer reproduces its saved `low` and `low1dst` rows (the default flip above).
   - The setting name reads backwards: `LOW.qb: false` means quarterbacks are kept.
+
+## Up to 150 lineups and the simple builder (Dec 21 2026, queue entry dfs-150-easy; merged Dec 25 2026)
+
+The owner asked for "the max amount of lineups" (150, the most DraftKings takes from one person in a contest) and for
+a builder "as if a 10 year old could use it". One entry from the building session covers both.
+
+- **150 lineups** (`artifact/dfs.js`). `MAX_LINEUPS` is 150. `maxLineups(contest)` is the contest's own entry limit
+  when it has one, else 150; picking a contest with a lower limit lowers the count. `LINEUP_COUNTS` are the steps
+  the menus offer past 20 (25, 30, 40, 50, 75, 100, 125, 150).
+- **Speed.** While lineups are picked for a set, each candidate's count of players shared with the lineups already
+  picked, and of top-slice slates not yet covered, is kept up to date instead of being recounted. On Classic sets
+  over 20 lineups fewer extra candidates are built for each spot (720 / lineups, at least 8; 36 before and still 36
+  for Showdown and for 20 or fewer). With "Builder decides", sets over 20 (`AUTO_TRIAL`) compare the ways of
+  building at 20 lineups and build only the winner in full: the ways are not compared at full size, and the page
+  says so.
+- **Notes.** Past three "Lineup N ..." notes, the first two stay and the rest are counted in one line.
+- **The simple builder** (`EasyBuilder` in `ui/src/dfs.jsx`), first on the Build page: 1 pick your games (four
+  slates, the picked one first, then the next to start; a button lists all), 2 pick your contest (up to four: the
+  biggest-prize multi-entry up to $25, the biggest single-entry, a small multi-entry, a double-up; plus "I'm not
+  sure"), 3 how many lineups (1, 3, 5, 10, 20, 50, 150 or the contest's most, with the cost), 4 Must have / Leave
+  out for the 8 highest-projected players (30 with "Show more"), then one Build button with a progress bar. It
+  builds the "Builder decides" way. "More options" (remembered on the device) shows the whole builder as before.
+- **Results at 150.** 12 lineup cards, then "Show 20 more" / "Show all"; Download and Save also at the top; the
+  per-lineup lines stop at 20 with a count; a mix of styles over 20 lineups is set as counts of Safe and Upside.
+- **Saving** (`ui/src/store.js`). One database document holds 256 KB. A saved lineup took about 3.1 KB on the Week 16
+  main slate, so 150 took 471 KB. The lineups are split by size over up to 12 documents; the first holds everything
+  else (contests, results history, what was learned) and says how many parts there are. Saves from before load
+  unchanged, and a save that fits one document is still one write.
+
+**Changed at the merge** (commit "At the merge of dfs-150-easy"):
+
+1. *A save that failed partway lost lineups.* As delivered, every save wrote over the same part documents, then the
+   first document. Reproduced: 150 saved, 5 removed, the last write failed; after a reload the 5 removed were back
+   and 5 others were gone. Now two sets of part documents take turns (`dfs_p2`, `dfs_p3`, ... and `dfs_p2b`,
+   `dfs_p3b`, ...). A save writes the set the stored first document does not point to, then the first document,
+   which names the set. Until that last write lands, a reload reads the previous save, whole. Saves also run one
+   after another, so two quick changes cannot mix their parts. After a save lands, the parts it replaced are
+   emptied; nothing reads them.
+2. *The results tracker would have refused every DraftKings history file once 150 lineups were saved.* It measured
+   the whole document, lineups included, against 200 KB. It now measures what must sit beside the lineups
+   (`dfsDocFits`: everything but the lineups up to 150 KB, or all of it within 200 KB as before).
+3. *The Lineups menu under More options had lost 11, 13, 14 and 16 to 19* for contests that allow more than 20. The
+   live page offered every number from 1 to 20; it does again, then the steps.
+4. *Wording.* For sets over 20 the "Builder's pick" note counted a 20-lineup plan and did not say the ways of
+   building were compared at 20; it now counts the set that was built and says so. The line "about a minute on a
+   phone for 150" was not measured on a phone; it now reads "150 can take a couple of minutes on a phone", from the
+   slowed-processor run below.
+5. The research scripts in `research/dfs_150/` read the engine and the data folder from the environment, not from
+   the building session's folders; `same_picks.js` is new.
+
+**Checked at the merge** (Week 16 live data of Dec 25 2026, 11:08 AM ET: 24 DraftKings slates, 2,438 contests):
+
+- `tests/dfs.test.js` 71 of 71 (one new, for 150). `tests/dfs_save.test.js` 8 of 8 (new at the merge: the page's own
+  store code against a stand-in database that refuses documents over 256,000 bytes and can fail a write; 4 of the 8
+  fail on the entry as delivered). All node tests 164 of 164; `tests/test_dfs.py` 48 of 48; the `unittest` suites
+  23; `tests/test_grade.py` passes; `tests.test_race` 22 of 22.
+- `research/dfs_150/same_picks.js`: sets of 5 and 20 lineups built with the engine from before the entry and the
+  engine now, same slate, settings and seed: the same lineups, set numbers and notes in 16 of 16 builds (Main
+  Classic and LAR @ SEA Showdown, two ways of building, seeds 1 and 2).
+- `research/dfs_150/run.js` and `lim.js` in node: 150 Classic on the Main slate in 3.9 s by styles and 15.8 s with
+  "Builder decides"; 150 Showdown (LAR @ SEA) in 1.9 s and 4.2 s; all 150 different each time. With a lock, an
+  exclude, a 40% limit for everyone and 20% for one player: the lock in 150 of 150, the excluded player in none,
+  the 20% player in 30, nobody else above 60.
+- The smaller candidate count on Classic sets over 20, measured on the Main slate at 150 by styles, seeds 1 to 3,
+  36 extra candidates per spot against the entry's 8: 12.3 to 13.8 s against 3.9 to 4.3 s; at least one lineup in
+  the top 1% on 77.0%, 78.5%, 76.2% of simulated slates against 76.5%, 78.3%, 77.6%; average projection 0.5 to 0.8
+  points lower; average chance to beat the assumed cash line 0.7 to 1.2 points lower (about 31% to about 30%). One
+  slate and simulated slates only: it says the faster build gives up little there, not that it gives up nothing.
+- `research/experiments/browser_dfs150_check.js`, 48 of 48, the built page at phone width in Chromium with a
+  stand-in runtime: the four steps and what each offers (worked out in the check from the data), the cost line
+  (150 x $25 = $3,750 for the first contest offered that day), a single-entry contest lowering the count to 1, Must
+  have and Leave out, a 150-lineup build (17 to 19 s at full speed here), the 12 cards and the buttons for more, the
+  download (one file, 150 different lineups, the Must have player in each, the left-out player in none), saving
+  (3 documents, each under the limit) and reading back after a reload (150 on My lineups), a failed save leaving
+  all 150, More options (the whole builder, the menus, remembered after a reload), a 17-lineup Showdown double-up,
+  a wide screen, and the 150 build with the processor slowed four times (121, 130 and 152 s in three runs).
+- `research/experiments/old_new_pages_compare.js`: the live build against this one on the same data with the clock
+  stopped: 44 of 46 page views read the same; the two that differ are the Build page at 390 and 1280 wide.
+
+**Not tested.** A real phone, and the page inside claude.ai. The real database: how long three writes of about
+470 KB take, and whether it limits them (every change to a saved lineup, such as marking one entered, sends all
+the parts again). Two devices saving at the same moment. FanDuel slates at 150. Late swap for all, and "Your
+contests tonight", with 150 saved lineups. Whether DraftKings takes one upload file of 150 rows. Whether 150
+lineups from this builder do better or worse in real contests than fewer: nothing here measures that.
+
+**Known and left as it is.** A page that cannot read the saved lineups shows none, and saving from that page would
+replace what is stored; that was so before, and reading parts adds reads that can fail. If the page were ever put
+back to a version from before this entry, a set saved in parts would show only its first part until the newer page
+is back; nothing is deleted by that.
+

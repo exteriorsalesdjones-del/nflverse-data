@@ -174,3 +174,9 @@ Queue entries of Dec 13 (merged that day):
 - `old_new_pages_compare.js` (written for entry game-sim): the old build against the new one on the same data with
   the clock stopped, every page at 390 and 1280 wide with an empty slip, and four pages with single legs from two
   games on the slip. The words must be the same. Needs `OLD`, `NEW` and `DATA`.
+- `browser_dfs150_check.js` (entry dfs-150-easy): the simple 4-step builder at phone width, a 150-lineup build, the
+  download, saving 150 lineups in parts and reading them back after a reload, a save that fails at its last write,
+  More options, a Showdown double-up, a wide screen, and the 150 build with the processor slowed four times. The
+  stand-in database keeps documents in the script, refuses any over 256,000 bytes and can fail a write. What each
+  step should offer is worked out in the check from the data files. Needs `HTML`, `DATA` and `OUT`; `FLOWS=a,b,...`
+  runs some of it. It does not test a real phone, the real database, or whether the lineups are good.
