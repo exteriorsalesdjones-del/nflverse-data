@@ -72,11 +72,32 @@ export function ensureDfsArchive() {
 }
 export async function loadDfsDoc(name) {
   if (!S.db || !S.uid) return null;
-  try { const s = await S.db.doc(`data/users/${S.uid}/${name}`).get(); return s.exists ? s.data() : null; } catch (e) { return null; }
+  try { const s = await S.db.doc(`data/users/${S.uid}/${name}`).get(); if (!s.exists) return null; const d = s.data();
+    // saved lineups past the first document's share live in parts (name_p2, name_p3, ...): see saveDfsDoc
+    const k = Math.min(DFS_PARTS, Math.max(1, +d.parts || 1)); dfsPartsSaved[name] = k;
+    if (k > 1) { const rest = await Promise.all(Array.from({ length: k - 1 }, (_, i) => S.db.doc(`data/users/${S.uid}/${name}_p${i + 2}`).get()));
+      d.lineups = (d.lineups || []).concat(...rest.map((r) => (r.exists && r.data().lineups) || [])); }
+    delete d.parts; return d; } catch (e) { return null; }
+}
+/* One document holds at most 256 KB, and a saved lineup takes 2 to 3 KB, so 150 lineups no longer fit in one (Dec 21 2026).
+   The lineups are split by size over up to DFS_PARTS documents; the first holds everything else and says how many parts there are.
+   Parts are written first and the first document last, so a failed save leaves the last complete save readable. */
+export const DFS_PARTS = 12, DFS_PART_BYTES = 200000;
+const dfsPartsSaved = {};
+export function splitLineups(lineups, budget = DFS_PART_BYTES) {
+  const parts = [[]]; let size = 0;
+  (lineups || []).forEach((l) => { const b = JSON.stringify(l).length + 1; if (size + b > budget && parts[parts.length - 1].length) { parts.push([]); size = 0; } parts[parts.length - 1].push(l); size += b; });
+  return parts;
 }
 export async function saveDfsDoc(name, data) {
   if (!S.db || !S.uid) { toast("Sign in to save lineups."); return false; }
-  try { await S.db.doc(`data/users/${S.uid}/${name}`).set({ ...data, updated_at: new Date().toISOString() }); return true; }
+  const { lineups, ...rest } = data; let parts = splitLineups(lineups || [], DFS_PART_BYTES - Math.min(150000, JSON.stringify(rest).length));
+  if (parts.length > DFS_PARTS) { toast(`Too many saved lineups to keep (${(lineups || []).length}): delete some old ones under My lineups, then save again.`); return false; }
+  try {
+    for (let i = 1; i < parts.length; i++) await S.db.doc(`data/users/${S.uid}/${name}_p${i + 1}`).set({ lineups: parts[i], updated_at: new Date().toISOString() });
+    for (let i = parts.length; i < (dfsPartsSaved[name] || 1); i++) await S.db.doc(`data/users/${S.uid}/${name}_p${i + 1}`).set({ lineups: [], updated_at: new Date().toISOString() });
+    await S.db.doc(`data/users/${S.uid}/${name}`).set({ ...rest, lineups: parts[0], parts: parts.length, updated_at: new Date().toISOString() });
+    dfsPartsSaved[name] = parts.length; return true; }
   catch (e) { toast("Could not save: " + ((e && e.message) || "the database refused it")); return false; }
 }
 /* Hands a text file to the viewer (they confirm the save). Returns null when saved or declined, or the text when the

@@ -27,7 +27,7 @@ export function Why({ children, label = "Why?", testid, sx }) {
 const PREFS = "fb.dfs.prefs.v1";
 const KINDS = { n: "int", mode: ["auto", "manual", "style", "script"], goal: ["mix", "ceiling"], aggr: "int", risk: "num", value: "num", stack: ["none", "1", "2", "1b", "2b"],
   qCut: "bool", wCut: "bool", oneRb: "bool", noDstQb: "bool", top3: "bool", ownLim: "bool", ownField: "bool", propsOn: "bool", scoreRule: "bool",
-  styleSet: ["same", "mix"], style: "str", ctype: ["all", "cash", "gpp"], csort: ["fit", "cut", "field", "fee", "prizes"], feeLo: "numOrNull", feeHi: "numOrNull", roomOnly: "bool",
+  styleSet: ["same", "mix"], more: "bool", style: "str", ctype: ["all", "cash", "gpp"], csort: ["fit", "cut", "field", "fee", "prizes"], feeLo: "numOrNull", feeHi: "numOrNull", roomOnly: "bool",
   hvSims: "int", hvTier: "str", spot: "str", psort: "str" };
 const okVal = (k, v) => { const t = KINDS[k]; if (Array.isArray(t)) return t.includes(v);
   return t === "int" ? Number.isInteger(v) && v > 0 && v <= 5000 : t === "num" ? typeof v === "number" && v >= 0 && v <= 1 : t === "bool" ? typeof v === "boolean" : t === "numOrNull" ? v === null || (typeof v === "number" && v >= 0) : typeof v === "string" && v.length < 40; };
@@ -123,7 +123,7 @@ export function BuildBar({ label, sub, busy, disabled, onBuild, always }) {
   const [show, setShow] = useState(!!always);
   useEffect(() => {
     if (always) { setShow(true); return undefined; }
-    const on = () => { const el = document.querySelector("[data-testid=dfs-go]"), res = document.querySelector("[data-testid=dfs-results]");
+    const on = () => { const el = document.querySelector("[data-testid=dfs-go]") || document.querySelector("[data-testid=dfs-easy-go]"), res = document.querySelector("[data-testid=dfs-results]");
       if (!el) { setShow(false); return; } const r = el.getBoundingClientRect(), r2 = res && res.getBoundingClientRect();
       setShow((r.bottom < 0 || r.top > window.innerHeight - 90) && !(r2 && r2.top < window.innerHeight && r2.bottom > 0)); };
     on(); window.addEventListener("scroll", on, { passive: true }); window.addEventListener("resize", on); const t = setInterval(on, 800);

@@ -775,7 +775,7 @@ test("back from missed games: the player is flagged with the week he last played
 });
 
 test("up to 20 lineups: every lineup distinct within the limits; spread captains and quarterbacks may lead 2 lineups past 10 and 8", async () => {
-  assert.strictEqual(D.MAX_LINEUPS, 20);
+  assert.strictEqual(D.MAX_LINEUPS, 150);
   assert.deepStrictEqual([D.spreadLimit(5, true), D.spreadLimit(10, true), D.spreadLimit(11, true), D.spreadLimit(20, true)], [1, 1, 2, 2]);
   assert.deepStrictEqual([D.spreadLimit(8, false), D.spreadLimit(9, false), D.spreadLimit(20, false), D.spreadLimit(0, false)], [1, 2, 3, 1]);
   const fast = { sims: 300, genSims: 300, reportSims: 300, candidates: 160, extra: 12 };
@@ -1130,4 +1130,23 @@ test("the checklist names regulars left out by the missed-games rule, so he can 
   const cl = D.checkList([lu], P), row = cl.players.find((x) => x.id === p.id);
   assert.ok(row && row.leftOut && /Week 7/.test(row.why) && /inactive list/.test(row.why), "a regular left out is listed");
   assert.ok(!cl.players.some((x) => x.id === q.id), "a backup averaging under 8 is not");
+});
+
+test("up to 150 lineups (Dec 21 2026): the contest's own entry limit caps it; a 150 Showdown set is distinct, within limits, and quick", async () => {
+  assert.strictEqual(D.MAX_LINEUPS, 150); assert.strictEqual(D.LINEUP_COUNTS[D.LINEUP_COUNTS.length - 1], 150);
+  assert.deepStrictEqual([D.maxLineups({ maxPerUser: 20 }), D.maxLineups({ maxPerUser: 1 }), D.maxLineups({ maxPerUser: null }), D.maxLineups({ maxPerUser: 500 }), D.maxLineups(null)], [20, 1, 150, 150, 150]);
+  const w = D.squashWarnings(["other", "Lineup 1 a", "Lineup 2 b", "Lineup 3 c", "Lineup 4 d"]);
+  assert.strictEqual(w.length, 4); assert.ok(/^2 more lineups/.test(w[3])); assert.deepStrictEqual(D.squashWarnings(["Lineup 1 a", "x"]), ["Lineup 1 a", "x"]);
+  const pool = poolOf(sd), rl = D.rules("dk:showdown"), sty = D.styleSpecs(D.styleMix(150), 150), byName = (n) => pool.players.find((p) => p.name === n);
+  const lk = pool.players.filter((p) => p.proj > 0 && !p.out).sort((a, b) => b.proj - a.proj), lock = lk[0], cap = lk[1], t0 = Date.now();
+  const r = await D.generate(pool, M, { rules: rl, specs: sty.specs, risk: sty.risk, sims: 400, genSims: 300, reportSims: 300, locks: [lock.id], limits: { pct: 0.5, players: { [cap.id]: { pct: 0.2 } } } });
+  assert.ok(!r.error, r.error); const L = r.lineups;
+  assert.ok(L.length >= 100, "made " + L.length); assert.strictEqual(new Set(L.map((l) => l.key)).size, L.length, "all different");
+  L.forEach((l) => assert.deepStrictEqual(D.validateLineup(l, rl), []));
+  assert.ok(L.every((l) => l.slots.some((x) => x.player.id === lock.id)), "locked player in every lineup");
+  const ex = D.exposure(L), cnt = (id) => (ex.find((e) => e.id === id) || { count: 0 }).count;
+  assert.ok(cnt(cap.id) <= Math.floor(0.2 * L.length + 1e-9) || cnt(cap.id) <= Math.floor(0.2 * 150), "capped player " + cnt(cap.id));
+  ex.filter((e) => e.id !== lock.id).forEach((e) => assert.ok(e.count <= 75, e.name + " in " + e.count));
+  assert.ok(r.warnings.filter((x) => /^Lineup \d+/.test(x)).length <= 2, "per-lineup notes squashed");
+  assert.ok(Date.now() - t0 < 60000, "took " + (Date.now() - t0) + " ms");
 });
