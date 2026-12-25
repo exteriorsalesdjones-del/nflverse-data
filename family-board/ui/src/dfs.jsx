@@ -102,8 +102,10 @@ export function markPlayer(id, v) { if (v === "cpt") Object.keys(U.marks).forEac
 /* The simple builder (Dec 21 2026, Derek's "easier to use as if a 10 year old could use it"): four steps with big buttons on the
    Build page, and every other setting behind "More options" (U.more), which shows the full builder as before. The simple Build
    lets the builder decide how to build (the "auto" way), unless More options is open. */
-/* Choices for a count up to max: every number up to 20, then DFS.LINEUP_COUNTS steps, plus max itself and the current value. */
-export const countChoices = (max, cur) => { const a = DFS.LINEUP_COUNTS.filter((k) => k <= max); if (max <= 20) for (let k = 1; k <= max; k++) if (!a.includes(k)) a.push(k);
+/* Choices for a count up to max: every number up to 20, then DFS.LINEUP_COUNTS steps, plus max itself and the current value.
+   Changed at the merge (Dec 25 2026): as delivered, every number to 20 was offered only when max was 20 or less, so for a
+   contest that allows more, 11, 13, 14 and 16 to 19 lineups could no longer be chosen (the live page offers each of 1 to 20). */
+export const countChoices = (max, cur) => { const a = DFS.LINEUP_COUNTS.filter((k) => k <= max); for (let k = 1; k <= Math.min(max, 20); k++) if (!a.includes(k)) a.push(k);
   if (max >= 1 && !a.includes(max)) a.push(max); if (cur && cur <= max && !a.includes(cur)) a.push(cur); return a.sort((x, y) => x - y); };
 const EASY_COUNTS = [1, 3, 5, 10, 20, 50, 150];
 const easySlateName = (s) => s.format === "showdown" ? `${s.label} (one game)` : `${s.label} (${s.games} games)`;
@@ -162,7 +164,7 @@ export function EasyBuilder({ dk, slate, pool, rl, contest, dkList, setSlate, pi
       </Stack>
       {!counts.includes(n) && <Typography variant="body2">Set to {n} under More options.</Typography>}
       {+contest.fee > 0 && <Typography variant="body2" data-testid="dfs-easy-cost">That costs {money(cost)} to enter ({n} × {money(contest.fee)}).</Typography>}
-      {n > 20 && <Typography variant="body2" color="text.secondary">Big sets take longer: about a minute on a phone for 150.</Typography>}
+      {n > 20 && <Typography variant="body2" color="text.secondary">Big sets take longer: 150 can take a couple of minutes on a phone.</Typography>}
     </EasyStep>}
     {ready && <EasyStep n={4} title="Any players you must have, or don't want?" testid="dfs-easy-players" help="You can skip this. Tap Must have to put a player in every lineup, or Leave out to keep that player out of every lineup.">
       <Box sx={{ display: "grid", gap: 0.75 }}>
@@ -947,14 +949,16 @@ function planWords(plan) { const c = {}; plan.forEach((t) => { c[t] = (c[t] || 0
 function riskWord(r) { return r < 0.34 ? "low" : r < 0.67 ? "medium" : "high"; }
 export function AutoNote({ contest, n, rl }) {
   const setups = DFS.autoSetups(contest || {}, n, rl), cash = DFS.isCash(contest || {});
-  return (<Typography variant="body2" data-testid="dfs-auto-note"><b>Builder decides:</b> it tries {setups.length} ways of building {n} lineup{n > 1 ? "s" : ""} for {contest && contest.name ? contest.name : cash ? "this cash game" : "this tournament"} and keeps the set that wins back the most prize money on simulated slates. A few times slower than one build.
+  // changed at the merge (Dec 25 2026): over DFS.AUTO_TRIAL lineups the setups are compared at that size, and the text says so
+  const T = DFS.AUTO_TRIAL, big = n > T;
+  return (<Typography variant="body2" data-testid="dfs-auto-note"><b>Builder decides:</b> it tries {setups.length} ways of building {big ? `${T} lineups` : `${n} lineup${n > 1 ? "s" : ""}`} for {contest && contest.name ? contest.name : cash ? "this cash game" : "this tournament"} and keeps the {big ? `way that wins back the most prize money on simulated slates, then builds all ${n} lineups that way` : "set that wins back the most prize money on simulated slates"}. A few times slower than one build.
     {!(contest && (contest.prizes || (contest.table && contest.table.length))) && " Picking a real contest in step 2 lets it use the real prizes and field."}</Typography>);
 }
 export function AutoPicked({ auto, contest }) {
   const t = auto.tried, best = t[0], next = t[1], close = next && best.back > 0 && (best.back - next.back) / best.back < 0.03;
   return (<Alert severity="success" sx={{ borderRadius: 2 }} data-testid="dfs-auto-picked">
-    <b>Builder's pick for {contest && contest.name ? contest.name : "this contest"}:</b> {best.label.toLowerCase()} ({planWords(best.plan)}; {riskWord(best.risk)} risk, {riskWord(best.value)} value emphasis).
-    {" "}Of the {t.length} setups tried, it got the most prize money back in this contest's payout{close ? `, though ${next.label.toLowerCase()} was close behind` : ""}.
+    <b>Builder's pick for {contest && contest.name ? contest.name : "this contest"}:</b> {best.label.toLowerCase()} ({planWords(auto.trial && auto.picked && auto.picked.plan ? auto.picked.plan : best.plan)}; {riskWord(best.risk)} risk, {riskWord(best.value)} value emphasis).
+    {" "}Of the {t.length} setups tried{auto.trial ? `, each with ${auto.trial} lineups to keep the build quick` : ""}, it got the most prize money back in this contest's payout{close ? `, though ${next.label.toLowerCase()} was close behind` : ""}.{auto.trial ? " The full set was then built that way; the setups were not compared at full size." : ""}
     {" "}That comparison is against an assumed field of other lineups, so it ranks setups and is not a promise of winning.</Alert>);
 }
 

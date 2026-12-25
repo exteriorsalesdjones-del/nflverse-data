@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
 import DFS from "../../artifact/dfs.js";
 import TRACK from "../../artifact/tracker.js";
-import { FB, useStore, ensureDfs, loadDfsDoc, saveTextFile, toast } from "./store.js";
+import { FB, useStore, ensureDfs, loadDfsDoc, dfsDocFits, saveTextFile, toast } from "./store.js";
 import { U, Sec, Est, FileButton, f1, pc } from "./dfs.jsx";
 import { limitsArg } from "./limits.jsx";
 import { Why } from "./dfs_ux.jsx";
@@ -22,7 +22,6 @@ export function stampCfg(pool, rl, lu, mode) {
     ownLimit: pool && pool.hasOwnership ? !!U.ownLim : null, rivals: pool && pool.hasOwnership ? !!U.ownField : null, oneRb: rl && rl.single ? !!U.oneRb : null, n: U.n });
 }
 
-const DOC_ROOM = 200000;   // bytes: room left under the 256 KB a document can hold
 const usd = (v) => (v == null || !isFinite(v) ? "—" : (v < 0 ? "−$" : "$") + Math.abs(v).toFixed(2));
 const net = (v) => (v == null || !isFinite(v) ? "—" : (v >= 0 ? "+$" : "−$") + Math.abs(v).toFixed(2));
 const sg = (v) => (v == null || !isFinite(v) ? "—" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1));
@@ -57,7 +56,8 @@ export function DfsTracker({ doc, persist, results, download }) {
     const merged = TRACK.mergeHistory(hist, h.rows), next = { ...doc, track: { ...tr, history: merged, historyAt: new Date().toISOString() } };
     // added at the merge (Dec 7 2026): the history is kept in the same document as the saved lineups, and one document
     // holds at most 256 KB. A file too big to fit is refused whole before anything is saved, so the lineups stay safe.
-    if (new Blob([JSON.stringify(next)]).size > DOC_ROOM) { toast(`That file has ${h.rows.length} NFL entries, more than the app can keep with your saved lineups. Nothing was changed.`); return; }
+    // Dec 25 2026 (merge of dfs-150-easy): the lineups are now kept in parts, so the check measures what must sit beside them (store.js dfsDocFits).
+    if (!dfsDocFits(next)) { toast(`That file has ${h.rows.length} NFL entries, more than the app can keep with your saved lineups. Nothing was changed.`); return; }
     if (await persist(next)) toast(`${h.rows.length} NFL entr${h.rows.length === 1 ? "y" : "ies"} read${h.skipped ? ` (${h.skipped} other rows skipped)` : ""}. Kept with your saved lineups.`); };
   const saveWon = async (cid) => { const v = typing[cid]; const won = { ...(tr.won || {}) }; if (v === "" || v == null) delete won[cid]; else won[cid] = Math.max(0, +v || 0);
     if (await persist({ ...doc, track: { ...tr, won } })) { setTyping({ ...typing, [cid]: undefined }); toast("Saved."); } };

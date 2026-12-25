@@ -73,32 +73,54 @@ export function ensureDfsArchive() {
 export async function loadDfsDoc(name) {
   if (!S.db || !S.uid) return null;
   try { const s = await S.db.doc(`data/users/${S.uid}/${name}`).get(); if (!s.exists) return null; const d = s.data();
-    // saved lineups past the first document's share live in parts (name_p2, name_p3, ...): see saveDfsDoc
-    const k = Math.min(DFS_PARTS, Math.max(1, +d.parts || 1)); dfsPartsSaved[name] = k;
-    if (k > 1) { const rest = await Promise.all(Array.from({ length: k - 1 }, (_, i) => S.db.doc(`data/users/${S.uid}/${name}_p${i + 2}`).get()));
+    // saved lineups past the first document's share live in parts (name_p2, name_p3, ... or name_p2b, name_p3b, ...): see saveDfsDoc
+    const k = Math.min(DFS_PARTS, Math.max(1, +d.parts || 1)), gen = d.gen === "b" ? "b" : ""; dfsSaved[name] = { parts: k, gen };
+    if (k > 1) { const rest = await Promise.all(Array.from({ length: k - 1 }, (_, i) => S.db.doc(dfsPartPath(name, gen, i + 1)).get()));
       d.lineups = (d.lineups || []).concat(...rest.map((r) => (r.exists && r.data().lineups) || [])); }
-    delete d.parts; return d; } catch (e) { return null; }
+    delete d.parts; delete d.gen; return d; } catch (e) { return null; }
 }
 /* One document holds at most 256 KB, and a saved lineup takes 2 to 3 KB, so 150 lineups no longer fit in one (Dec 21 2026).
    The lineups are split by size over up to DFS_PARTS documents; the first holds everything else and says how many parts there are.
-   Parts are written first and the first document last, so a failed save leaves the last complete save readable. */
-export const DFS_PARTS = 12, DFS_PART_BYTES = 200000;
-const dfsPartsSaved = {};
+
+   Changed at the merge (Dec 25 2026). As delivered, every save wrote over the same part documents and the first document
+   last, so a save that failed partway left the old first document beside new parts: on reload, lineups nobody deleted
+   were gone (reproduced: 150 saved, 5 deleted, last write failed -> 5 other lineups missing). Now two sets of part
+   documents take turns (name_p2, name_p3, ... then name_p2b, name_p3b, ...). A save writes the set the saved first
+   document does NOT point to, then the first document, which names the set (gen). Until that last write lands, the
+   previous save is untouched and still what a reload reads. Saves also run one after another, never interleaved, so
+   two quick changes cannot mix their parts. After a save lands, the parts it replaced are emptied (nothing reads them). */
+export const DFS_PARTS = 12, DFS_PART_BYTES = 200000, DFS_REST_BYTES = 150000;
+const dfsSaved = {}, dfsQueue = {};   // per document name: the layout last read or written here ({ parts, gen }); the saves in line
+const dfsPartPath = (name, gen, i) => `data/users/${S.uid}/${name}_p${i + 1}${gen}`;
 export function splitLineups(lineups, budget = DFS_PART_BYTES) {
   const parts = [[]]; let size = 0;
   (lineups || []).forEach((l) => { const b = JSON.stringify(l).length + 1; if (size + b > budget && parts[parts.length - 1].length) { parts.push([]); size = 0; } parts[parts.length - 1].push(l); size += b; });
   return parts;
 }
-export async function saveDfsDoc(name, data) {
-  if (!S.db || !S.uid) { toast("Sign in to save lineups."); return false; }
-  const { lineups, ...rest } = data; let parts = splitLineups(lineups || [], DFS_PART_BYTES - Math.min(150000, JSON.stringify(rest).length));
+/* Whether a lineups document can be kept: the lineups go in parts, so everything else (contests, results history, what
+   was learned) must fit beside the first part. True when all of it fits in one document as before, or when everything
+   but the lineups is under DFS_REST_BYTES (the room saveDfsDoc keeps for it). Added at the merge (Dec 25 2026): the
+   results tracker measured the whole document, lineups included, and would have refused every history file once
+   150 lineups were saved. */
+export function dfsDocFits(data) { const { lineups, ...rest } = data || {}, size = (v) => new Blob([JSON.stringify(v)]).size;
+  return size(rest) <= DFS_REST_BYTES || size(data || {}) <= DFS_PART_BYTES; }
+export function saveDfsDoc(name, data) {
+  if (!S.db || !S.uid) { toast("Sign in to save lineups."); return Promise.resolve(false); }
+  const run = () => writeDfsDoc(name, data).catch(() => false), p = (dfsQueue[name] || Promise.resolve()).then(run, run);
+  dfsQueue[name] = p; return p;
+}
+async function writeDfsDoc(name, data) {
+  const { lineups, ...rest } = data, parts = splitLineups(lineups || [], DFS_PART_BYTES - Math.min(DFS_REST_BYTES, JSON.stringify(rest).length));
   if (parts.length > DFS_PARTS) { toast(`Too many saved lineups to keep (${(lineups || []).length}): delete some old ones under My lineups, then save again.`); return false; }
+  const was = dfsSaved[name] || { parts: 1, gen: "" }, gen = parts.length > 1 && was.parts > 1 && was.gen === "" ? "b" : "", at = () => new Date().toISOString();
   try {
-    for (let i = 1; i < parts.length; i++) await S.db.doc(`data/users/${S.uid}/${name}_p${i + 1}`).set({ lineups: parts[i], updated_at: new Date().toISOString() });
-    for (let i = parts.length; i < (dfsPartsSaved[name] || 1); i++) await S.db.doc(`data/users/${S.uid}/${name}_p${i + 1}`).set({ lineups: [], updated_at: new Date().toISOString() });
-    await S.db.doc(`data/users/${S.uid}/${name}`).set({ ...rest, lineups: parts[0], parts: parts.length, updated_at: new Date().toISOString() });
-    dfsPartsSaved[name] = parts.length; return true; }
+    for (let i = 1; i < parts.length; i++) await S.db.doc(dfsPartPath(name, gen, i)).set({ lineups: parts[i], updated_at: at() });
+    await S.db.doc(`data/users/${S.uid}/${name}`).set({ ...rest, lineups: parts[0], parts: parts.length, gen, updated_at: at() });
+    dfsSaved[name] = { parts: parts.length, gen }; }
   catch (e) { toast("Could not save: " + ((e && e.message) || "the database refused it")); return false; }
+  // the save has landed: empty the part documents it no longer points to. If this fails they are left behind and never read.
+  try { for (let i = 1; i < was.parts; i++) if (was.gen !== gen || i >= parts.length) await S.db.doc(dfsPartPath(name, was.gen, i)).set({ lineups: [], updated_at: at() }); } catch (e) { /* left behind */ }
+  return true;
 }
 /* Hands a text file to the viewer (they confirm the save). Returns null when saved or declined, or the text when the
    page cannot offer files here, so the caller can show it to copy. */
